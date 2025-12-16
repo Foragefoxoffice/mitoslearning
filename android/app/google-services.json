@@ -1,0 +1,29 @@
+{
+    "project_info": {
+        "project_number": "67406265380",
+        "project_id": "mitoslearning-525a2",
+        "storage_bucket": "mitoslearning-525a2.firebasestorage.app"
+    },
+    "client": [
+        {
+            "client_info": {
+                "mobilesdk_app_id": "1:67406265380:android:13c50818a0f1f2032c6cb1",
+                "android_client_info": {
+                    "package_name": "com.mitoslearning"
+                }
+            },
+            "oauth_client": [],
+            "api_key": [
+                {
+                    "current_key": "AIzaSyCxLxG8pFE32zMCzSCkqy0dAAD-rwYZ91w"
+                }
+            ],
+            "services": {
+                "appinvite_service": {
+                    "other_platform_oauth_client": []
+                }
+            }
+        }
+    ],
+    "configuration_version": "1"
+}

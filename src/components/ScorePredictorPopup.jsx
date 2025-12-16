@@ -1,0 +1,743 @@
+import React, { useEffect, useState, useRef } from "react";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Modal,
+  StyleSheet,
+  ActivityIndicator,
+  Animated,
+  Dimensions,
+  ScrollView,
+} from "react-native";
+import Icon from "react-native-vector-icons/Ionicons";
+import LinearGradient from "react-native-linear-gradient";
+import { fetchResultByUser } from "../utils/api";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+const { width } = Dimensions.get("window");
+
+// Circular Progress Component
+const CircularProgress = ({ percentage, size = 80, strokeWidth = 8, color }) => {
+  const animatedValue = useRef(new Animated.Value(0)).current;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = radius * 2 * Math.PI;
+
+  useEffect(() => {
+    Animated.timing(animatedValue, {
+      toValue: percentage,
+      duration: 1500,
+      useNativeDriver: true,
+    }).start();
+  }, [percentage]);
+
+  const strokeDashoffset = animatedValue.interpolate({
+    inputRange: [0, 100],
+    outputRange: [circumference, 0],
+  });
+
+  return (
+    <View style={{ width: size, height: size, justifyContent: "center", alignItems: "center" }}>
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          borderWidth: strokeWidth,
+          borderColor: `${color}20`,
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        <Text style={{ fontSize: 16, fontWeight: "700", color: color }}>
+          {Math.round(percentage)}%
+        </Text>
+      </View>
+      <Animated.View
+        style={{
+          position: "absolute",
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          borderWidth: strokeWidth,
+          borderColor: color,
+          borderRightColor: "transparent",
+          borderBottomColor: "transparent",
+          transform: [
+            {
+              rotate: animatedValue.interpolate({
+                inputRange: [0, 100],
+                outputRange: ["0deg", "360deg"],
+              }),
+            },
+          ],
+        }}
+      />
+    </View>
+  );
+};
+
+export default function ScorePredictorPopup() {
+  const [visible, setVisible] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [scores, setScores] = useState(null);
+
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const slideAnim = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    loadScoreData();
+
+    // Pulse animation for floating button
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.1,
+          duration: 1000,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 1000,
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
+  }, []);
+
+  useEffect(() => {
+    if (visible) {
+      slideAnim.setValue(0);
+      fadeAnim.setValue(0);
+      Animated.parallel([
+        Animated.spring(slideAnim, {
+          toValue: 1,
+          tension: 50,
+          friction: 8,
+          useNativeDriver: true,
+        }),
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [visible]);
+
+  const loadScoreData = async () => {
+    try {
+      setLoading(true);
+
+      const userId = await AsyncStorage.getItem("userId");
+      console.log("User ID for Score Predictor:", userId);
+      const res = await fetchResultByUser(Number(userId));
+
+      const tests = Array.isArray(res?.data) ? res.data : [];
+
+      if (tests.length === 0) {
+        setScores(null);
+        setLoading(false);
+        return;
+      }
+
+      const { total, scores: subjectScores, meanAcc } = calculatePrediction(tests);
+
+      setScores({
+        total,
+        subjectScores,
+        meanAcc,
+      });
+    } catch (err) {
+      console.log("Score Predictor Error:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const calculatePrediction = (tests) => {
+    const FACTOR = { Physics: 1.8, Chemistry: 1.8, Biology: 3.6 };
+
+    let stats = {
+      Physics: { attempted: 0, correct: 0 },
+      Chemistry: { attempted: 0, correct: 0 },
+      Biology: { attempted: 0, correct: 0 },
+    };
+
+    tests.forEach((t) => {
+      const subjectResult = t?.resultsBySubject ? JSON.parse(t.resultsBySubject) : {};
+
+      Object.values(subjectResult).forEach((item) => {
+        const name = item.subjectName?.toLowerCase();
+        let subject = null;
+
+        if (name.includes("physics")) subject = "Physics";
+        if (name.includes("chemistry")) subject = "Chemistry";
+        if (name.includes("biology")) subject = "Biology";
+
+        if (!subject) return;
+
+        const correct = Number(item.correct || 0);
+        const wrong = Number(item.wrong || 0);
+
+        stats[subject].attempted += correct + wrong;
+        stats[subject].correct += correct;
+      });
+    });
+
+    const accuracy = (c, a) => (a > 0 ? (c / a) * 100 : 0);
+
+    const acc = {
+      Physics: accuracy(stats.Physics.correct, stats.Physics.attempted),
+      Chemistry: accuracy(stats.Chemistry.correct, stats.Chemistry.attempted),
+      Biology: accuracy(stats.Biology.correct, stats.Biology.attempted),
+    };
+
+    const subjectScores = {
+      Physics: Math.min(180, acc.Physics * FACTOR.Physics),
+      Chemistry: Math.min(180, acc.Chemistry * FACTOR.Chemistry),
+      Biology: Math.min(360, acc.Biology * FACTOR.Biology),
+    };
+
+    const total =
+      subjectScores.Physics + subjectScores.Chemistry + subjectScores.Biology;
+
+    return {
+      total: Math.round(total),
+      meanAcc: Math.round((acc.Physics + acc.Chemistry + acc.Biology) / 3),
+      scores: subjectScores,
+    };
+  };
+
+  const getRankEstimate = (score) => {
+    if (score >= 650) return "Top 1000";
+    if (score >= 600) return "Top 5000";
+    if (score >= 550) return "Top 10000";
+    if (score >= 500) return "Top 25000";
+    if (score >= 450) return "Top 50000";
+    return "Keep Improving!";
+  };
+
+  const getPerformanceLevel = (percentage) => {
+    if (percentage >= 80) return { text: "Excellent", color: "#10B981", icon: "trophy" };
+    if (percentage >= 60) return { text: "Good", color: "#3B82F6", icon: "thumbs-up" };
+    if (percentage >= 40) return { text: "Average", color: "#F59E0B", icon: "alert-circle" };
+    return { text: "Needs Work", color: "#EF4444", icon: "alert" };
+  };
+
+  const subjectConfig = {
+    Physics: { icon: "nuclear", color: "#3B82F6", max: 180 },
+    Chemistry: { icon: "flask", color: "#F59E0B", max: 180 },
+    Biology: { icon: "leaf", color: "#10B981", max: 360 },
+  };
+
+  return (
+    <>
+      {/* Floating Button with Pulse */}
+      <Animated.View>
+        <TouchableOpacity
+          style={styles.floatingBtn}
+          onPress={() => setVisible(true)}
+          activeOpacity={0.8}
+        >
+          <LinearGradient
+            colors={["#8B5CF6", "#6D28D9"]}
+            style={styles.floatingGradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          >
+            <Icon name="analytics" size={28} color="#fff" />
+          </LinearGradient>
+        </TouchableOpacity>
+      </Animated.View>
+
+      {/* Modal */}
+      <Modal visible={visible} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <Animated.View
+            style={[
+              styles.modalBox,
+              {
+                opacity: fadeAnim,
+                overflow: "visible",
+                transform: [
+                  {
+                    translateY: slideAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [300, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            {/* Header with Gradient */}
+            <LinearGradient
+              colors={["#8B5CF6", "#6D28D9"]}
+              style={styles.headerGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <Text style={styles.title}>🎯 NEET Score Predictor</Text>
+              <TouchableOpacity
+                style={styles.closeBtn}
+                onPress={() => setVisible(false)}
+              >
+                <Icon name="close-circle" size={28} color="#fff" />
+              </TouchableOpacity>
+            </LinearGradient>
+
+            <ScrollView
+  style={styles.scrollContent}
+  contentContainerStyle={{ paddingBottom: 40 }}
+  showsVerticalScrollIndicator={false}
+>
+
+              {loading ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="large" color="#8B5CF6" />
+                  <Text style={styles.loadingText}>Analyzing your performance...</Text>
+                </View>
+              ) : !scores ? (
+                <View style={styles.emptyState}>
+                  <Icon name="document-text-outline" size={80} color="#D1D5DB" />
+                  <Text style={styles.emptyTitle}>No Data Available</Text>
+                  <Text style={styles.emptySubtitle}>
+                    Take a test to see your predicted NEET score
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  {/* Total Score Card */}
+                  <LinearGradient
+                    colors={["#8B5CF6", "#6D28D9"]}
+                    style={styles.totalScoreCard}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  >
+                    <Text style={styles.totalScoreLabel}>Predicted Score</Text>
+                    <Text style={styles.totalScoreValue}>
+                      {scores.total} <Text style={styles.totalScoreMax}>/ 720</Text>
+                    </Text>
+                    <View style={styles.rankBadge}>
+                      <Icon name="ribbon" size={16} color="#FCD34D" />
+                      <Text style={styles.rankText}>{getRankEstimate(scores.total)}</Text>
+                    </View>
+                  </LinearGradient>
+
+                  {/* Info Text - How Score is Calculated */}
+                  <View style={styles.infoCard}>
+                    <View style={styles.infoHeader}>
+                      <Icon name="information-circle" size={20} color="#3B82F6" />
+                      <Text style={styles.infoTitle}>How is this calculated?</Text>
+                    </View>
+                    <Text style={styles.infoText}>
+                      Your score prediction is calculated based on your test average performance across all subjects.
+                    </Text>
+                  </View>
+
+                  {/* Overall Performance */}
+                  <View style={styles.performanceCard}>
+                    <View style={styles.performanceHeader}>
+                      <Icon
+                        name={getPerformanceLevel(scores.meanAcc).icon}
+                        size={24}
+                        color={getPerformanceLevel(scores.meanAcc).color}
+                      />
+                      <Text style={styles.performanceTitle}>Overall Performance</Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.performanceLevel,
+                        { color: getPerformanceLevel(scores.meanAcc).color },
+                      ]}
+                    >
+                      {getPerformanceLevel(scores.meanAcc).text}
+                    </Text>
+                    <Text style={styles.performanceAccuracy}>
+                      Average Accuracy: {scores.meanAcc}%
+                    </Text>
+                  </View>
+
+                  {/* Subject Cards */}
+                  <Text style={styles.sectionTitle}>Subject-wise Analysis</Text>
+
+                  {Object.entries(subjectConfig).map(([subject, config], index) => {
+                    const score = Math.round(scores.subjectScores[subject]);
+                    const percentage = (score / config.max) * 100;
+
+                    return (
+                      <Animated.View
+                        key={subject}
+                        style={[
+                          styles.subjectCard,
+                          {
+                            opacity: fadeAnim,
+                            transform: [
+                              {
+                                translateX: slideAnim.interpolate({
+                                  inputRange: [0, 1],
+                                  outputRange: [-50, 0],
+                                }),
+                              },
+                            ],
+                          },
+                        ]}
+                      >
+                        <View style={styles.subjectHeader}>
+                          <View style={styles.subjectTitleRow}>
+                            <View
+                              style={[
+                                styles.subjectIconContainer,
+                                { backgroundColor: `${config.color}20` },
+                              ]}
+                            >
+                              <Icon name={config.icon} size={24} color={config.color} />
+                            </View>
+                            <View style={styles.subjectInfo}>
+                              <Text style={styles.subjectName}>{subject}</Text>
+                              <Text style={styles.subjectMaxScore}>Max: {config.max}</Text>
+                            </View>
+                          </View>
+                          <CircularProgress
+                            percentage={percentage}
+                            size={70}
+                            strokeWidth={6}
+                            color={config.color}
+                          />
+                        </View>
+
+                        <View style={styles.scoreRow}>
+                          <Text style={styles.scoreLabel}>Predicted Score:</Text>
+                          <Text style={[styles.scoreValue, { color: config.color, fontSize: 18 }]}>
+                            {score} <Text style={{ fontSize: 14, color: '#9CA3AF' }}>/ {config.max}</Text>
+                          </Text>
+                        </View>
+
+                        {/* Progress Bar */}
+                        <View style={styles.progressBarContainer}>
+                          <Animated.View
+                            style={[
+                              styles.progressBar,
+                              {
+                                backgroundColor: config.color,
+                                width: `${percentage}%`,
+                                transform: [
+                                  {
+                                    scaleX: slideAnim.interpolate({
+                                      inputRange: [0, 1],
+                                      outputRange: [0, 1],
+                                    }),
+                                  },
+                                ],
+                                transformOrigin: 'left',
+                              },
+                            ]}
+                          />
+                        </View>
+                      </Animated.View>
+                    );
+                  })}
+
+                  {/* Tips Section */}
+                  <View style={styles.tipsCard}>
+                    <View style={styles.tipsHeader}>
+                      <Icon name="bulb" size={20} color="#F59E0B" />
+                      <Text style={styles.tipsTitle}>Pro Tip</Text>
+                    </View>
+                    <Text style={styles.tipsText}>
+                      Focus on improving your weakest subject to maximize your overall score.
+                      Consistent practice is key to NEET success! 🚀
+                    </Text>
+                  </View>
+                </>
+              )}
+            </ScrollView>
+          </Animated.View>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  floatingBtn: {
+    position: "absolute",
+    bottom: 100,
+    right: 25,
+    borderRadius: 30,
+    elevation: 12,
+    shadowColor: "#8B5CF6",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+  },
+  floatingGradient: {
+    padding: 18,
+    borderRadius: 30,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "flex-end",
+  },
+ modalBox: {
+    flex: 1,
+    backgroundColor: "#F9FAFB",
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    maxHeight: "90%",
+    elevation: 20,
+},
+  headerGradient: {
+    paddingHorizontal: 24,
+    paddingVertical: 20,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: "#fff",
+  },
+  closeBtn: {
+    padding: 4,
+  },
+  scrollContent: {
+    padding: 20,
+  },
+  loadingContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 60,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: "#6B7280",
+    fontWeight: "600",
+  },
+  emptyState: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 60,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#374151",
+    marginTop: 16,
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    color: "#6B7280",
+    marginTop: 8,
+    textAlign: "center",
+    paddingHorizontal: 40,
+  },
+  totalScoreCard: {
+    borderRadius: 20,
+    padding: 24,
+    alignItems: "center",
+    marginBottom: 20,
+    elevation: 8,
+    shadowColor: "#8B5CF6",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+  },
+  totalScoreLabel: {
+    fontSize: 14,
+    color: "#E9D5FF",
+    fontWeight: "600",
+    textTransform: "uppercase",
+    letterSpacing: 1,
+  },
+  totalScoreValue: {
+    fontSize: 56,
+    fontWeight: "900",
+    color: "#fff",
+    marginVertical: 8,
+  },
+  totalScoreMax: {
+    fontSize: 16,
+    color: "#E9D5FF",
+    fontWeight: "600",
+  },
+  rankBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.2)",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginTop: 12,
+    gap: 6,
+  },
+  rankText: {
+    color: "#FCD34D",
+    fontWeight: "700",
+    fontSize: 14,
+  },
+  infoCard: {
+    backgroundColor: "#EFF6FF",
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
+  },
+  infoHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 8,
+  },
+  infoTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#1E40AF",
+  },
+  infoText: {
+    fontSize: 13,
+    color: "#1E3A8A",
+    lineHeight: 18,
+  },
+  performanceCard: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 20,
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  performanceHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 12,
+  },
+  performanceTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#374151",
+  },
+  performanceLevel: {
+    fontSize: 24,
+    fontWeight: "800",
+    marginBottom: 4,
+  },
+  performanceAccuracy: {
+    fontSize: 14,
+    color: "#6B7280",
+    fontWeight: "600",
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#374151",
+    marginBottom: 16,
+    marginTop: 8,
+  },
+  subjectCard: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  subjectHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  subjectTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  subjectIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  subjectInfo: {
+    gap: 2,
+  },
+  subjectName: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#374151",
+  },
+  subjectMaxScore: {
+    fontSize: 12,
+    color: "#6B7280",
+    fontWeight: "600",
+  },
+  scoreRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  scoreLabel: {
+    fontSize: 14,
+    color: "#6B7280",
+    fontWeight: "600",
+  },
+  scoreValue: {
+    fontSize: 20,
+    fontWeight: "800",
+  },
+  progressBarContainer: {
+    height: 8,
+    backgroundColor: "#E5E7EB",
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  progressBar: {
+    height: "100%",
+    borderRadius: 4,
+  },
+  tipsCard: {
+    backgroundColor: "#FFFBEB",
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 8,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+  },
+  tipsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 8,
+  },
+  tipsTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#92400E",
+  },
+  tipsText: {
+    fontSize: 14,
+    color: "#78350F",
+    lineHeight: 20,
+  },
+});

@@ -1,0 +1,672 @@
+// ✅ PracticeScreen.js — Final Clean Version (No Extra Spaces)
+
+import React, { useEffect, useState, useRef } from "react";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  Image,
+  ActivityIndicator,
+  Modal,
+  Alert,
+  SafeAreaView,
+  StyleSheet,
+} from "react-native";
+import MathJax from "react-native-mathjax";
+import ImageViewing from "react-native-image-viewing";
+import Icon from "react-native-vector-icons/Ionicons";
+import MaterialIcons from "react-native-vector-icons/MaterialIcons";
+import AntDesign from "react-native-vector-icons/AntDesign";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  fetchQuestions,
+  fetchQuestionsByTypes,
+  getQuestionsBySubjectAndChapterId,
+  getQuestionsBySubjectAndQuestionId,
+  reportWrongQuestion,
+  checkFavoriteStatus,
+  addFavoriteQuestion,
+  removeFavoriteQuestion,
+} from "../utils/api";
+import { usePractice } from "../contexts/PracticeContext";
+import RunningLoader from "../components/RunningLoader";
+
+
+export default function PracticeScreen({ navigation }) {
+  const stripScrollRef = useRef(null);
+  const { practiceData } = usePractice();
+  const { topicIds, subjectId, chapterId, selectedQuestionTypes, from } = practiceData || {};
+  console.log("⚡ PracticeScreen params:", practiceData);
+  const [questions, setQuestions] = useState([]);
+  const [filteredQuestions, setFilteredQuestions] = useState([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [userAnswers, setUserAnswers] = useState({});
+  const [showLimitModal, setShowLimitModal] = useState(true);
+  const [reportModal, setReportModal] = useState(false);
+  const [selectedReportOptions, setSelectedReportOptions] = useState([]);
+  const [showNavigationModal, setShowNavigationModal] = useState(false);
+  const [imageViewerVisible, setImageViewerVisible] = useState(false);
+  const [favoriteQuestions, setFavoriteQuestions] = useState({});
+  const [userId, setUserId] = useState(null);
+  const [hintImageViewerVisible, setHintImageViewerVisible] = useState(false);
+
+  const REPORT_OPTIONS = [
+    "Wrong / Unclear Question",
+    "Wrong Option(s)",
+    "Missing / Blurry Image",
+    "Incorrect Answer Key",
+    "Wrong Solution",
+  ];
+
+  /* --------------------------- USER ID --------------------------- */
+  useEffect(() => {
+    const loadUser = async () => {
+      const uid = await AsyncStorage.getItem("userId");
+      setUserId(uid);
+    };
+    loadUser();
+  }, []);
+
+  /* --------------------------- FETCH QUESTIONS --------------------------- */
+  useEffect(() => {
+    const loadQuestions = async () => {
+      try {
+        if (!chapterId && !topicIds && !subjectId) {
+          console.warn("⚠️ Missing IDs: subjectId/chapterId/topicIds not found");
+          setLoading(false);
+          return;
+        }
+
+        setLoading(true);
+        let res = null;
+
+        // -----------------------------------------------
+        // 1️⃣ Subject + Type → getQuestionsBySubjectAndQuestionId
+        // -----------------------------------------------
+        if (subjectId && Array.isArray(selectedQuestionTypes) && selectedQuestionTypes.length > 0 && from == "analytics") {
+          const selectedQuestionTypeId = selectedQuestionTypes[0]; // assuming first
+          res = await getQuestionsBySubjectAndQuestionId(subjectId, selectedQuestionTypeId);
+        }
+
+        // -----------------------------------------------
+        // 2️⃣ Subject + Chapter → getQuestionsBySubjectAndChapterId
+        // -----------------------------------------------
+        else if (subjectId && chapterId && from == "analytics") {
+          res = await getQuestionsBySubjectAndChapterId(subjectId, chapterId);
+        }
+
+        // -----------------------------------------------
+        // 3️⃣ By Question Types (default)
+        // -----------------------------------------------
+        else if (Array.isArray(selectedQuestionTypes) && selectedQuestionTypes.length > 0) {
+          res = await fetchQuestionsByTypes(selectedQuestionTypes, chapterId);
+        }
+
+        // -----------------------------------------------
+        // 4️⃣ By Topic IDs
+        // -----------------------------------------------
+        else if (Array.isArray(topicIds) && topicIds.length > 0) {
+          res = await fetchQuestions(topicIds);
+        }
+
+        // -----------------------------------------------
+        // 5️⃣ All topics under a chapter
+        // -----------------------------------------------
+        else if (topicIds === "all") {
+          res = await getQuestionsBySubjectAndChapterId(subjectId, chapterId);
+        }
+
+        // -----------------------------------------------
+        // Format backend response safely
+        // -----------------------------------------------
+        let data = [];
+        if (Array.isArray(res?.data)) data = res.data;
+        else if (Array.isArray(res)) data = res;
+        else if (Array.isArray(res?.questions)) data = res.questions;
+        else if (Array.isArray(res?.data?.questions)) data = res.data.questions;
+
+        const formatted = (data || []).map((q) => ({
+          id: q.id,
+          question: q.question,
+          options: [q.optionA, q.optionB, q.optionC, q.optionD].filter(Boolean),
+          correctOption: q.correctOption,
+          hint: q.hint,
+          image: q.image,
+          hintImage: q.hintImage,
+        }));
+
+        // ✅ Shuffle questions using Fisher-Yates algorithm
+        const shuffleArray = (array) => {
+          const shuffled = [...array];
+          for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+          }
+          return shuffled;
+        };
+
+        const shuffledQuestions = shuffleArray(formatted);
+        setQuestions(shuffledQuestions);
+
+        // -----------------------------------------------
+        // 6️⃣ Fetch Favorites
+        // -----------------------------------------------
+        if (userId && formatted.length > 0) {
+          const fav = await checkFavoriteStatus(userId);
+          const favMap = {};
+          formatted.forEach((q) => {
+            favMap[q.id] = fav?.some((f) => f.questionId === q.id);
+          });
+          setFavoriteQuestions(favMap);
+        }
+      } catch (err) {
+        Alert.alert("Error", "Failed to load questions.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadQuestions();
+  }, [topicIds, subjectId, chapterId, selectedQuestionTypes, userId]);
+
+  /* --------------------------- LIMIT --------------------------- */
+  const generateLimits = (count) => {
+    if (count <= 10) return ["full"];
+    if (count <= 40) return [10, 20, "full"];
+    if (count <= 80) return [10, 20, 40, "full"];
+    return [30, 60, 100, "full"];
+  };
+
+  const handleLimitSelect = (limit) => {
+    const finalCount = limit === "full" ? questions.length : limit;
+    setFilteredQuestions(questions.slice(0, finalCount));
+    setShowLimitModal(false);
+    setCurrentIndex(0);
+  };
+
+  /* --------------------------- STRIP AUTO SCROLL --------------------------- */
+  useEffect(() => {
+    if (stripScrollRef.current && filteredQuestions.length > 0) {
+      const scrollToX = currentIndex * 42;
+      stripScrollRef.current.scrollTo({ x: scrollToX, animated: true });
+    }
+  }, [currentIndex, filteredQuestions.length]);
+
+  /* --------------------------- ANSWERS --------------------------- */
+  const handleAnswer = (qid, label) => {
+    setUserAnswers((prev) => ({ ...prev, [qid]: label }));
+  };
+
+  const toggleFavorite = async (questionId) => {
+    try {
+      if (!userId) {
+        Alert.alert("Login required", "Please login to save favorites.");
+        return;
+      }
+      const isFav = favoriteQuestions[questionId];
+      if (isFav) await removeFavoriteQuestion(userId, questionId);
+      else await addFavoriteQuestion(userId, questionId);
+      setFavoriteQuestions((prev) => ({ ...prev, [questionId]: !isFav }));
+    } catch {
+      Alert.alert("Error", "Unable to update favorite.");
+    }
+  };
+
+  const toggleReportOption = (option) => {
+    setSelectedReportOptions((prev) =>
+      prev.includes(option) ? prev.filter((o) => o !== option) : [...prev, option]
+    );
+  };
+
+  const handleSubmitReport = async () => {
+    try {
+      const current = filteredQuestions[currentIndex];
+      if (!current) return;
+      await reportWrongQuestion(current.id, selectedReportOptions.join(", "));
+      Alert.alert("Reported", "Thank you for your feedback!");
+      setReportModal(false);
+    } catch {
+      Alert.alert("Error", "Failed to report question.");
+    }
+  };
+
+  /* --------------------------- LOADING --------------------------- */
+  if (loading)
+    return (
+      <SafeAreaView style={styles.center}>
+        <RunningLoader />
+      </SafeAreaView>
+    );
+
+  if (!questions.length)
+    return (
+      <SafeAreaView style={styles.center}>
+        <Text>No questions available.</Text>
+      </SafeAreaView>
+    );
+
+  const current = filteredQuestions[currentIndex];
+  const labels = ["A", "B", "C", "D"];
+  const userSelected = userAnswers[current?.id];
+  const correctOption = current?.correctOption;
+  const isCorrect = userSelected === correctOption;
+  const isWrong = userSelected && userSelected !== correctOption;
+
+  /* --------------------------- MAIN UI --------------------------- */
+  return (
+    <SafeAreaView style={styles.container}>
+      {/* HEADER */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
+          <Icon name="arrow-back" size={22} color="#fff" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Practice</Text>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <TouchableOpacity onPress={() => toggleFavorite(current?.id)} style={styles.iconBtn}>
+            <Icon
+              name={favoriteQuestions[current?.id] ? "heart" : "heart-outline"}
+              size={22}
+              color={favoriteQuestions[current?.id] ? "#ff2f2fff" : "#fff"}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setReportModal(true)} style={styles.iconBtn}>
+            <Icon name="flag-outline" size={22} color="#fff" />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setShowNavigationModal(true)} style={styles.iconBtn}>
+            <MaterialIcons name="grid-view" size={22} color="#fff" />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* STRIP */}
+      <View style={styles.stripRow}>
+        <ScrollView
+          ref={stripScrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+        >
+          {filteredQuestions.map((q, i) => {
+            const userAns = userAnswers[q.id];
+            const corr = q.correctOption;
+
+            // ✅ Background color
+            let bg = "#E2E8F0"; // default (unanswered)
+            let textColor = "#000"; // default text color
+
+            if (userAns) {
+              if (userAns === corr) {
+                bg = "#16a34a"; // correct - green
+                textColor = "#fff";
+              } else {
+                bg = "#f14e4e"; // wrong - red
+                textColor = "#fff";
+              }
+            }
+
+            if (i === currentIndex) {
+              bg = "#693f86"; // active - purple
+              textColor = "#fff";
+            }
+
+            return (
+              <TouchableOpacity
+                key={q.id}
+                onPress={() => setCurrentIndex(i)}
+                style={[styles.stripNumber, { backgroundColor: bg }]}
+              >
+                <Text style={[styles.stripText, { color: textColor }]}>
+                  {i + 1}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+
+      {/* QUESTION + OPTIONS */}
+      <ScrollView removeClippedSubviews={true} contentContainerStyle={{ padding: 14, paddingBottom: 30 }}>
+        <Text style={styles.qIndex}>
+          Question {currentIndex + 1} / {filteredQuestions.length}
+        </Text>
+
+        {current && (
+          <View style={styles.questionBox}>
+            <MathJax
+              key={`question_${current?.id}`}
+              html={cleanHTML(current?.question, "#000000")}
+              style={styles.mathjaxText}
+              MathJaxOptions={mjOptions}
+            />
+
+          </View>
+        )}
+
+
+        {current?.image && (
+          <>
+            <TouchableOpacity onPress={() => setImageViewerVisible(true)}>
+              <Image
+                source={{ uri: `https://mitoslearning.in/${current.image}` }}
+                style={styles.image}
+              />
+            </TouchableOpacity>
+            <ImageViewing
+              images={[{ uri: `https://mitoslearning.in/${current.image}` }]}
+              visible={imageViewerVisible}
+              onRequestClose={() => setImageViewerVisible(false)}
+            />
+          </>
+        )}
+
+        {current?.options?.map((opt, idx) => {
+          const label = labels[idx];
+          const selected = userSelected === label;
+          const correct = label === correctOption;
+          let bg = "#f8fafc";
+          let border = "#e2e8f0";
+
+          if (userSelected) {
+            if (correct) {
+              bg = "#16a34a33";
+              border = "#16a34a";
+            }
+            if (selected && isWrong) {
+              bg = "#dc262633";
+              border = "#f14e4eff";
+            }
+          }
+
+          return (
+            <TouchableOpacity
+              key={idx}
+              style={[styles.optionCard, { backgroundColor: bg, borderColor: border }]}
+              onPress={() => handleAnswer(current.id, label)}
+              disabled={!!userSelected}
+            >
+              <View style={[styles.circle, selected && { backgroundColor: isCorrect ? "#16a34a" : "#f14e4eff" }, selected && styles.circleSelected]}>
+                <Text style={[styles.circleText, { color: selected ? "#fff" : "#000" }]}>{label}</Text>
+              </View>
+              <MathJax
+                key={`option_${current?.id}_${idx}`}
+                html={cleanHTML(opt, "#000000")}
+                style={styles.optionText}
+                MathJaxOptions={mjOptions}
+              />
+            </TouchableOpacity>
+          );
+        })}
+
+        {userSelected && (
+          <View
+            style={[
+              styles.hintBox,
+              {
+                backgroundColor: isCorrect ? "#dcfce7" : "#fee2e2",
+                borderLeftColor: isCorrect ? "#16a34a" : "#f14e4eff",
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.hintTitle,
+                { color: isCorrect ? "#16a34a" : "#f14e4eff" },
+              ]}
+            >
+              {isCorrect
+                ? `✅ Correct Answer: ${correctOption}`
+                : `❌ Correct Answer: ${correctOption}`}
+            </Text>
+            {current?.hint && (
+              <MathJax
+                key={`hint_${current?.id}`}
+                html={cleanHTML(current.hint, "#000000")}
+                style={styles.hintText}
+                MathJaxOptions={mjOptions}
+              />
+            )}
+            {current?.hintImage && (
+              <TouchableOpacity onPress={() => setHintImageViewerVisible(true)}>
+                <Image
+                  source={{ uri: `https://mitoslearning.in/${current.hintImage}` }}
+                  style={styles.image}
+                />
+              </TouchableOpacity>
+            )}
+            <ImageViewing
+              images={[{ uri: `https://mitoslearning.in/${current.hintImage}` }]}
+              visible={hintImageViewerVisible}
+              onRequestClose={() => setHintImageViewerVisible(false)}
+            />
+          </View>
+        )}
+      </ScrollView>
+
+      {/* NAVIGATION BAR */}
+      <View style={styles.navBar}>
+        <TouchableOpacity
+          onPress={() => setCurrentIndex((i) => Math.max(i - 1, 0))}
+          disabled={currentIndex === 0}
+          style={styles.navBtn}
+        >
+          <AntDesign name="arrowleft" color="#fff" size={24} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() =>
+            setCurrentIndex((i) =>
+              i === filteredQuestions.length - 1 ? i : i + 1
+            )
+          }
+          style={styles.navBtn}
+        >
+          <AntDesign name="arrowright" color="#fff" size={24} />
+        </TouchableOpacity>
+      </View>
+
+      {/* LIMIT MODAL */}
+      <Modal visible={showLimitModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <Text style={styles.modalTitle}>Select Number of Questions</Text>
+            {generateLimits(questions.length).map((limit, i) => (
+              <TouchableOpacity
+                key={i}
+                onPress={() => handleLimitSelect(limit)}
+                style={styles.limitBtn}
+              >
+                <Text style={styles.limitText}>
+                  {limit === "full"
+                    ? `Full (${questions.length})`
+                    : `${limit} Questions`}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </Modal>
+
+      {/* REPORT MODAL */}
+      <Modal visible={reportModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <Text style={styles.modalTitle}>Report Question</Text>
+            {REPORT_OPTIONS.map((opt) => (
+              <TouchableOpacity
+                key={opt}
+                onPress={() => toggleReportOption(opt)}
+                style={[
+                  styles.reportOption,
+                  selectedReportOptions.includes(opt) && styles.reportSelected,
+                ]}
+              >
+                <Text>{opt}</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity onPress={handleSubmitReport} style={styles.submitBtn}>
+              <Text style={{ color: "#fff" }}>Submit</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setReportModal(false)}
+              style={styles.cancelBtn}
+            >
+              <Text style={{ color: "#000" }}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* NAVIGATION MODAL */}
+      <Modal visible={showNavigationModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalBox, { alignItems: "center" }]}>
+            <Text style={styles.modalTitle}>Navigate to Question</Text>
+            <ScrollView contentContainerStyle={styles.navGrid}>
+              {filteredQuestions.map((q, index) => {
+                const userAns = userAnswers[q.id];
+                let bg = "#d2d5d8ff";
+                if (userAns)
+                  bg = userAns === q.correctOption ? "#16a34a" : "#f14e4eff";
+                if (index === currentIndex) bg = "#693f86";
+                return (
+                  <TouchableOpacity
+                    key={q.id}
+                    onPress={() => {
+                      setCurrentIndex(index);
+                      setShowNavigationModal(false);
+                    }}
+                    style={[styles.navCircle, { backgroundColor: bg }]}
+                  >
+                    <Text style={{ color: "#000" }}>{index + 1}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            <TouchableOpacity
+              onPress={() => setShowNavigationModal(false)}
+              style={styles.cancelBtn}
+            >
+              <Text style={{ color: "#000" }}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+function cleanHTML(text = "", color = "#000000") {
+  if (!text) return "<div></div>";
+
+  let cleaned = text;
+
+  // ----------------------------------------
+  // 2️⃣ Keep only single <br> and remove duplicates
+  // ----------------------------------------
+  cleaned = cleaned
+    .replace(/(<br\s*\/?>\s*){2,}/gi, "<br>");  // multiple → single
+
+
+
+  // ----------------------------------------
+  // 4️⃣ Remove unnecessary extra newlines
+  // ----------------------------------------
+  cleaned = cleaned.replace(/\n{3,}/g, "\n\n");
+
+  // ----------------------------------------
+  // 5️⃣ Disable hyperlinks (non-clickable)
+  // ----------------------------------------
+  cleaned = cleaned.replace(
+    /<a\s+href=["'][^"']*["']/gi,
+    "<a style='pointer-events:none;color:inherit;text-decoration:none;'"
+  );
+
+  // ----------------------------------------
+  // 6️⃣ Wrap final
+  // ----------------------------------------
+  return `
+    <div style="padding:0;margin:0;line-height:1.3;pointer-events:none;color:${color};">
+      ${cleaned.trim()}
+    </div>
+  `;
+}
+
+
+/* ✅ MathJax Options */
+const mjOptions = {
+  messageStyle: "none",
+  extensions: ["tex2jax.js"],
+  jax: ["input/TeX", "output/HTML-CSS"],
+  tex2jax: {
+    inlineMath: [
+      ["\\(", "\\)"],
+      ["$", "$"],
+    ],
+    displayMath: [["$$", "$$"]],
+    processEscapes: true,
+  },
+};
+
+/* ✅ STYLES */
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: "#F9FAFB" },
+  center: { flex: 1, justifyContent: "center", alignItems: "center" },
+  header: {
+    backgroundColor: "#693f86",
+    paddingVertical: 14,
+    paddingTop: 45,
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  headerTitle: { fontSize: 18, color: "#fff", fontWeight: "700" },
+  iconBtn: { padding: 8 },
+  stripRow: { backgroundColor: "#693f86", paddingVertical: 6, paddingHorizontal: 8, marginBottom: 16 },
+  stripNumber: { width: 36, height: 36, borderRadius: 20, justifyContent: "center", alignItems: "center", marginRight: 6 },
+  stripText: { fontWeight: "700", fontSize: 14, color: "#fff" },
+  qIndex: { fontSize: 16, fontWeight: "700", color: "#1e293b", marginBottom: 6 },
+  questionBox: { backgroundColor: "#fff", padding: 14, borderRadius: 12, borderWidth: 1, borderColor: "#e2e8f0", marginBottom: 6 },
+  mathjaxText: { fontSize: 16, color: "#0f172a", margin: 0, padding: 0 },
+  image: { width: "100%", height: 220, resizeMode: "contain", borderRadius: 10 },
+  optionCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#f8fafc",
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    marginVertical: 4,
+  },
+  optionText: { flex: 1, fontSize: 15, color: "#0f172a", backgroundColor: "transparent", margin: 0, padding: 0 },
+  circle: {
+    width: 34,
+    height: 34,
+    borderRadius: 34,
+    borderWidth: 1.5,
+    borderColor: "#94a3b8",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 10,
+  },
+  circleText: { fontSize: 15, fontWeight: "700" },
+  hintBox: { padding: 12, borderRadius: 10, marginTop: 10, borderLeftWidth: 4 },
+  hintTitle: { fontWeight: "700", fontSize: 16, marginBottom: 8 },
+  hintText: { fontSize: 14, color: "#0c4a6e", margin: 0, padding: 0 },
+  navBar: { flexDirection: "row", justifyContent: "space-between", backgroundColor: "#693f86" },
+  navBtn: { flex: 1, alignItems: "center", paddingVertical: 14 },
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.3)", justifyContent: "center", alignItems: "center" },
+  modalBox: { backgroundColor: "#fff", borderRadius: 12, padding: 18, width: "90%" },
+  modalTitle: { fontSize: 18, fontWeight: "700", marginBottom: 10, textAlign: "center", color: "#0e0e0eff" },
+  limitBtn: { backgroundColor: "#E5E7EB", padding: 10, borderRadius: 8, marginVertical: 4, alignItems: "center" },
+  limitText: { fontWeight: "700", color: "#0e0e0eff" },
+  reportOption: { padding: 10, backgroundColor: "#E5E7EB", borderRadius: 8, marginVertical: 5 },
+  reportSelected: { backgroundColor: "#C7D2FE" },
+  submitBtn: { backgroundColor: "#693f86", borderRadius: 10, padding: 10, alignItems: "center", marginTop: 10 },
+  cancelBtn: { backgroundColor: "#E5E7EB", borderRadius: 10, padding: 10, alignItems: "center", marginTop: 8 },
+  navGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", paddingVertical: 10 },
+  navCircle: { width: 42, height: 42, borderRadius: 25, justifyContent: "center", alignItems: "center", margin: 6 },
+});
