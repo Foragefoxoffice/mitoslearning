@@ -14,6 +14,7 @@ import Icon from "react-native-vector-icons/Ionicons";
 import LinearGradient from "react-native-linear-gradient";
 import { fetchResultByUser } from "../utils/api";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const { width } = Dimensions.get("window");
 
@@ -81,6 +82,7 @@ export default function ScorePredictorPopup() {
   const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [scores, setScores] = useState(null);
+  const insets = useSafeAreaInsets();
 
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const slideAnim = useRef(new Animated.Value(0)).current;
@@ -289,10 +291,13 @@ export default function ScorePredictorPopup() {
             </LinearGradient>
 
             <ScrollView
-  style={styles.scrollContent}
-  contentContainerStyle={{ paddingBottom: 40 }}
-  showsVerticalScrollIndicator={false}
->
+              style={{ flex: 1 }}
+              contentContainerStyle={{
+                padding: 20,
+                paddingBottom: 120 + insets.bottom // Dynamic padding
+              }}
+              showsVerticalScrollIndicator={false}
+            >
 
               {loading ? (
                 <View style={styles.loadingContainer}>
@@ -484,14 +489,14 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.6)",
     justifyContent: "flex-end",
   },
- modalBox: {
+  modalBox: {
     flex: 1,
     backgroundColor: "#F9FAFB",
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
     maxHeight: "90%",
     elevation: 20,
-},
+  },
   headerGradient: {
     paddingHorizontal: 24,
     paddingVertical: 20,

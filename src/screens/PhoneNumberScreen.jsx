@@ -48,7 +48,7 @@ export default function PhoneNumberScreen({ navigation }) {
         navigation.navigate("OtpScreen", { email: inputValue, loginMethod: "email" });
       }
     } catch (err) {
-      setMessage(err.response?.data?.message || "Failed to send OTP");
+      setMessage(err.response?.data?.message || err.message || "Failed to send OTP. Please try again.");
     }
 
     setLoading(false);

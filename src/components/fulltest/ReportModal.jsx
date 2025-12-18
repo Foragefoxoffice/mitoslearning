@@ -35,7 +35,7 @@ export default function ReportModal({ questionId, onClose, onSubmit }) {
                     <ScrollView>
                         {OPTIONS.map(opt => (
                             <TouchableOpacity key={opt} style={[repstyles.opt, selected.includes(opt) && repstyles.optSel]} onPress={() => toggle(opt)}>
-                                <Text style={{ color: selected.includes(opt) ? '#fff' : '#111' }}>{opt}</Text>
+                                <Text style={{ color: '#000' }}>{opt}</Text>
                             </TouchableOpacity>
                         ))}
 
@@ -44,7 +44,7 @@ export default function ReportModal({ questionId, onClose, onSubmit }) {
 
 
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                            <TouchableOpacity style={[repstyles.btn, { backgroundColor: '#E5E7EB' }]} onPress={onClose}><Text>Cancel</Text></TouchableOpacity>
+                            <TouchableOpacity style={[repstyles.btn, { backgroundColor: '#E5E7EB' }]} onPress={onClose}><Text style={{ color: "#000" }}>Cancel</Text></TouchableOpacity>
                             <TouchableOpacity style={[repstyles.btn, { backgroundColor: '#31CA31' }]} onPress={submit}><Text style={{ color: '#fff' }}>Submit</Text></TouchableOpacity>
                         </View>
                     </ScrollView>
@@ -58,9 +58,9 @@ export default function ReportModal({ questionId, onClose, onSubmit }) {
 const repstyles = StyleSheet.create({
     backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center' },
     box: { width: '92%', maxHeight: '90%', backgroundColor: '#fff', borderRadius: 12, padding: 16 },
-    title: { fontSize: 18, fontWeight: '700', marginBottom: 10 },
+    title: { fontSize: 18, fontWeight: '700', marginBottom: 10, color: '#000' },
     opt: { padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', marginBottom: 8 },
-    optSel: { backgroundColor: '#51216E', borderColor: '#51216E' },
-    input: { minHeight: 80, borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 8, padding: 8, marginVertical: 10 },
+    optSel: { backgroundColor: '#C7D2FE', borderColor: '#C7D2FE' },
+    input: { minHeight: 80, borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 8, padding: 8, marginVertical: 10, color: '#000' },
     btn: { padding: 12, borderRadius: 10, width: '48%', alignItems: 'center' }
 });

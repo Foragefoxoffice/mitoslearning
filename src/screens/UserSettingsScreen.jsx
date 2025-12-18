@@ -50,7 +50,8 @@ export default function UserSettingsScreen() {
   const [touched, setTouched] = useState({});
   const [saving, setSaving] = useState(false);
 
-  const isTrial = realSubscriptionStatus === 'TRIALED' || realSubscriptionStatus === 'TRIAL';
+  const isInTrial = realSubscriptionStatus === 'TRIAL';
+  const isTrialExpired = realSubscriptionStatus === 'TRIALED';
   const isPremiumUser = realSubscriptionStatus === 'PREMIUM';
 
   useEffect(() => {
@@ -76,7 +77,7 @@ export default function UserSettingsScreen() {
           gender: (data?.gender || "").toLowerCase(),
         });
 
-       
+
         console.log("DEBUG: Fetched Real Status from API:", data.status);
         setRealSubscriptionStatus(data?.status || 'REGISTERED');
 
@@ -212,18 +213,29 @@ export default function UserSettingsScreen() {
             <Text style={styles.email}>{user?.email || ""}</Text>
 
             {/* Status Badge */}
-            {(isTrial || isPremiumUser) && (
+            {(isInTrial || isTrialExpired || isPremiumUser) && (
               <View style={[
                 styles.premiumBadge,
-                isTrial ? styles.trialBadge : null
+                isInTrial ? styles.trialBadge : isTrialExpired ? styles.expiredBadge : null
               ]}>
                 <Text style={[
                   styles.premiumBadgeText,
-                  isTrial ? styles.trialBadgeText : null
+                  isInTrial ? styles.trialBadgeText : isTrialExpired ? styles.expiredBadgeText : null
                 ]}>
-                  {isTrial ? "⏳ Free Trial" : "⭐ Premium"}
+                  {isInTrial ? "⏳ Free Trial" : isTrialExpired ? "❌ Trial Expired" : "⭐ Premium"}
                 </Text>
               </View>
+            )}
+
+            {/* Premium Expiry Date */}
+            {isPremiumUser && user?.premiumExpiry && (
+              <Text style={styles.expiryDate}>
+                Valid until {new Date(user.premiumExpiry).toLocaleDateString('en-IN', {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric'
+                })}
+              </Text>
             )}
           </View>
 
@@ -239,7 +251,7 @@ export default function UserSettingsScreen() {
             style={styles.premiumUpgradeBtn}
           >
             <Text style={styles.premiumUpgradeText}>
-              {isTrial ? "🚀 Buy Premium" : "🚀 Upgrade to Premium"}
+              {isInTrial ? "🚀 Buy Premium" : isTrialExpired ? "🚀 Renew Premium" : "🚀 Upgrade to Premium"}
             </Text>
           </Pressable>
         )}
@@ -577,6 +589,17 @@ const styles = StyleSheet.create({
   },
   trialBadgeText: {
     color: "#065F46",
+  },
+  expiredBadge: {
+    backgroundColor: "#FEE2E2",
+  },
+  expiredBadgeText: {
+    color: "#991B1B",
+  },
+  expiryDate: {
+    fontSize: 12,
+    color: "#666",
+    marginTop: 6,
   },
   premiumUpgradeBtn: {
     marginTop: 12,

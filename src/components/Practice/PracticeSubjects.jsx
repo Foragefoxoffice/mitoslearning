@@ -5,7 +5,6 @@ import {
   Image,
   TouchableOpacity,
   ActivityIndicator,
-  ScrollView,
   StyleSheet,
 } from "react-native";
 import { fetchSubjects, fetchChapter } from "../../utils/api";
@@ -13,7 +12,10 @@ import { usePractice } from "../../contexts/PracticeContext"; // ✅ import cont
 import RunningLoader from "../RunningLoader";
 import { COLORS, FONTS, SPACING, LAYOUT, SHADOWS } from "../../constants/theme";
 
-export default function PracticeSubjects({ navigation }) {
+import { useNavigation } from "@react-navigation/native";
+
+export default function PracticeSubjects() {
+  const navigation = useNavigation();
   const [subjects, setSubjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingSubjectId, setLoadingSubjectId] = useState(null);
@@ -129,7 +131,7 @@ export default function PracticeSubjects({ navigation }) {
     // Small delay for animation / loader
     setTimeout(() => {
       setLoadingSubjectId(null);
-      navigation.navigate("PracticeChapters");
+      // navigation.navigate("PracticeChapters"); // ❌ Removed: Parent handles rendering
     }, 600);
   };
 
@@ -150,7 +152,7 @@ export default function PracticeSubjects({ navigation }) {
 
   /* --------------------------- RENDER SUBJECTS -------------------------- */
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <View style={styles.container}>
       {subjects.map((subject) => {
         const style = subjectStyles[subject.name] || {};
         return (
@@ -192,7 +194,7 @@ export default function PracticeSubjects({ navigation }) {
           </View>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 

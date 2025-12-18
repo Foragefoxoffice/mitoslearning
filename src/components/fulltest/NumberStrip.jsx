@@ -100,6 +100,7 @@ export default function NumberStrip({
           offset: (ITEM_W + SPACING) * index,
           index,
         })}
+        contentContainerStyle={{ paddingRight: 40 }}
       />
     </View>
   );
@@ -115,7 +116,7 @@ const styles = StyleSheet.create({
     borderRadius: 100,
     justifyContent: "center",
     alignItems: "center",
-  
+
   },
   numberText: {
     fontWeight: "700",

@@ -144,20 +144,31 @@ export default memo(function TestQuestion({
       {viewAnswersMode && question.hint ? (
         <View style={styles.hintBox}>
           <Text style={styles.hintTitle}>Solution:</Text>
-          <MathJax html={cleanHTML(question.hint)} style={styles.hintText} />
           {question.hintImage && (
             <TouchableOpacity onPress={() => setHintImageViewerVisible(true)}>
               <Image
-                source={{ uri: `https://mitoslearning.in/${question.hintImage}` }}
+                source={{
+                  uri: question.hintImage.startsWith("http")
+                    ? question.hintImage
+                    : `https://mitoslearning.in/${question.hintImage.replace(/^\//, "")}`,
+                }}
                 style={styles.image}
               />
             </TouchableOpacity>
           )}
           <ImageViewing
-            images={[{ uri: `https://mitoslearning.in/${question.hintImage}` }]}
+            images={[
+              {
+                uri: (question.hintImage || "").startsWith("http")
+                  ? question.hintImage
+                  : `https://mitoslearning.in/${(question.hintImage || "").replace(/^\//, "")}`,
+              },
+            ]}
             visible={hintImageViewerVisible}
             onRequestClose={() => setHintImageViewerVisible(false)}
           />
+          <MathJax html={cleanHTML(question.hint)} style={styles.hintText} />
+          
         </View>
       ) : null}
 

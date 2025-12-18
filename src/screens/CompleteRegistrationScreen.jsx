@@ -72,7 +72,17 @@ export default function RegistrationScreen({ navigation, route }) {
         routes: [{ name: "Subscription" }],
       });
     } catch (err) {
-      setMessage(err.response?.data?.message || "Registration failed");
+      const errorMsg = err.response?.data?.message || err.message || "Registration failed";
+
+      // Check for existing user error
+      if (
+        errorMsg.toLowerCase().includes("email") &&
+        (errorMsg.toLowerCase().includes("taken") || errorMsg.toLowerCase().includes("exist"))
+      ) {
+        setMessage("This email is already registered. Please login.");
+      } else {
+        setMessage(errorMsg);
+      }
     }
 
     setLoading(false);

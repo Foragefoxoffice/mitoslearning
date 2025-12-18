@@ -166,6 +166,7 @@ const NotificationScreen = ({ navigation }) => {
 // Notification Card Component with Animation
 const NotificationCard = ({ notification, onPress, index }) => {
     const [scaleAnim] = useState(new Animated.Value(0));
+    const [expanded, setExpanded] = useState(false);
 
     useEffect(() => {
         Animated.spring(scaleAnim, {
@@ -176,6 +177,11 @@ const NotificationCard = ({ notification, onPress, index }) => {
             friction: 7,
         }).start();
     }, []);
+
+    const handlePress = () => {
+        setExpanded(!expanded);
+        onPress();
+    };
 
     const formatTimestamp = (timestamp) => {
         const date = new Date(timestamp);
@@ -204,7 +210,7 @@ const NotificationCard = ({ notification, onPress, index }) => {
                     styles.notificationCard,
                     !notification.isRead && styles.unreadCard,
                 ]}
-                onPress={onPress}
+                onPress={handlePress}
                 activeOpacity={0.7}
             >
                 <View style={[
@@ -222,13 +228,16 @@ const NotificationCard = ({ notification, onPress, index }) => {
                     <Text style={[styles.title, !notification.isRead && styles.unreadTitle]}>
                         {notification.title}
                     </Text>
-                    <Text style={styles.message} numberOfLines={2}>
+                    <Text style={styles.message} numberOfLines={expanded ? undefined : 2}>
                         {notification.message}
                     </Text>
                     <View style={styles.footer}>
                         <Icon name="time-outline" size={14} color="#9CA3AF" />
                         <Text style={styles.timestamp}>
                             {formatTimestamp(notification.createdAt)}
+                        </Text>
+                        <Text style={[styles.timestamp, { marginLeft: 'auto', color: '#667eea' }]}>
+                            {expanded ? 'Show Less' : 'Tap to Expand'}
                         </Text>
                     </View>
                 </View>

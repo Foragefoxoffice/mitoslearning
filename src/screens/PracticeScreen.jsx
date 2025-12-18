@@ -12,6 +12,7 @@ import {
   Alert,
   SafeAreaView,
   StyleSheet,
+  TextInput,
 } from "react-native";
 import MathJax from "react-native-mathjax";
 import ImageViewing from "react-native-image-viewing";
@@ -33,7 +34,10 @@ import { usePractice } from "../contexts/PracticeContext";
 import RunningLoader from "../components/RunningLoader";
 
 
-export default function PracticeScreen({ navigation }) {
+import { useNavigation } from "@react-navigation/native";
+
+export default function PracticeScreen() {
+  const navigation = useNavigation();
   const stripScrollRef = useRef(null);
   const { practiceData } = usePractice();
   const { topicIds, subjectId, chapterId, selectedQuestionTypes, from } = practiceData || {};
@@ -46,6 +50,7 @@ export default function PracticeScreen({ navigation }) {
   const [showLimitModal, setShowLimitModal] = useState(true);
   const [reportModal, setReportModal] = useState(false);
   const [selectedReportOptions, setSelectedReportOptions] = useState([]);
+  const [reportMessage, setReportMessage] = useState("");
   const [showNavigationModal, setShowNavigationModal] = useState(false);
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [favoriteQuestions, setFavoriteQuestions] = useState({});
@@ -224,9 +229,18 @@ export default function PracticeScreen({ navigation }) {
     try {
       const current = filteredQuestions[currentIndex];
       if (!current) return;
-      await reportWrongQuestion(current.id, selectedReportOptions.join(", "));
+      const combinedReason = selectedReportOptions.join(", ") + (reportMessage ? " | " + reportMessage : "");
+
+      if (!combinedReason) {
+        Alert.alert("Required", "Please select a reason or enter details.");
+        return;
+      }
+
+      await reportWrongQuestion(current.id, combinedReason);
       Alert.alert("Reported", "Thank you for your feedback!");
       setReportModal(false);
+      setReportMessage("");
+      setSelectedReportOptions([]);
     } catch {
       Alert.alert("Error", "Failed to report question.");
     }
@@ -286,6 +300,7 @@ export default function PracticeScreen({ navigation }) {
           ref={stripScrollRef}
           horizontal
           showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingRight: 40 }}
         >
           {filteredQuestions.map((q, i) => {
             const userAns = userAnswers[q.id];
@@ -419,6 +434,29 @@ export default function PracticeScreen({ navigation }) {
                 ? `✅ Correct Answer: ${correctOption}`
                 : `❌ Correct Answer: ${correctOption}`}
             </Text>
+            {current?.hintImage && (
+              <TouchableOpacity onPress={() => setHintImageViewerVisible(true)}>
+                <Image
+                  source={{
+                    uri: current.hintImage.startsWith("http")
+                      ? current.hintImage
+                      : `https://mitoslearning.in/${current.hintImage.replace(/^\//, "")}`,
+                  }}
+                  style={styles.image}
+                />
+              </TouchableOpacity>
+            )}
+            <ImageViewing
+              images={[
+                {
+                  uri: (current.hintImage || "").startsWith("http")
+                    ? current.hintImage
+                    : `https://mitoslearning.in/${(current.hintImage || "").replace(/^\//, "")}`,
+                },
+              ]}
+              visible={hintImageViewerVisible}
+              onRequestClose={() => setHintImageViewerVisible(false)}
+            />
             {current?.hint && (
               <MathJax
                 key={`hint_${current?.id}`}
@@ -427,19 +465,7 @@ export default function PracticeScreen({ navigation }) {
                 MathJaxOptions={mjOptions}
               />
             )}
-            {current?.hintImage && (
-              <TouchableOpacity onPress={() => setHintImageViewerVisible(true)}>
-                <Image
-                  source={{ uri: `https://mitoslearning.in/${current.hintImage}` }}
-                  style={styles.image}
-                />
-              </TouchableOpacity>
-            )}
-            <ImageViewing
-              images={[{ uri: `https://mitoslearning.in/${current.hintImage}` }]}
-              visible={hintImageViewerVisible}
-              onRequestClose={() => setHintImageViewerVisible(false)}
-            />
+
           </View>
         )}
       </ScrollView>
@@ -501,14 +527,27 @@ export default function PracticeScreen({ navigation }) {
                   selectedReportOptions.includes(opt) && styles.reportSelected,
                 ]}
               >
-                <Text>{opt}</Text>
+                <Text style={{ color: "#000" }}>{opt}</Text>
               </TouchableOpacity>
             ))}
+
+            <TextInput
+              value={reportMessage}
+              onChangeText={setReportMessage}
+              placeholder="Additional details (optional)"
+              style={styles.reportInput}
+              multiline
+            />
+
             <TouchableOpacity onPress={handleSubmitReport} style={styles.submitBtn}>
               <Text style={{ color: "#fff" }}>Submit</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => setReportModal(false)}
+              onPress={() => {
+                setReportModal(false);
+                setReportMessage("");
+                setSelectedReportOptions([]);
+              }}
               style={styles.cancelBtn}
             >
               <Text style={{ color: "#000" }}>Cancel</Text>
@@ -663,6 +702,7 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 18, fontWeight: "700", marginBottom: 10, textAlign: "center", color: "#0e0e0eff" },
   limitBtn: { backgroundColor: "#E5E7EB", padding: 10, borderRadius: 8, marginVertical: 4, alignItems: "center" },
   limitText: { fontWeight: "700", color: "#0e0e0eff" },
+  reportInput: { minHeight: 80, borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 8, padding: 8, marginVertical: 10, textAlignVertical: 'top' },
   reportOption: { padding: 10, backgroundColor: "#E5E7EB", borderRadius: 8, marginVertical: 5 },
   reportSelected: { backgroundColor: "#C7D2FE" },
   submitBtn: { backgroundColor: "#693f86", borderRadius: 10, padding: 10, alignItems: "center", marginTop: 10 },

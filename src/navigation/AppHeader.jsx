@@ -76,7 +76,8 @@ export default function AppHeader({ onNotificationPress }) {
   };
 
   // Check if user is in trial period or premium
-  const isInTrial = subscriptionStatus === 'TRIALED';
+  const isInTrial = subscriptionStatus === 'TRIAL';
+  const isTrialExpired = subscriptionStatus === 'TRIALED';
   const isPremium = subscriptionStatus === 'PREMIUM';
   // Strictly hide upgrade button if user is Premium
   const showUpgradeButton = subscriptionStatus !== 'PREMIUM';
@@ -111,21 +112,21 @@ export default function AppHeader({ onNotificationPress }) {
                   {displayName}
                 </Text>
                 {/* Status Badge */}
-                {(isInTrial || isPremium) && (
+                {(isInTrial || isTrialExpired || isPremium) && (
                   <View style={[
                     styles.statusBadge,
-                    isInTrial ? styles.trialBadge : styles.premiumBadge
+                    isInTrial ? styles.trialBadge : isTrialExpired ? styles.expiredBadge : styles.premiumBadge
                   ]}>
                     <Icon
-                      name={isInTrial ? "time-outline" : "star"}
+                      name={isInTrial ? "time-outline" : isTrialExpired ? "close-circle" : "star"}
                       size={10}
-                      color={isInTrial ? "#10B981" : "#FFD700"}
+                      color={isInTrial ? "#10B981" : isTrialExpired ? "#EF4444" : "#FFD700"}
                     />
                     <Text style={[
                       styles.statusText,
-                      isInTrial ? styles.trialText : styles.premiumText
+                      isInTrial ? styles.trialText : isTrialExpired ? styles.expiredText : styles.premiumText
                     ]}>
-                      {isInTrial ? "Free Trial" : "Premium"}
+                      {isInTrial ? "Free Trial" : isTrialExpired ? "Trial Expired" : "Premium"}
                     </Text>
                   </View>
                 )}
@@ -287,12 +288,16 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   trialBadge: {
-    backgroundColor: "#D1FAE5", 
+    backgroundColor: "#D1FAE5",
     width: 80,
   },
   premiumBadge: {
     backgroundColor: "#FEF3C7",
     width: 80,
+  },
+  expiredBadge: {
+    backgroundColor: "#FEE2E2",
+    width: 95,
   },
   statusText: {
     fontSize: 10,
@@ -303,6 +308,9 @@ const styles = StyleSheet.create({
   },
   premiumText: {
     color: "#92400E",
+  },
+  expiredText: {
+    color: "#991B1B",
   },
   upgradeButton: {
     flexDirection: "row",

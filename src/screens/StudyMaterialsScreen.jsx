@@ -18,6 +18,7 @@ import { fetchTopicPdfs, fetchQuestionByTopic } from "../utils/api";
 import Icon from "react-native-vector-icons/Ionicons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import RunningLoader from "../components/RunningLoader";
+import PremiumModal from "../components/PremiumModal";
 
 export default function StudyMaterialsScreen() {
   const navigation = useNavigation();
@@ -32,6 +33,7 @@ export default function StudyMaterialsScreen() {
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(true);
   const [questionCount, setQuestionCount] = useState(0);
+  const [showPremiumModal, setShowPremiumModal] = useState(false);
   const [numPages, setNumPages] = useState(0);
   const [page, setPage] = useState(1);
   const [error, setError] = useState(null);
@@ -98,18 +100,8 @@ export default function StudyMaterialsScreen() {
   }, [topicId]);
 
   const handlePractice = () => {
-    if (subscriptionStatus === 'REGISTERED') {
-      Alert.alert(
-        "🔒 Premium Feature",
-        "Practice mode is only available for Trial and Premium users. Please upgrade to access.",
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Upgrade Now",
-            onPress: () => navigation.navigate("Subscription")
-          }
-        ]
-      );
+    if (subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') {
+      setShowPremiumModal(true);
       return;
     }
     updatePracticeData({
@@ -210,6 +202,12 @@ export default function StudyMaterialsScreen() {
           <Icon name="chevron-forward" size={22} color="#fff" />
         </TouchableOpacity>
       </View>
+
+      {/* Premium Modal */}
+      <PremiumModal
+        visible={showPremiumModal}
+        onClose={() => setShowPremiumModal(false)}
+      />
     </SafeAreaView>
   );
 }

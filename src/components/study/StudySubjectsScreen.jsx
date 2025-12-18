@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
   Text,
-  FlatList,
   TouchableOpacity,
   Image,
   ActivityIndicator,
@@ -14,8 +13,11 @@ import { getSubjectImage, getSubjectTheme } from "../../utils/imageMap";
 import RunningLoader from "../RunningLoader";
 
 
+import { useStudy } from "../../contexts/StudyContext";
+
 export default function StudySubjectsScreen() {
-  const nav = useNavigation();
+  // const nav = useNavigation(); // ❌ Not needed
+  const { updateStudyData } = useStudy();
   const route = useRoute();
   const searchTerm = String(route?.params?.searchTerm || "").trim().toLowerCase();
 
@@ -24,69 +26,70 @@ export default function StudySubjectsScreen() {
   const [loadingSubjectId, setLoadingSubjectId] = useState(null);
   const [error, setError] = useState(null);
 
-useEffect(() => {
-  const load = async () => {
-    try {
-      setLoading(true);
-      setError(null);
+  useEffect(() => {
+    const load = async () => {
+      try {
+        setLoading(true);
+        setError(null);
 
-      const subjectsData = await fetchSubjects();
-      console.log("✅ Subjects:", subjectsData);
+        const subjectsData = await fetchSubjects();
+        console.log("✅ Subjects:", subjectsData);
 
-      let list = Array.isArray(subjectsData) ? subjectsData : [];
+        let list = Array.isArray(subjectsData) ? subjectsData : [];
 
-      const subjectsWithChapters = await Promise.all(
-        list.map(async (subject) => {
-          try {
-            const chapters = await fetchChapter(subject.id);
+        const subjectsWithChapters = await Promise.all(
+          list.map(async (subject) => {
+            try {
+              const chapters = await fetchChapter(subject.id);
 
-            const chapterList = Array.isArray(chapters?.data)
-              ? chapters.data
-              : Array.isArray(chapters)
-              ? chapters
-              : [];
+              const chapterList = Array.isArray(chapters?.data)
+                ? chapters.data
+                : Array.isArray(chapters)
+                  ? chapters
+                  : [];
 
-            return {
-              ...subject,
-              chapterCount: chapterList.length,
-            };
-          } catch (err) {
-            console.log("❌ fetchChapter failed for:", subject.id, err);
-            return { ...subject, chapterCount: 0 };
-          }
-        })
-      );
+              return {
+                ...subject,
+                chapterCount: chapterList.length,
+              };
+            } catch (err) {
+              console.log("❌ fetchChapter failed for:", subject.id, err);
+              return { ...subject, chapterCount: 0 };
+            }
+          })
+        );
 
-      setSubjects(subjectsWithChapters);
-    } catch (err) {
-      console.log("❌ Error loading subjects:", err);
-      setError("Unable to load subjects. Please try again later.");
-    } finally {
-      setLoading(false);
-    }
-  };
+        setSubjects(subjectsWithChapters);
+      } catch (err) {
+        console.log("❌ Error loading subjects:", err);
+        setError("Unable to load subjects. Please try again later.");
+      } finally {
+        setLoading(false);
+      }
+    };
 
-  load();
-}, []);
-
+    load();
+  }, []);
 
   const filtered = useMemo(
     () => subjects.filter((s) => String(s.name || "").toLowerCase().includes(searchTerm)),
     [subjects, searchTerm]
   );
 
+  // Corrected handlePress
   const handlePress = (subject) => {
     setLoadingSubjectId(subject.id);
     // little delay for feedback
     setTimeout(() => {
-      nav.navigate("StudyChapters", { subjectId: subject.id, subjectName: subject.name });
+      // nav.navigate("StudyChapters", { subjectId: subject.id, subjectName: subject.name });
+      updateStudyData({ subjectId: subject.id, subjectName: subject.name });
       setLoadingSubjectId(null);
     }, 300);
   };
 
   if (loading) {
     return (
-    <RunningLoader/>
+      <RunningLoader />
     );
   }
   if (error) {
@@ -134,13 +137,13 @@ useEffect(() => {
   };
 
   return (
-    <FlatList
-      contentContainerStyle={styles.listPad}
-      data={filtered}
-      keyExtractor={(it) => String(it.id)}
-      renderItem={renderItem}
-      numColumns={1}
-    />
+    <View style={styles.listPad}>
+      {filtered.map((item) => (
+        <React.Fragment key={item.id}>
+          {renderItem({ item })}
+        </React.Fragment>
+      ))}
+    </View>
   );
 }
 
@@ -148,7 +151,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 16 },
   mtop: { marginTop: 8 },
   error: { color: "red" },
-  listPad: {paddingBottom: 60 },
+  listPad: { paddingBottom: 60 },
   subjectCard: {
     borderRadius: 16,
     padding: 16,

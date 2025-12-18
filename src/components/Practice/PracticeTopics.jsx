@@ -14,6 +14,7 @@ import { fetchTopics, fetchQuestionByTopic } from "../../utils/api";
 import { usePractice } from "../../contexts/PracticeContext";
 import { useSubscription } from "../../contexts/SubscriptionContext";
 import RunningLoader from "../RunningLoader";
+import PremiumModal from "../../components/PremiumModal";
 
 export default function PracticeTopics({ navigation }) {
   const { practiceData, updatePracticeData } = usePractice();
@@ -25,6 +26,7 @@ export default function PracticeTopics({ navigation }) {
   const [selectedTopics, setSelectedTopics] = useState([]);
   const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [showPremiumModal, setShowPremiumModal] = useState(false);
 
   /* --------------------------- FETCH TOPICS --------------------------- */
   useEffect(() => {
@@ -58,24 +60,14 @@ export default function PracticeTopics({ navigation }) {
     loadTopics();
   }, [chapterId]);
 
-  /* --------------------------- HELPER: Check if user is REGISTERED --------------------------- */
-  const isRegisteredUser = () => subscriptionStatus === 'REGISTERED';
+  /* --------------------------- Helper --------------------------- */
+  const isRegisteredUser = () => subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED';
 
   /* --------------------------- SELECTION LOGIC --------------------------- */
   const toggleTopic = (id, topic = null) => {
     // ✅ Check if topic is locked for REGISTERED users
     if (topic && topic.isPremium && isRegisteredUser()) {
-      Alert.alert(
-        "🔒 Premium Topic Locked",
-        "This topic is only available for Trial and Premium users. Please upgrade to access.",
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Upgrade Now",
-            onPress: () => navigation.navigate("Subscription")
-          }
-        ]
-      );
+      setShowPremiumModal(true);
       return;
     }
 
@@ -114,15 +106,7 @@ export default function PracticeTopics({ navigation }) {
     if (isRegisteredUser()) {
       const hasPremiumTopics = topics.some(t => t.isPremium);
       if (hasPremiumTopics) {
-        const allowedCount = topics.filter(t => !t.isPremium).length;
-        Alert.alert(
-          "ℹ️ Limited Access",
-          `As a registered user, you can only select ${allowedCount} free topic${allowedCount !== 1 ? 's' : ''} from this chapter. Upgrade to access all ${topics.length} topics.`,
-          [
-            { text: "Select Free Topics", onPress: () => toggleTopic("full") },
-            { text: "Upgrade Now", onPress: () => navigation.navigate("Subscription") }
-          ]
-        );
+        setShowPremiumModal(true);
         return;
       }
     }
@@ -307,6 +291,12 @@ export default function PracticeTopics({ navigation }) {
           Start Practice {selectedTopics.length > 0 ? `(${selectedTopics.filter(id => id !== "full").length})` : ""} →
         </Text>
       </TouchableOpacity>
+
+      {/* Premium Modal */}
+      <PremiumModal
+        visible={showPremiumModal}
+        onClose={() => setShowPremiumModal(false)}
+      />
     </View>
   );
 }

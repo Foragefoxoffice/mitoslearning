@@ -640,4 +640,7 @@ export const verifyRazorpayPayment = async (paymentData) => {
 // Profile
 export const getMe = () => API.get("/users/me");
 
+// Banners
+export const fetchBanners = async () => (await API.get("/banners")).data;
+
 export default API;

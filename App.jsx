@@ -18,9 +18,12 @@ import HomeScreen from "./src/screens/HomeScreen";
 import PracticeTopics from "./src/components/Practice/PracticeTopics";
 import PracticeQuestionTypes from "./src/components/Practice/PracticeQuestionTypes";
 import PracticeScreen from "./src/screens/PracticeScreen";
+import PracticeChapters from "./src/components/Practice/PracticeChapters";
 import TestSubjectsScreen from "./src/components/test/TestSubjectsScreen";
 import TestScreen from "./src/screens/TestScreen";
 import StudyMaterialsScreen from "./src/screens/StudyMaterialsScreen";
+import StudyChaptersScreen from "./src/components/study/StudyChaptersScreen";
+import StudyTopicsScreen from "./src/components/study/StudyTopicsScreen";
 import UserAnalyticsScreen from "./src/screens/UserAnalyticsScreen";
 import UserSettingsScreen from "./src/screens/UserSettingsScreen";
 import LeaderboardScreen from "./src/screens/LeaderboardScreen";
@@ -42,6 +45,7 @@ import PDFViewerScreen from "./src/screens/PDFViewerScreen";
 import messaging from "@react-native-firebase/messaging";
 import { registerPushToken } from "./src/services/notificationService";
 
+import { checkForceUpdate } from "./src/components/forceUpdate";
 
 const Stack = createNativeStackNavigator();
 const MainStack = createNativeStackNavigator();
@@ -76,6 +80,10 @@ function MainAppStack() {
       <MainStack.Screen name="NewsList" component={NewsListScreen} />
       <MainStack.Screen name="NewsDetail" component={NewsDetailScreen} />
       <MainStack.Screen name="FavoriteQuestions" component={FavoriteQuestionsScreen} />
+
+      <MainStack.Screen name="PracticeChapters" component={PracticeChapters} />
+      <MainStack.Screen name="StudyChapters" component={StudyChaptersScreen} />
+      <MainStack.Screen name="StudyTopics" component={StudyTopicsScreen} />
 
       {/* Free Materials Screens */}
       <MainStack.Screen
@@ -134,6 +142,10 @@ function SubscriptionGuard({ children }) {
 
 export default function App() {
   const [initialRoute, setInitialRoute] = useState(null);
+
+  useEffect(() => {
+    checkForceUpdate();
+  }, []);
 
   useEffect(() => {
     const checkAuthAndOnboarding = async () => {

@@ -8,7 +8,7 @@ export default function BrainLoader() {
     <View style={styles.wrapper}>
       {/* Loader */}
       <View style={styles.loaderBox}>
-        <MaterialIndicator size={60} color="#6c5ce7" />
+        <MaterialIndicator size={70}  color="#6c5ce7" />
       </View>
 
       {/* Center icon */}
@@ -47,8 +47,8 @@ const styles = StyleSheet.create({
   },
 
   icon: {
-    width: 30,
-    height: 30,
+    width: 50,
+    height: 50,
     position: "absolute",
   },
 });

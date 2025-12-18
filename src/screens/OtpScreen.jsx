@@ -104,7 +104,7 @@ export default function OtpScreen({ navigation, route }) {
         routes: [{ name: "MainApp" }],
       });
     } catch (err) {
-      setMessage(err.response?.data?.message || "Invalid OTP. Please try again.");
+      setMessage(err.response?.data?.message || err.message || "Invalid OTP. Please try again.");
     }
 
     setLoading(false);

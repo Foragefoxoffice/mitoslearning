@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from "react-nati
 import { useNavigation } from "@react-navigation/native";
 import { usePractice } from "../../contexts/PracticeContext";
 import { useSubscription } from "../../contexts/SubscriptionContext";
+import PremiumModal from "../../components/PremiumModal";
 
 const COLORS = {
   blue: "#017ACC",
@@ -95,21 +96,36 @@ function groupForRN(results) {
   });
 
   const months = Array.from(byMonth.keys()).sort((a, b) => new Date(b) - new Date(a));
-  return months.length ? byMonth.get(months[0]) : null;
+  // Return all data map to allow selection
+  return byMonth;
 }
 
-export default function SubjectTabsRN({ results = [] }) {
+export default function SubjectTabsRN({ results = [], selectedMonth }) {
   const navigation = useNavigation();
   const { updatePracticeData } = usePractice();
   const { subscriptionStatus } = useSubscription();
 
-  const data = useMemo(() => groupForRN(results), [results]);
+  const dataMap = useMemo(() => groupForRN(results), [results]);
 
   const [activeMode, setActiveMode] = useState("chapter");
   const [activeSubjectKey, setActiveSubjectKey] = useState(null);
 
   // ⭐ NEW: Visible rows count
   const [visibleCount, setVisibleCount] = useState(5);
+
+  // State for Premium Modal
+  const [showPremiumModal, setShowPremiumModal] = useState(false);
+
+  // Select data based on selectedMonth or default to latest
+  const data = useMemo(() => {
+    if (!dataMap || dataMap.size === 0) return null;
+    if (selectedMonth && dataMap.has(selectedMonth)) {
+      return dataMap.get(selectedMonth);
+    }
+    // Fallback to latest if no month selected (or not found)
+    const months = Array.from(dataMap.keys()).sort((a, b) => new Date(b) - new Date(a));
+    return months.length > 0 ? dataMap.get(months[0]) : null;
+  }, [dataMap, selectedMonth]);
 
   if (!data) return null;
 
@@ -139,7 +155,14 @@ export default function SubjectTabsRN({ results = [] }) {
     })
     .sort((a, b) => b.wAcc - a.wAcc);
 
+  const isRegistered = subscriptionStatus === "REGISTERED";
+
   const practice = (row) => {
+    if (isRegistered) {
+      setShowPremiumModal(true);
+      return;
+    }
+
     if (activeMode === "chapter") {
       updatePracticeData({
         chapterId: row.metrics.chapterId,
@@ -159,8 +182,6 @@ export default function SubjectTabsRN({ results = [] }) {
     }
     navigation.navigate("Practice");
   };
-
-  const isRegistered = subscriptionStatus === "REGISTERED";
 
   return (
     <View style={styles.wrap}>
@@ -251,15 +272,11 @@ export default function SubjectTabsRN({ results = [] }) {
           </View>
 
           <TouchableOpacity
-            style={[
-              styles.practiceButton,
-              isRegistered && { backgroundColor: COLORS.muted, opacity: 0.6 }
-            ]}
+            style={styles.practiceButton}
             onPress={() => practice(row)}
-            disabled={isRegistered}
           >
             <Text style={styles.practiceButtonText}>
-              {isRegistered ? "Locked" : "Practice"}
+              Practice
             </Text>
           </TouchableOpacity>
 
@@ -285,6 +302,12 @@ export default function SubjectTabsRN({ results = [] }) {
           <Text style={styles.showLessTxt}>Show Less</Text>
         </TouchableOpacity>
       )}
+
+      {/* Premium Modal */}
+      <PremiumModal
+        visible={showPremiumModal}
+        onClose={() => setShowPremiumModal(false)}
+      />
 
     </View>
   );

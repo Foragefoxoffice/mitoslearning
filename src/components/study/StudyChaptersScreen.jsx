@@ -5,19 +5,17 @@ import {
   FlatList,
   TouchableOpacity,
   Image,
-  ActivityIndicator,
   StyleSheet,
 } from "react-native";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import Icon from "react-native-vector-icons/Ionicons";
 import { fetchChapter, fetchChapterTopics, fetchQuestionBychapter } from "../../utils/api";
 import { getChapterImage } from "../../utils/imageMap";
 import RunningLoader from "../RunningLoader";
+import { useStudy } from "../../contexts/StudyContext";
 
-export default function StudyChaptersScreen() {
-  const nav = useNavigation();
-  const route = useRoute();
-  const subjectId = route?.params?.subjectId;
-  const searchTerm = String(route?.params?.searchTerm || "").trim().toLowerCase();
+export default function StudyChaptersScreen({ onBack }) {
+  const { studyData, updateStudyData } = useStudy();
+  const { subjectId, subjectName } = studyData;
 
   const [chapters, setChapters] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -77,31 +75,19 @@ export default function StudyChaptersScreen() {
     load();
   }, [subjectId]);
 
-  const filtered = useMemo(() => {
-    if (!searchTerm) return chapters;
-    return chapters.filter((c) => String(c.name || "").toLowerCase().includes(searchTerm));
-  }, [chapters, searchTerm]);
-
   const handlePress = (chapter) => {
-    nav.navigate("StudyTopics", { chapterId: chapter.id, chapterName: chapter.name });
+    updateStudyData({ chapterId: chapter.id, chapterName: chapter.name });
   };
 
-  if (loading) {
-    return (
-   <RunningLoader/>
-    );
-  }
+  if (loading) return <RunningLoader />;
+
   if (error) {
     return (
       <View style={styles.center}>
         <Text style={styles.error}>{error}</Text>
-      </View>
-    );
-  }
-  if (filtered.length === 0) {
-    return (
-      <View style={styles.center}>
-        <Text>No chapters match your search.</Text>
+        <TouchableOpacity onPress={onBack} style={{ marginTop: 20 }}>
+          <Text style={{ color: "#2563EB" }}>← Back</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -113,9 +99,6 @@ export default function StudyChaptersScreen() {
         <View style={styles.chapterInner}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.chapterTitle, { color: item.text }]}>{item.name}</Text>
-            {/* <Text style={[styles.chapterSub, { color: item.text }]}>
-              {item.topicCount} Topics  |  {item.questionCount} Questions
-            </Text> */}
           </View>
           <Image source={img} style={styles.chapterImg} resizeMode="contain" />
         </View>
@@ -129,12 +112,23 @@ export default function StudyChaptersScreen() {
   };
 
   return (
-    <FlatList
-      contentContainerStyle={styles.listPad}
-      data={filtered}
-      renderItem={renderItem}
-      keyExtractor={(it) => String(it.id)}
-    />
+    <View style={{ flex: 1 }}>
+      {/* Custom Header */}
+      <View style={styles.headerRow}>
+        <TouchableOpacity onPress={onBack} style={styles.backBtn}>
+          <Icon name="arrow-back" size={24} color="#333" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>{subjectName || "Chapters"}</Text>
+      </View>
+
+      <View style={styles.listPad}>
+        {chapters.map((item) => (
+          <React.Fragment key={item.id}>
+            {renderItem({ item })}
+          </React.Fragment>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -152,13 +146,11 @@ const contrast = (rgb) => {
 
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 16 },
-  mtop: { marginTop: 8 },
   error: { color: "red" },
-  listPad: {paddingBottom: 60 },
+  listPad: { paddingBottom: 60 },
   chapterCard: { borderRadius: 16, padding: 16, marginBottom: 12 },
   chapterInner: { flexDirection: "row", alignItems: "center" },
   chapterTitle: { fontSize: 18, fontWeight: "700" },
-  chapterSub: { marginTop: 4 },
   chapterImg: { width: 60, height: 60, marginLeft: 12 },
   btnRow: { flexDirection: "row", marginTop: 12 },
   btnWhite: {
@@ -168,4 +160,13 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   btnWhiteText: { fontWeight: "700" },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 16,
+    paddingTop: 8,
+    paddingHorizontal: 4,
+  },
+  backBtn: { marginRight: 12 },
+  headerTitle: { fontSize: 20, fontWeight: "700", color: "#1F2937" },
 });

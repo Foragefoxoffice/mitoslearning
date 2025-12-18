@@ -488,7 +488,7 @@ export default function UserAnalyticsScreen() {
 
       {/* Wrong Answer Analysis (Chapter & Type) */}
       <View style={{ paddingHorizontal: SPACING.md, paddingBottom: 28 }}>
-        <SubjectTabsRN results={results} />
+        <SubjectTabsRN results={results} selectedMonth={selectedMonth} />
       </View>
       <View style={{ height: 60 }} />
     </ScrollView>

@@ -17,6 +17,7 @@ import {
 import { usePractice } from "../../contexts/PracticeContext";
 import { useSubscription } from "../../contexts/SubscriptionContext";
 import RunningLoader from "../RunningLoader";
+import PremiumModal from "../PremiumModal";
 
 export default function PracticeQuestionTypes({ navigation }) {
   const { practiceData, updatePracticeData } = usePractice();
@@ -29,6 +30,7 @@ export default function PracticeQuestionTypes({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [showPremiumModal, setShowPremiumModal] = useState(false);
 
   /* ------------------------ Load Question Types ------------------------ */
   useEffect(() => {
@@ -114,7 +116,7 @@ export default function PracticeQuestionTypes({ navigation }) {
   }, [chapterId]);
 
   /* --------------------------- Helper --------------------------- */
-  const isRegisteredUser = () => subscriptionStatus === 'REGISTERED';
+  const isRegisteredUser = () => subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED';
 
   /* --------------------------- Search Filter & Sorting --------------------------- */
   const filteredTypes = useMemo(() => {
@@ -142,17 +144,7 @@ export default function PracticeQuestionTypes({ navigation }) {
   const toggleType = (id, type = null) => {
     // ✅ Check if type is locked for REGISTERED users
     if (type && type.isPremium && isRegisteredUser()) {
-      Alert.alert(
-        "🔒 Premium Question Type",
-        "This question type is only available for Trial and Premium users. Please upgrade to access.",
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Upgrade Now",
-            onPress: () => navigation.navigate("Subscription")
-          }
-        ]
-      );
+      setShowPremiumModal(true);
       return;
     }
 
@@ -185,21 +177,7 @@ export default function PracticeQuestionTypes({ navigation }) {
         : filteredTypes;
 
       if (isRegisteredUser() && allowedTypes.length < filteredTypes.length) {
-        Alert.alert(
-          "ℹ️ Limited Access",
-          `As a registered user, you can only select ${allowedTypes.length} free question types. Upgrade to access all types.`,
-          [
-            {
-              text: "Select Free Types",
-              onPress: () => {
-                const allIds = allowedTypes.map((t) => t.id);
-                setSelectedQuestionTypes(allIds);
-                setSelectAll(true);
-              }
-            },
-            { text: "Upgrade Now", onPress: () => navigation.navigate("Subscription") }
-          ]
-        );
+        setShowPremiumModal(true);
         return;
       }
 
@@ -365,6 +343,12 @@ export default function PracticeQuestionTypes({ navigation }) {
       >
         <Text style={styles.practiceBtnText}>Let's Practice →</Text>
       </TouchableOpacity>
+
+      {/* Premium Modal */}
+      <PremiumModal
+        visible={showPremiumModal}
+        onClose={() => setShowPremiumModal(false)}
+      />
     </View>
   );
 }

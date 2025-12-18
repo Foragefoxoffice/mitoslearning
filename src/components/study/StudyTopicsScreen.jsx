@@ -4,14 +4,16 @@ import {
   Text,
   FlatList,
   TouchableOpacity,
-  ActivityIndicator,
   StyleSheet,
   Alert,
 } from "react-native";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { useNavigation } from "@react-navigation/native";
+import Icon from "react-native-vector-icons/Ionicons";
 import { fetchTopicsWithPDF } from "../../utils/api";
 import { useSubscription } from "../../contexts/SubscriptionContext";
+import { useStudy } from "../../contexts/StudyContext"; // ✅
 import RunningLoader from "../RunningLoader";
+import PremiumModal from "../PremiumModal";
 
 const SPECIAL_BOTTOM_ORDER = [
   "Previous Year Questions",
@@ -37,20 +39,18 @@ const generateSmoothColor = () => {
   return { bg, text: "#fff" };
 };
 
-export default function StudyTopicsScreen() {
+export default function StudyTopicsScreen({ onBack }) {
   const nav = useNavigation();
-  const { subscriptionStatus } = useSubscription(); // ✅ Get subscription status
-  const route = useRoute();
-  const chapterId = route?.params?.chapterId;
-  const chapterName = route?.params?.chapterName;
-  const searchTerm = String(route?.params?.searchTerm || "")
-    .trim()
-    .toLowerCase();
+  const { studyData } = useStudy(); // ✅
+  const { chapterId, chapterName } = studyData;
+
+  const { subscriptionStatus } = useSubscription();
 
   const [topics, setTopics] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showToast, setShowToast] = useState(false);
+  const [showPremiumModal, setShowPremiumModal] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -76,27 +76,19 @@ export default function StudyTopicsScreen() {
   }, [chapterId]);
 
   /* --------------------------- Helpers --------------------------- */
-  const isRegisteredUser = () => subscriptionStatus === 'REGISTERED';
-
-  const hasPremiumPdf = (topic) =>
-    Array.isArray(topic?.pdf) && topic.pdf.some((p) => p?.isPremium);
+  const isRegisteredUser = () => subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED';
 
   const isLocked = (t) =>
     false; // ✅ Always UNLOCKED for everyone as requested
 
   /* --------------------------- Sorting --------------------------- */
   const ordered = useMemo(() => {
-    // 1. Filter by search
-    const filteredList = searchTerm
-      ? topics.filter((t) => String(t.name || "").toLowerCase().includes(searchTerm))
-      : topics;
-
     // 2. Sort by special rank / ID
-    const normal = filteredList
+    const normal = topics
       .filter((t) => specialRank(t.name) === -1)
       .sort((a, b) => a.id - b.id);
 
-    const special = filteredList
+    const special = topics
       .filter((t) => specialRank(t.name) !== -1)
       .sort((a, b) => specialRank(a.name) - specialRank(b.name));
 
@@ -111,21 +103,11 @@ export default function StudyTopicsScreen() {
     }
 
     return sortedList;
-  }, [topics, searchTerm, subscriptionStatus]);
+  }, [topics, subscriptionStatus]);
 
   const handleStart = (item) => {
     if (isLocked(item)) {
-      Alert.alert(
-        "🔒 Premium Content",
-        "This study material is only available for Trial and Premium users. Please upgrade to access.",
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Upgrade Now",
-            onPress: () => nav.navigate("Subscription")
-          }
-        ]
-      );
+      setShowPremiumModal(true);
       return;
     }
     nav.navigate("StudyMaterials", {
@@ -134,22 +116,14 @@ export default function StudyTopicsScreen() {
     });
   };
 
-  if (loading) {
-    return (
-      <RunningLoader />
-    );
-  }
+  if (loading) return <RunningLoader />;
   if (error) {
     return (
       <View style={styles.center}>
         <Text style={styles.errorText}>{error}</Text>
-      </View>
-    );
-  }
-  if (!ordered.length && searchTerm) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.emptyText}>No topics match your search.</Text>
+        <TouchableOpacity onPress={onBack} style={{ marginTop: 20 }}>
+          <Text style={{ color: '#2563EB' }}>Back</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -208,15 +182,21 @@ export default function StudyTopicsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#F1F8FF" }}>
-      <Text style={styles.header}>Study Materials - {chapterName || ""}</Text>
+      {/* Custom Header */}
+      <View style={styles.headerRow}>
+        <TouchableOpacity onPress={onBack} style={styles.backBtn}>
+          <Icon name="arrow-back" size={24} color="#333" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>{chapterName || "Topics"}</Text>
+      </View>
 
-      <FlatList
-        contentContainerStyle={styles.listPad}
-        data={ordered}
-        renderItem={renderItem}
-        keyExtractor={(item) => String(item.id)}
-        showsVerticalScrollIndicator={false}
-      />
+      <View style={styles.listPad}>
+        {ordered.map((item, index) => (
+          <React.Fragment key={item.id}>
+            {renderItem({ item, index })}
+          </React.Fragment>
+        ))}
+      </View>
 
       {showToast && (
         <View style={styles.toast}>
@@ -225,6 +205,12 @@ export default function StudyTopicsScreen() {
           </Text>
         </View>
       )}
+
+      {/* Premium Modal */}
+      <PremiumModal
+        visible={showPremiumModal}
+        onClose={() => setShowPremiumModal(false)}
+      />
     </View>
   );
 }
@@ -314,4 +300,13 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 16,
+    paddingTop: 8,
+    paddingHorizontal: 4,
+  },
+  backBtn: { marginRight: 12 },
+  headerTitle: { fontSize: 20, fontWeight: "700", color: "#1F2937" },
 });

@@ -2,7 +2,6 @@ import React, { useEffect, useState, useContext } from "react";
 import {
   View,
   Text,
-  ScrollView,
   TouchableOpacity,
   ActivityIndicator,
   Image,
@@ -14,13 +13,17 @@ import { fetchPortions, fetchSubjectsByPortions } from "../../utils/api";
 import { TestContext } from "../../contexts/TestContext"; // ✅ Import context
 import { useSubscription } from "../../contexts/SubscriptionContext"; // ✅ Import subscription context
 import RunningLoader from "../RunningLoader";
+import { useNavigation } from "@react-navigation/native";
+import PremiumModal from "../PremiumModal";
 
-export default function TestSetupScreen({ navigation }) {
+export default function TestSetupScreen() {
+  const navigation = useNavigation();
   const { setTestData } = useContext(TestContext); // ✅ Use global context
   const { subscriptionStatus } = useSubscription(); // ✅ Get subscription status
   const [portions, setPortions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fullLoading, setFullLoading] = useState(false);
+  const [showPremiumModal, setShowPremiumModal] = useState(false);
   const [error, setError] = useState(null);
 
   /* ----------------------------- Load Portions ----------------------------- */
@@ -56,19 +59,9 @@ export default function TestSetupScreen({ navigation }) {
 
   /* ----------------------------- Handlers ----------------------------- */
   const handleFullPortionTest = async () => {
-    // ✅ Check if user is REGISTERED (locked)
-    if (subscriptionStatus === 'REGISTERED') {
-      Alert.alert(
-        "🔒 Test Locked",
-        "Please activate a Free Trial or upgrade to Premium to access tests.",
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Upgrade Now",
-            onPress: () => navigation.navigate("Subscription")
-          }
-        ]
-      );
+    // ✅ Check if user is REGISTERED or TRIALED (locked)
+    if (subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') {
+      setShowPremiumModal(true);
       return;
     }
 
@@ -86,19 +79,9 @@ export default function TestSetupScreen({ navigation }) {
   };
 
   const handlePortionTest = (portion) => {
-    // ✅ Check if user is REGISTERED (locked)
-    if (subscriptionStatus === 'REGISTERED') {
-      Alert.alert(
-        "🔒 Test Locked",
-        "Please activate a Free Trial or upgrade to Premium to access tests.",
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Upgrade Now",
-            onPress: () => navigation.navigate("Subscription")
-          }
-        ]
-      );
+    // ✅ Check if user is REGISTERED or TRIALED (locked)
+    if (subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') {
+      setShowPremiumModal(true);
       return;
     }
 
@@ -112,23 +95,13 @@ export default function TestSetupScreen({ navigation }) {
   };
 
   const handleCustomTest = (portion) => {
-    // ✅ Check if user is REGISTERED (locked)
-    if (subscriptionStatus === 'REGISTERED') {
-      Alert.alert(
-        "🔒 Test Locked",
-        "Please activate a Free Trial or upgrade to Premium to access tests.",
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Upgrade Now",
-            onPress: () => navigation.navigate("Subscription")
-          }
-        ]
-      );
+    // ✅ Check if user is REGISTERED or TRIALED (locked)
+    if (subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') {
+      setShowPremiumModal(true);
       return;
     }
 
-    // ✅ Save basic data in context (will continue in next screen)
+    // ✅ Save custom test info globally
     setTestData({
       testname: "custom-test",
       portionId: portion.id,
@@ -151,9 +124,7 @@ export default function TestSetupScreen({ navigation }) {
     );
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-
-
+    <View style={styles.container}>
       {/* Full Portion Card */}
       <View style={[styles.card, { backgroundColor: "#00A86B" }]}>
         <View style={styles.cardTop}>
@@ -170,7 +141,7 @@ export default function TestSetupScreen({ navigation }) {
         <TouchableOpacity
           style={[
             styles.fullButton,
-            subscriptionStatus === 'REGISTERED' && styles.lockedButton
+            (subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') && styles.lockedButton
           ]}
           onPress={handleFullPortionTest}
           disabled={fullLoading}
@@ -179,7 +150,7 @@ export default function TestSetupScreen({ navigation }) {
             <ActivityIndicator color="#00A86B" />
           ) : (
             <View style={styles.buttonContent}>
-              {subscriptionStatus === 'REGISTERED' && (
+              {(subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') && (
                 <Icon name="lock-closed" size={18} color="#00A86B" style={{ marginRight: 8 }} />
               )}
               <Text style={styles.fullButtonText}>Full Portion Test</Text>
@@ -220,12 +191,12 @@ export default function TestSetupScreen({ navigation }) {
                 style={[
                   styles.btn,
                   { borderColor: textColor },
-                  subscriptionStatus === 'REGISTERED' && styles.lockedButton
+                  (subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') && styles.lockedButton
                 ]}
                 onPress={() => handleCustomTest(portion)}
               >
                 <View style={styles.buttonContent}>
-                  {subscriptionStatus === 'REGISTERED' && (
+                  {(subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') && (
                     <Icon name="lock-closed" size={16} color={textColor} style={{ marginRight: 6 }} />
                   )}
                   <Text style={[styles.btnText, { color: textColor }]}>
@@ -239,12 +210,12 @@ export default function TestSetupScreen({ navigation }) {
                 style={[
                   styles.btn,
                   { borderColor: textColor },
-                  subscriptionStatus === 'REGISTERED' && styles.lockedButton
+                  (subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') && styles.lockedButton
                 ]}
                 onPress={() => handlePortionTest(portion)}
               >
                 <View style={styles.buttonContent}>
-                  {subscriptionStatus === 'REGISTERED' && (
+                  {(subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') && (
                     <Icon name="lock-closed" size={16} color={textColor} style={{ marginRight: 6 }} />
                   )}
                   <Text style={[styles.btnText, { color: textColor }]}>
@@ -256,7 +227,13 @@ export default function TestSetupScreen({ navigation }) {
           </View>
         );
       })}
-    </ScrollView>
+
+      {/* Premium Modal */}
+      <PremiumModal
+        visible={showPremiumModal}
+        onClose={() => setShowPremiumModal(false)}
+      />
+    </View>
   );
 }
 

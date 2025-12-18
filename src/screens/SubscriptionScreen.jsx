@@ -87,10 +87,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
             return;
         }
 
-        if (subscriptionStatus === 'TRIAL' || subscriptionStatus === 'TRIALED') {
-            Alert.alert("Trial Active", "Please wait for your trial period to complete before purchasing a plan.");
-            return;
-        }
+
 
         if (!acceptedPolicies) {
             Alert.alert('Accept Policies', 'Please accept our Terms of Service and Privacy Policy to continue.');
@@ -137,16 +134,16 @@ const SubscriptionScreen = ({ navigation, route }) => {
 
     const premiumFeatures = [
         { icon: 'book', text: '36,000+ NCERT Line by Line Based Questions', message: 'Master every concept — no gaps.', color: '#3B82F6' },
-        { icon: 'analytics', text: 'Personalised Weak Area Analytics', message: 'Master every concept — no gaps.', color: '#8B5CF6' },
-        { icon: 'extension-puzzle', text: 'Unlimited Custom & Full Tests', message: 'Master every concept — no gaps.', color: '#10B981' },
-        { icon: 'rocket', text: 'Mark Booster', message: 'Master every concept — no gaps.', color: '#F59E0B' },
-        { icon: 'help-circle', text: '10+ Question Types', message: 'Master every concept — no gaps.', color: '#EF4444' },
-        { icon: 'calendar', text: '34+ Years NEET PYQs', message: 'Master every concept — no gaps.', color: '#6366F1' },
-        { icon: 'search', text: '100+ A & R Questions per Chapter', message: 'Master every concept — no gaps.', color: '#EC4899' },
-        { icon: 'document-text', text: 'HD Study Notes', message: 'Master every concept — no gaps.', color: '#14B8A6' },
-        { icon: 'locate', text: 'NEET Score Predictor', message: 'Master every concept — no gaps.', color: '#F97316' },
-        { icon: 'trophy', text: 'Leaderboard Rankings', message: 'Master every concept — no gaps.', color: '#EAB308' },
-        { icon: 'gift', text: 'Bonus: Free Downloadable NEET DPPs, NCERT Exemplar: Solved Examples and Questions', message: 'Master every concept — no gaps.', color: '#A855F7' },
+        { icon: 'analytics', text: 'Personalised Weak Area Analytics', message: 'Instant insights to improve faster.', color: '#8B5CF6' },
+        { icon: 'extension-puzzle', text: 'Unlimited Custom & Full Tests', message: 'Practice what you want, anytime.', color: '#10B981' },
+        { icon: 'rocket', text: 'Mark Booster', message: 'Turn weak areas into strengths.', color: '#F59E0B' },
+        { icon: 'help-circle', text: '10+ Question Types', message: 'Be ready for every NEET twist.', color: '#EF4444' },
+        { icon: 'calendar', text: '34+ Years NEET PYQs', message: 'Learn patterns. Score smarter.', color: '#6366F1' },
+        { icon: 'search', text: '100+ A & R Questions per Chapter', message: 'Sharpen logic & reasoning skills.', color: '#EC4899' },
+        { icon: 'document-text', text: 'HD Study Notes', message: 'Fast and clear revision support.', color: '#14B8A6' },
+        { icon: 'locate', text: 'NEET Score Predictor', message: 'Track your rank potential.', color: '#F97316' },
+        { icon: 'trophy', text: 'Leaderboard Rankings', message: 'See where you stand nationwide.', color: '#EAB308' },
+        { icon: 'gift', text: 'Bonus: Free Downloadable NEET DPPs, NCERT Exemplar:', message: 'Solve examples and questions.', color: '#A855F7' },
     ];
 
     const formatDate = (date) => {
@@ -169,8 +166,8 @@ const SubscriptionScreen = ({ navigation, route }) => {
         return `${days} Days ${hours} Hours`;
     };
 
-    // Show premium status if user is already premium
-    if (subscriptionStatus === 'PREMIUM' || subscriptionStatus === 'TRIALED') {
+    // Show premium status if user is already premium or in trial
+    if (subscriptionStatus === 'PREMIUM' || subscriptionStatus === 'TRIALED' || subscriptionStatus === 'TRIAL') {
         const daysLeft = getDaysRemaining();
         const expiryDate = subscriptionStatus === 'TRIALED' ? trialEndsAt : premiumExpiry;
         const trialTimeLeft = getTimeRemaining();
@@ -178,18 +175,18 @@ const SubscriptionScreen = ({ navigation, route }) => {
         return (
             <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
                 <LinearGradient
-                    colors={subscriptionStatus === 'TRIALED' ? ['#10B981', '#059669'] : ['#667eea', '#764ba2']}
+                    colors={subscriptionStatus === 'TRIAL' ? ['#10B981', '#059669'] : subscriptionStatus === 'TRIALED' ? ['#EF4444', '#DC2626'] : ['#667eea', '#764ba2']}
                     style={styles.premiumBanner}
                 >
-                    <Icon name={subscriptionStatus === 'TRIALED' ? "time" : "checkmark-circle"} size={60} color="#fff" />
+                    <Icon name={subscriptionStatus === 'TRIAL' ? "time" : subscriptionStatus === 'TRIALED' ? "close-circle" : "checkmark-circle"} size={60} color="#fff" />
                     <Text style={styles.premiumTitle}>
-                        {subscriptionStatus === 'TRIALED' ? '⏳ Trial Active' : '🎉 You\'re Premium!'}
+                        {subscriptionStatus === 'TRIAL' ? '⏳ Trial Active' : subscriptionStatus === 'TRIALED' ? '❌ Trial Expired' : '🎉 You\'re Premium!'}
                     </Text>
                     <Text style={styles.premiumSubtitle}>
-                        {subscriptionStatus === 'TRIALED' ? `${trialTimeLeft} remaining` : `${daysLeft} days remaining`}
+                        {subscriptionStatus === 'TRIAL' ? `${trialTimeLeft} remaining` : subscriptionStatus === 'TRIALED' ? 'Upgrade to continue learning' : `${daysLeft} days remaining`}
                     </Text>
                     <Text style={styles.expiryText}>
-                        {subscriptionStatus === 'TRIALED' ? 'Trial' : 'Premium'} until {formatDate(expiryDate)}
+                        {subscriptionStatus === 'TRIAL' ? 'Trial' : subscriptionStatus === 'TRIALED' ? 'Trial expired on' : 'Premium'} {subscriptionStatus === 'TRIALED' ? formatDate(expiryDate) : `until ${formatDate(expiryDate)}`}
                     </Text>
                     {currentPlan && (
                         <View style={styles.currentPlanBadge}>
@@ -200,7 +197,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
 
                 <View style={styles.content}>
                     <Text style={styles.sectionTitle}>
-                        {subscriptionStatus === 'TRIALED' ? 'Your Trial Features' : 'Your Premium Features'}
+                        {subscriptionStatus === 'TRIAL' ? 'Your Trial Features' : subscriptionStatus === 'TRIALED' ? 'Premium Features (Locked)' : 'Your Premium Features'}
                     </Text>
                     {premiumFeatures.map((feature, index) => (
                         <View key={index} style={styles.featureItem}>
@@ -214,8 +211,8 @@ const SubscriptionScreen = ({ navigation, route }) => {
                         </View>
                     ))}
 
-                    {/* ✅ SHOW PLANS FOR TRIAL USERS ONLY (Hide if Premium) */}
-                    {subscriptionStatus === 'TRIALED' && subscriptionStatus !== 'PREMIUM' && (
+                    {/* ✅ SHOW PLANS FOR TRIAL USERS ONLY (Hide if strictly Premium) */}
+                    {(subscriptionStatus === 'TRIALED' || subscriptionStatus === 'TRIAL') && subscriptionStatus !== 'PREMIUM' && (
                         <View style={styles.plansSection}>
                             <Text style={[styles.sectionTitle, { marginTop: 20 }]}>Upgrade to Premium</Text>
                             <Text style={styles.plansSectionSubtitle}>Get full access beyond your trial period</Text>

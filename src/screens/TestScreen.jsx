@@ -651,50 +651,50 @@ export default function TestScreen() {
 
       <View style={styles.actionRow}>
         {/* ✅ Favorite + Report */}
-       <View style={styles.dropdownContainer}>
-  <Dropdown
-    style={styles.dropdown}
-    containerStyle={styles.dropdownContainerBox}
-    placeholderStyle={styles.placeholderStyle}
-    selectedTextStyle={styles.selectedTextStyle}
-    itemTextStyle={styles.itemTextStyle}
-    data={[
-      { label: 'All Subjects', value: null },
-      ...subjects.map(s => ({ label: s, value: s })),
-    ]}
-    labelField="label"
-    valueField="value"
-    value={activeSubject}
-    placeholder="All Subjects"
-    onChange={item => {
-      setActiveSubject(item.value);
-      setCurrentIndex(0);
-    }}
-  />
-</View>
+        <View style={styles.dropdownContainer}>
+          <Dropdown
+            style={styles.dropdown}
+            containerStyle={styles.dropdownContainerBox}
+            placeholderStyle={styles.placeholderStyle}
+            selectedTextStyle={styles.selectedTextStyle}
+            itemTextStyle={styles.itemTextStyle}
+            data={[
+              { label: 'All Subjects', value: null },
+              ...subjects.map(s => ({ label: s, value: s })),
+            ]}
+            labelField="label"
+            valueField="value"
+            value={activeSubject}
+            placeholder="All Subjects"
+            onChange={item => {
+              setActiveSubject(item.value);
+              setCurrentIndex(0);
+            }}
+          />
+        </View>
 
         <View style={styles.timerContainer}>
-        <TestTimer
-          totalTime={filteredQuestions.length * 60}
-          timeLeft={timeLeft}
-          formatTime={formatTime}
-        />
-        <TouchableOpacity
-          onPress={() => toggleFavorite(current?.id)}
-          style={[styles.iconBtn, { backgroundColor: '#FFE4E6' }]}
-        >
-          <Icon
-            name={favoriteQuestions[current?.id] ? 'heart' : 'heart-outline'}
-            size={20}
-            color="#E11D48"
+          <TestTimer
+            totalTime={filteredQuestions.length * 60}
+            timeLeft={timeLeft}
+            formatTime={formatTime}
           />
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => openReportForQuestion(current?.id)}
-          style={styles.iconBtn}
-        >
-          <Icon name="flag-outline" size={20} color="#EF4444" />
-        </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => toggleFavorite(current?.id)}
+            style={[styles.iconBtn, { backgroundColor: '#FFE4E6' }]}
+          >
+            <Icon
+              name={favoriteQuestions[current?.id] ? 'heart' : 'heart-outline'}
+              size={20}
+              color="#E11D48"
+            />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => openReportForQuestion(current?.id)}
+            style={styles.iconBtn}
+          >
+            <Icon name="flag-outline" size={20} color="#EF4444" />
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -836,14 +836,16 @@ export default function TestScreen() {
 
       {/* ✅ Report modal */}
       <Modal visible={showReportModal} transparent animationType="fade">
-        <ReportModal
-          questionId={reportQuestionId}
-          onClose={() => {
-            setShowReportModal(false);
-            setReportQuestionId(null);
-          }}
-          onSubmit={payload => submitReport(payload)}
-        />
+        {showReportModal && (
+          <ReportModal
+            questionId={reportQuestionId}
+            onClose={() => {
+              setShowReportModal(false);
+              setReportQuestionId(null);
+            }}
+            onSubmit={payload => submitReport(payload)}
+          />
+        )}
       </Modal>
 
       {/* ✅ Submit confirm modal */}
@@ -889,41 +891,41 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F9FAFB' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
-dropdownContainer: {
-  width: '40%',
-},
+  dropdownContainer: {
+    width: '40%',
+  },
 
-dropdown: {
-  borderWidth: 1,
-  borderColor: '#ccc',
-  borderRadius: 10,
-  paddingHorizontal: 12,
-  height: 40,
-  backgroundColor: '#fff',
-},
+  dropdown: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    height: 40,
+    backgroundColor: '#fff',
+  },
 
-dropdownContainerBox: {
-  borderRadius: 10,
-  borderWidth: 1,
-  borderColor: '#ccc',
-},
+  dropdownContainerBox: {
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#ccc',
+  },
 
-placeholderStyle: {
-  fontSize: 14,
-  color: '#000',          // BLACK placeholder
-  fontWeight: '600',
-},
+  placeholderStyle: {
+    fontSize: 14,
+    color: '#000',          // BLACK placeholder
+    fontWeight: '600',
+  },
 
-selectedTextStyle: {
-  fontSize: 14,
-  color: '#000',          // BLACK selected text
-  fontWeight: '600',
-},
+  selectedTextStyle: {
+    fontSize: 14,
+    color: '#000',          // BLACK selected text
+    fontWeight: '600',
+  },
 
-itemTextStyle: {
-  fontSize: 14,
-  color: '#000',          // BLACK dropdown list text
-},
+  itemTextStyle: {
+    fontSize: 14,
+    color: '#000',          // BLACK dropdown list text
+  },
 
   actionRow: {
     width: '100%',
