@@ -1,5 +1,5 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
-import { validateSubscription, startFreeTrial as startTrialAPI, verifyGoogleSubscription, verifyAppleSubscription, getMe } from '../utils/api';
+import { startFreeTrial as startTrialAPI, getMe } from '../utils/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const SubscriptionContext = createContext();
@@ -9,7 +9,7 @@ export const useSubscription = () => useContext(SubscriptionContext);
 // NEET Plan Configurations
 export const NEET_PLANS = {
     NEET_2026: {
-        id: 'neet_2026_plan',
+        id: 'neet_2026',
         name: 'NEET 2026 Plan',
         price: 1399,
         originalPrice: 2499,
@@ -17,7 +17,7 @@ export const NEET_PLANS = {
         description: 'Access until June 1, 2026',
     },
     NEET_2027: {
-        id: 'neet_2027_plan',
+        id: 'neet_2027',
         name: 'NEET 2027 Plan',
         price: 3599,
         originalPrice: 4999,
@@ -25,7 +25,7 @@ export const NEET_PLANS = {
         description: 'Access until June 1, 2027',
     },
     NEET_2028: {
-        id: 'neet_2028_plan',
+        id: 'neet_2028',
         name: 'NEET 2028 Plan',
         price: 6299,
         originalPrice: 7999,
@@ -105,32 +105,7 @@ export const SubscriptionProvider = ({ children }) => {
         }
     };
 
-    const verifyPurchase = async (purchaseData, platform = 'google') => {
-        try {
-            setIsLoading(true);
-
-            if (platform === 'google') {
-                await verifyGoogleSubscription({
-                    purchaseToken: purchaseData.purchaseToken,
-                    productId: purchaseData.productId,
-                    packageName: purchaseData.packageName || 'com.mitoslearning',
-                });
-            } else if (platform === 'apple') {
-                await verifyAppleSubscription({
-                    receiptData: purchaseData.receiptData,
-                    isSandbox: purchaseData.isSandbox || false,
-                });
-            }
-
-            await checkStatus();
-            return true;
-        } catch (error) {
-            console.error('Failed to verify purchase:', error);
-            throw error;
-        } finally {
-            setIsLoading(false);
-        }
-    };
+    // verifyPurchase removed as it is now handled by PaymentContext
 
     // Calculate days remaining
     const getDaysRemaining = () => {
@@ -159,7 +134,6 @@ export const SubscriptionProvider = ({ children }) => {
                 hasUsedTrial,
                 checkStatus,
                 activateTrial,
-                verifyPurchase,
                 getDaysRemaining,
                 NEET_PLANS,
             }}

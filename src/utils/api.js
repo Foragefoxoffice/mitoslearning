@@ -550,8 +550,8 @@ export const markAllNotificationsRead = async () => {
 };
 
 
-// ⭐ Google Play: verify subscription purchase
-export const verifyGoogleSubscription = async ({
+// ⭐ Google Play: verify one-time purchase
+export const verifyGoogleOneTimePurchase = async ({
   purchaseToken,
   productId,
   packageName,
@@ -564,7 +564,7 @@ export const verifyGoogleSubscription = async ({
     });
     return data;
   } catch (error) {
-    console.error("Error verifying Google subscription:", error);
+    console.error("Error verifying Google purchase:", error);
     throw error;
   }
 };

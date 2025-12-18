@@ -31,7 +31,6 @@ const SubscriptionScreen = ({ navigation, route }) => {
     } = useSubscription();
 
     const {
-        purchaseSubscription,
         purchaseProduct,
         restorePurchases,
     } = usePayment();
@@ -112,7 +111,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
             );
         } catch (error) {
             console.error('Purchase error:', error);
-            Alert.alert('Purchase Failed', 'Unable to complete purchase. Please try again.');
+            Alert.alert('Purchase Failed', error.message);
         } finally {
             setPurchasing(false);
         }

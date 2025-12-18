@@ -208,8 +208,8 @@ export default function App() {
 
   return (
     <NotificationProvider>
-      <PaymentProvider>
-        <SubscriptionProvider>
+      <SubscriptionProvider>
+        <PaymentProvider>
           <PracticeProvider>
             <TestProvider>
               <NavigationContainer>
@@ -242,8 +242,8 @@ export default function App() {
               </NavigationContainer>
             </TestProvider>
           </PracticeProvider>
-        </SubscriptionProvider>
-      </PaymentProvider>
+        </PaymentProvider>
+      </SubscriptionProvider>
     </NotificationProvider>
   );
 }

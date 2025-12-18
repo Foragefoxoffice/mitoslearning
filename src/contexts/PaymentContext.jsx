@@ -1,5 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { Alert } from 'react-native';
 import PaymentService from '../utils/PaymentService';
+import { useSubscription } from './SubscriptionContext';
+import { verifyGoogleOneTimePurchase } from '../utils/api';
 
 const PaymentContext = createContext();
 
@@ -12,9 +15,8 @@ export const usePayment = () => {
 };
 
 export const PaymentProvider = ({ children }) => {
-    const [isPremium, setIsPremium] = useState(false);
+    const { checkStatus, isPremium } = useSubscription(); // Use SubscriptionContext for status
     const [isLoading, setIsLoading] = useState(true);
-    const [subscriptions, setSubscriptions] = useState([]);
     const [products, setProducts] = useState([]);
     const [purchaseData, setPurchaseData] = useState(null);
 
@@ -26,22 +28,61 @@ export const PaymentProvider = ({ children }) => {
         };
     }, []);
 
+    const handlePurchaseError = (error) => {
+        setIsLoading(false);
+        console.error("❌ IAP Error:", error);
+
+        // Extract message
+        let message = "An error occurred during purchase.";
+        if (error.message) message = error.message;
+        else if (typeof error === 'string') message = error;
+
+        // Show detailed error for internal testing debugging
+        if (error.code) {
+            message += `\nError Code: ${error.code}`;
+        }
+        if (error.debugMessage) {
+            message += `\nDebug: ${error.debugMessage}`;
+        }
+
+        Alert.alert("Purchase Failed", message);
+    };
+
+    const handlePurchaseVerification = async (purchase) => {
+        try {
+            console.log("🔍 validating purchase with backend...", purchase.productId);
+
+            // 1. Verify with backend
+            // Ensure we have package name, fallback to hardcoded if missing in purchase obj
+            const packageName = purchase.packageNameAndroid || "com.mitoslearning";
+
+            await verifyGoogleOneTimePurchase({
+                purchaseToken: purchase.purchaseToken,
+                productId: purchase.productId,
+                packageName: packageName,
+            });
+
+            console.log("✅ Backend verification successful. Refreshing user status...");
+
+            // 2. Refresh User Status (Source of Truth)
+            await checkStatus();
+
+            return true;
+        } catch (error) {
+            console.error("❌ Verification failed:", error);
+            handlePurchaseError(error); // Show alert if verification fails
+            return false;
+        }
+    };
+
     const initializePayment = async () => {
         try {
             setIsLoading(true);
 
-            // Initialize IAP connection
-            await PaymentService.initialize();
+            // Initialize IAP connection with verification callback AND error callback
+            await PaymentService.initialize(handlePurchaseVerification, handlePurchaseError);
 
-            // Check premium status
-            const premiumStatus = await PaymentService.checkPremiumStatus();
-            setIsPremium(premiumStatus);
-
-            // Get purchase data
-            const data = await PaymentService.getPurchaseData();
-            setPurchaseData(data);
-
-            // Load available products and subscriptions
+            // Load available products
             await loadProducts();
         } catch (error) {
             console.error('Error initializing payment:', error);
@@ -54,23 +95,8 @@ export const PaymentProvider = ({ children }) => {
         try {
             const products = await PaymentService.getProducts();
             setProducts(products);
-            setSubscriptions([]);   // You don't have subscription products
-
         } catch (error) {
             console.error('Error loading products:', error);
-        }
-    };
-
-    const purchaseSubscription = async (sku) => {
-        try {
-            setIsLoading(true);
-            await PaymentService.requestPurchase(sku); // Use requestPurchase for both subscriptions and products
-            // Purchase listener will handle the rest
-        } catch (error) {
-            console.error('Error purchasing subscription:', error);
-            throw error;
-        } finally {
-            setIsLoading(false);
         }
     };
 
@@ -78,11 +104,13 @@ export const PaymentProvider = ({ children }) => {
         try {
             setIsLoading(true);
             await PaymentService.requestPurchase(sku);
-            // Purchase listener will handle the rest
+            // Purchase listener in PaymentService will handle the rest via callback
         } catch (error) {
             console.error('Error purchasing product:', error);
             throw error;
         } finally {
+            // Note: We don't set loading false immediately if we want to wait for listener, 
+            // but requestPurchase is async only for the *request*. The result comes via listener.
             setIsLoading(false);
         }
     };
@@ -90,14 +118,12 @@ export const PaymentProvider = ({ children }) => {
     const restorePurchases = async () => {
         try {
             setIsLoading(true);
+            // restorePurchases in PaymentService now calls the verification callback for found purchases
             const restored = await PaymentService.restorePurchases();
 
             if (restored) {
-                const premiumStatus = await PaymentService.checkPremiumStatus();
-                setIsPremium(premiumStatus);
-
-                const data = await PaymentService.getPurchaseData();
-                setPurchaseData(data);
+                // Update status just in case (though callback does it)
+                await checkStatus();
             }
 
             return restored;
@@ -109,21 +135,16 @@ export const PaymentProvider = ({ children }) => {
         }
     };
 
+    // Deprecated: Is handled by SubscriptionContext now
     const refreshPremiumStatus = async () => {
-        const premiumStatus = await PaymentService.checkPremiumStatus();
-        setIsPremium(premiumStatus);
-
-        const data = await PaymentService.getPurchaseData();
-        setPurchaseData(data);
+        await checkStatus();
     };
 
     const value = {
-        isPremium,
+        isPremium, // Expose from SubscriptionContext for compatibility
         isLoading,
-        subscriptions,
         products,
         purchaseData,
-        purchaseSubscription,
         purchaseProduct,
         restorePurchases,
         refreshPremiumStatus,
