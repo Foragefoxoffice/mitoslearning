@@ -527,7 +527,7 @@ export default function PracticeScreen() {
                   selectedReportOptions.includes(opt) && styles.reportSelected,
                 ]}
               >
-                <Text style={{ color: "#000" }}>{opt}</Text>
+                <Text style={styles.reportOptionText}>{opt}</Text>
               </TouchableOpacity>
             ))}
 
@@ -559,9 +559,13 @@ export default function PracticeScreen() {
       {/* NAVIGATION MODAL */}
       <Modal visible={showNavigationModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalBox, { alignItems: "center" }]}>
+          <View style={styles.modalBox}>
             <Text style={styles.modalTitle}>Navigate to Question</Text>
-            <ScrollView contentContainerStyle={styles.navGrid}>
+            <ScrollView
+              style={{ flex: 1, width: '100%' }}
+              contentContainerStyle={styles.navGrid}
+              showsVerticalScrollIndicator={true}
+            >
               {filteredQuestions.map((q, index) => {
                 const userAns = userAnswers[q.id];
                 let bg = "#d2d5d8ff";
@@ -698,13 +702,14 @@ const styles = StyleSheet.create({
   navBar: { flexDirection: "row", justifyContent: "space-between", backgroundColor: "#693f86" },
   navBtn: { flex: 1, alignItems: "center", paddingVertical: 14 },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.3)", justifyContent: "center", alignItems: "center" },
-  modalBox: { backgroundColor: "#fff", borderRadius: 12, padding: 18, width: "90%" },
+  modalBox: { backgroundColor: "#fff", borderRadius: 12, padding: 18, width: "90%", height: "90%" },
   modalTitle: { fontSize: 18, fontWeight: "700", marginBottom: 10, textAlign: "center", color: "#0e0e0eff" },
   limitBtn: { backgroundColor: "#E5E7EB", padding: 10, borderRadius: 8, marginVertical: 4, alignItems: "center" },
   limitText: { fontWeight: "700", color: "#0e0e0eff" },
-  reportInput: { minHeight: 80, borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 8, padding: 8, marginVertical: 10, textAlignVertical: 'top' },
+  reportInput: { minHeight: 80, borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 8, padding: 8, marginVertical: 10, textAlignVertical: 'top', color: '#000' },
   reportOption: { padding: 10, backgroundColor: "#E5E7EB", borderRadius: 8, marginVertical: 5 },
   reportSelected: { backgroundColor: "#C7D2FE" },
+  reportOptionText: { color: '#000', fontSize: 14, fontWeight: '500' },
   submitBtn: { backgroundColor: "#693f86", borderRadius: 10, padding: 10, alignItems: "center", marginTop: 10 },
   cancelBtn: { backgroundColor: "#E5E7EB", borderRadius: 10, padding: 10, alignItems: "center", marginTop: 8 },
   navGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", paddingVertical: 10 },

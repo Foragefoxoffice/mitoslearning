@@ -35,7 +35,7 @@ export default function ReportModal({ questionId, onClose, onSubmit }) {
                     <ScrollView>
                         {OPTIONS.map(opt => (
                             <TouchableOpacity key={opt} style={[repstyles.opt, selected.includes(opt) && repstyles.optSel]} onPress={() => toggle(opt)}>
-                                <Text style={{ color: '#000' }}>{opt}</Text>
+                                <Text style={repstyles.optText}>{opt}</Text>
                             </TouchableOpacity>
                         ))}
 
@@ -61,6 +61,7 @@ const repstyles = StyleSheet.create({
     title: { fontSize: 18, fontWeight: '700', marginBottom: 10, color: '#000' },
     opt: { padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', marginBottom: 8 },
     optSel: { backgroundColor: '#C7D2FE', borderColor: '#C7D2FE' },
+    optText: { color: '#000', fontSize: 14, fontWeight: '500' },
     input: { minHeight: 80, borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 8, padding: 8, marginVertical: 10, color: '#000' },
     btn: { padding: 12, borderRadius: 10, width: '48%', alignItems: 'center' }
 });

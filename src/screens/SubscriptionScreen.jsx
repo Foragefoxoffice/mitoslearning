@@ -578,6 +578,7 @@ const styles = StyleSheet.create({
     featureText: {
         fontSize: 18,
         color: '#0e0e0eff',
+        fontWeight: 'bold',
         flex: 1,
     },
     featureSubText: {

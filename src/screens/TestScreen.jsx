@@ -69,7 +69,6 @@ export default function TestScreen() {
     resultsByType: {},
   });
 
-  console.log('🔵 TestScreen rendered. TestData:', testData);
   const [timeLeft, setTimeLeft] = useState(0);
   const timerRef = useRef(null);
   const scrollViewRef = useRef(null); // ✅ Ref for ScrollView
@@ -120,9 +119,11 @@ export default function TestScreen() {
         switch (testData.testname) {
           case 'full-portion':
             res = await fetchFullTestQuestion();
+            console.log('🔵 Full Test Questions:', res);
             break;
           case 'portion-full-test':
             res = await fetchFullTestByPortion(testData.portionId);
+            console.log('🔵 Portion Full Test Questions:', res);
             break;
           case 'custom-test':
             res = await fetchCustomTestQuestions(
@@ -130,6 +131,7 @@ export default function TestScreen() {
               testData.chapterIds,
               testData.questionLimit,
             );
+            console.log('🔵 Custom Test Questions:', res);
             break;
           default:
             res = [];
@@ -155,7 +157,7 @@ export default function TestScreen() {
             correctOption: q.correctOption ?? null,
             hint: q.hint ?? null,
             image: q.image ?? null,
-
+            hintImage: q.hintImage ?? null,
             rawSubject: rawSub, // ✅ Always original subject
             subject: cleanSub, // ✅ Cleaned for filter only
 
@@ -782,7 +784,17 @@ export default function TestScreen() {
               )}
             </View>
 
-            <ScrollView contentContainerStyle={styles.navGrid}>
+            <ScrollView
+  showsVerticalScrollIndicator={false}
+  keyboardShouldPersistTaps="handled"
+  onStartShouldSetResponderCapture={() => true}
+  style={{ width: '100%', marginBottom: 12 }}   // 🔑
+  contentContainerStyle={[
+    styles.navGrid,
+    { paddingBottom: 40, flexGrow: 1 }           // 🔑
+  ]}
+>
+
               {filteredQuestions.map((q, index) => {
                 const userAns = userAnswers[q.id];
                 const isCurrent = index === currentIndex;
@@ -951,20 +963,22 @@ const styles = StyleSheet.create({
 
   content: { padding: 12, paddingBottom: 80 },
 
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalBox: {
-    width: '95%',
-    height: '100%',
-    backgroundColor: '#fff',
-    color: '#000',
-    borderRadius: 12,
-    padding: 18,
-  },
+modalOverlay: {
+  flex: 1,
+  backgroundColor: 'rgba(0,0,0,0.3)',
+  justifyContent: 'center',
+  alignItems: 'center', // 🔑
+},
+
+
+ modalBox: {
+  width: '95%',
+  maxHeight: '90%',     // 🔑 DO NOT use height: 100%
+  backgroundColor: '#fff',
+  borderRadius: 12,
+  padding: 18,
+},
+
   modalTitle: {
     fontSize: 18,
     fontWeight: '700',

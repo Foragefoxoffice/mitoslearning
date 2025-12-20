@@ -18,7 +18,7 @@ import PremiumModal from "../../components/PremiumModal";
 
 export default function PracticeTopics({ navigation }) {
   const { practiceData, updatePracticeData } = usePractice();
-  const { subscriptionStatus } = useSubscription(); // ✅ Get subscription status
+  const { isPremium } = useSubscription(); // ✅ Get premium status (checks trial expiry date)
   const { chapterId } = practiceData || {};
 
   const [topics, setTopics] = useState([]);
@@ -61,12 +61,13 @@ export default function PracticeTopics({ navigation }) {
   }, [chapterId]);
 
   /* --------------------------- Helper --------------------------- */
-  const isRegisteredUser = () => subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED';
+  // ✅ User is locked if they don't have premium access
+  const isLocked = !isPremium;
 
   /* --------------------------- SELECTION LOGIC --------------------------- */
   const toggleTopic = (id, topic = null) => {
-    // ✅ Check if topic is locked for REGISTERED users
-    if (topic && topic.isPremium && isRegisteredUser()) {
+    // ✅ Check if topic is locked for non-premium users
+    if (topic && topic.isPremium && isLocked) {
       setShowPremiumModal(true);
       return;
     }
@@ -77,9 +78,9 @@ export default function PracticeTopics({ navigation }) {
         return [];
       }
 
-      // If clicking on "full" when it's not selected → select everything (only non-premium for REGISTERED)
+      // If clicking on "full" when it's not selected → select everything (only non-premium for locked users)
       if (id === "full" && !prev.includes("full")) {
-        const allowedTopics = isRegisteredUser()
+        const allowedTopics = isLocked
           ? topics.filter(t => !t.isPremium).map(t => t.id)
           : topics.map((t) => t.id);
         return ["full", ...allowedTopics];
@@ -102,8 +103,8 @@ export default function PracticeTopics({ navigation }) {
   };
 
   const handleFullChapter = () => {
-    // ✅ Check if REGISTERED user trying to select full chapter with premium topics
-    if (isRegisteredUser()) {
+    // ✅ Check if locked user trying to select full chapter with premium topics
+    if (isLocked) {
       const hasPremiumTopics = topics.some(t => t.isPremium);
       if (hasPremiumTopics) {
         setShowPremiumModal(true);
@@ -163,13 +164,13 @@ export default function PracticeTopics({ navigation }) {
     return 0; // Keep original order for others
   });
 
-  // ✅ Sort topics: Free topics first for REGISTERED users
-  const sortedTopics = isRegisteredUser()
+  // ✅ Sort topics: Free topics first for locked users
+  const sortedTopics = isLocked
     ? [
       ...filteredTopics.filter(t => !t.isPremium), // Free topics first
       ...filteredTopics.filter(t => t.isPremium)   // Premium topics last
     ]
-    : filteredTopics; // Keep sorted order for TRIAL/PREMIUM users
+    : filteredTopics; // Keep sorted order for premium users
 
   /* --------------------------- UI STATES --------------------------- */
   if (loading)
@@ -232,9 +233,9 @@ export default function PracticeTopics({ navigation }) {
 
         {/* Individual Topics */}
         {sortedTopics.map((topic, index) => {
-          const isLocked = topic.isPremium && isRegisteredUser();
-          // Show header if this is the first premium topic in the sorted list for registered users
-          const showPremiumHeader = isRegisteredUser() && topic.isPremium && (index === 0 || !sortedTopics[index - 1].isPremium);
+          const isTopicLocked = topic.isPremium && isLocked;
+          // Show header if this is the first premium topic in the sorted list for locked users
+          const showPremiumHeader = isLocked && topic.isPremium && (index === 0 || !sortedTopics[index - 1].isPremium);
 
           return (
             <React.Fragment key={topic.id}>
@@ -242,7 +243,7 @@ export default function PracticeTopics({ navigation }) {
               <TouchableOpacity
                 style={[
                   styles.topicRow,
-                  isLocked && styles.lockedRow
+                  isTopicLocked && styles.lockedRow
                 ]}
                 onPress={() => toggleTopic(topic.id, topic)}
                 disabled={false}
@@ -251,21 +252,21 @@ export default function PracticeTopics({ navigation }) {
                   style={[
                     styles.checkbox,
                     selectedTopics.includes(topic.id) && styles.checkboxActive,
-                    isLocked && styles.checkboxLocked,
+                    isTopicLocked && styles.checkboxLocked,
                   ]}
                 >
-                  {selectedTopics.includes(topic.id) && !isLocked && (
+                  {selectedTopics.includes(topic.id) && !isTopicLocked && (
                     <Icon name="checkmark" size={14} color="#fff" />
                   )}
-                  {isLocked && (
+                  {isTopicLocked && (
                     <Icon name="lock-closed" size={12} color="#9CA3AF" />
                   )}
                 </View>
                 <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                  <Text style={[styles.topicName, isLocked && styles.lockedText]}>
+                  <Text style={[styles.topicName, isTopicLocked && styles.lockedText]}>
                     {topic.name} ({topic.questionCount})
                   </Text>
-                  {isLocked && (
+                  {isTopicLocked && (
                     <View style={styles.premiumBadge}>
                       <Icon name="lock-closed" size={12} color="#EF4444" />
                       <Text style={styles.premiumText}>Premium</Text>

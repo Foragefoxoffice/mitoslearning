@@ -100,11 +100,15 @@ export async function registerPushToken() {
             console.log("  Body:", remoteMessage.notification?.body);
             console.log("  Data:", JSON.stringify(remoteMessage.data));
 
-            // Process content to replace placeholders (e.g., {{phone}})
+            // Process content to replace placeholders (e.g., {{name}}, {{email}}, {{phone}})
+            // Support both regular notifications and data-only notifications
             const { title, body } = await processNotificationContent(
-                remoteMessage.notification?.title || "Notification",
-                remoteMessage.notification?.body || ""
+                remoteMessage.notification?.title || remoteMessage.data?.title || "Notification",
+                remoteMessage.notification?.body || remoteMessage.data?.message || ""
             );
+
+            console.log("  Processed Title:", title);
+            console.log("  Processed Body:", body);
 
             // Add to notification context
             if (notificationContext?.addNotification) {

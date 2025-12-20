@@ -640,6 +640,29 @@ export const verifyRazorpayPayment = async (paymentData) => {
 // Profile
 export const getMe = () => API.get("/users/me");
 
+// Upload Profile Image
+export const uploadProfileImage = async (userId, imageUri) => {
+  try {
+    const formData = new FormData();
+    formData.append('profile', {
+      uri: imageUri,
+      type: 'image/jpeg',
+      name: 'profile.jpg',
+    });
+
+    const { data } = await API.put(`/users/update-profile/${userId}`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+
+    return data;
+  } catch (error) {
+    console.error("Error uploading profile image:", error);
+    throw error;
+  }
+};
+
 // Banners
 export const fetchBanners = async () => (await API.get("/banners")).data;
 

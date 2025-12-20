@@ -203,7 +203,7 @@ export default function PracticeSubjects() {
 /* -------------------------------------------------------------------------- */
 const styles = StyleSheet.create({
   container: {
-    paddingBottom: 50,
+    paddingBottom: 100, // ✅ Increased to clear bottom navigation bar
   },
   center: {
     flex: 1,

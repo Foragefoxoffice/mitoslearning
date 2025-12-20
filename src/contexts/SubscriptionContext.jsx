@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Alert, Platform } from "react-native";
+import { Alert, Platform, AppState } from "react-native";
 
 import {
     startFreeTrial as startTrialAPI,
@@ -72,16 +72,23 @@ export const SubscriptionProvider = ({ children }) => {
             const res = await getMe();
             const data = res?.data || res;
 
-            setSubscriptionStatus(data.status || "REGISTERED");
+            console.log("🔄 Refreshed user status from backend:", data.status);
+
+            // Backend enum: REGISTERED, PREMIUM, SUSPENDED, TRIALED
+            // TRIALED is used for BOTH active and expired trials
+            const backendStatus = data.status || "REGISTERED";
 
             const trialEnd = data.trialEndsAt ? new Date(data.trialEndsAt) : null;
             const premiumEnd = data.premiumExpiry
                 ? new Date(data.premiumExpiry)
                 : null;
 
+            setSubscriptionStatus(backendStatus);
             setTrialEndsAt(trialEnd);
             setPremiumExpiry(premiumEnd);
-            setHasUsedTrial(!!data.trialStartedAt);
+
+            // ✅ Check if user has used trial based on trialEndsAt existence
+            setHasUsedTrial(!!trialEnd);
 
             // Detect current plan by expiry
             if (premiumEnd) {
@@ -100,8 +107,23 @@ export const SubscriptionProvider = ({ children }) => {
         }
     };
 
+    // ✅ Fetch status on mount
     useEffect(() => {
         checkStatus();
+    }, []);
+
+    // ✅ Refresh status when app becomes active
+    useEffect(() => {
+        const subscription = AppState.addEventListener('change', (nextAppState) => {
+            if (nextAppState === 'active') {
+                console.log("📱 App became active - refreshing user status");
+                checkStatus();
+            }
+        });
+
+        return () => {
+            subscription?.remove();
+        };
     }, []);
 
     /* ======================================================
@@ -170,10 +192,37 @@ export const SubscriptionProvider = ({ children }) => {
         return 0;
     };
 
-    const isPremium =
-        subscriptionStatus === "PREMIUM" ||
-        subscriptionStatus === "TRIAL" ||
-        subscriptionStatus === "TRIALED";
+    // ✅ Check if user has premium access
+    // TRIALED status is used for BOTH active and expired trials
+    // Must check trialEndsAt date to determine if trial is still active
+    const getIsPremium = () => {
+        if (subscriptionStatus === "PREMIUM") return true;
+
+        if (subscriptionStatus === "TRIALED" && trialEndsAt) {
+            const now = new Date();
+            return trialEndsAt > now; // Active if trial hasn't expired yet
+        }
+
+        return false;
+    };
+
+    const isPremium = getIsPremium();
+
+    // ✅ Helper: Check if trial is currently active
+    const isTrialActive = () => {
+        if (subscriptionStatus !== "TRIALED") return false;
+        if (!trialEndsAt) return false;
+        const now = new Date();
+        return trialEndsAt > now;
+    };
+
+    // ✅ Helper: Check if trial has expired
+    const isTrialExpired = () => {
+        if (subscriptionStatus !== "TRIALED") return false;
+        if (!trialEndsAt) return false;
+        const now = new Date();
+        return trialEndsAt < now;
+    };
 
     /* ======================================================
        CONTEXT VALUE
@@ -189,6 +238,8 @@ export const SubscriptionProvider = ({ children }) => {
                 hasUsedTrial,
                 isLoading,
                 isPremium,
+                isTrialActive: isTrialActive(),
+                isTrialExpired: isTrialExpired(),
                 checkStatus,
                 activateTrial,
                 verifyGooglePurchase, // 🔥 USED BY PaymentService

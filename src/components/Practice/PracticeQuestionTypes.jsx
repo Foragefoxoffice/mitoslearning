@@ -21,7 +21,7 @@ import PremiumModal from "../PremiumModal";
 
 export default function PracticeQuestionTypes({ navigation }) {
   const { practiceData, updatePracticeData } = usePractice();
-  const { subscriptionStatus } = useSubscription(); // ✅ Get subscription status
+  const { isPremium } = useSubscription(); // ✅ Get premium status (checks trial expiry date)
   const chapterId = practiceData?.chapterId;
 
   const [questionTypes, setQuestionTypes] = useState([]);
@@ -116,7 +116,8 @@ export default function PracticeQuestionTypes({ navigation }) {
   }, [chapterId]);
 
   /* --------------------------- Helper --------------------------- */
-  const isRegisteredUser = () => subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED';
+  // ✅ User is locked if they don't have premium access
+  const isLocked = !isPremium;
 
   /* --------------------------- Search Filter & Sorting --------------------------- */
   const filteredTypes = useMemo(() => {
@@ -129,8 +130,8 @@ export default function PracticeQuestionTypes({ navigation }) {
       );
     }
 
-    // ✅ Sort: Free types first for REGISTERED users
-    if (isRegisteredUser()) {
+    // ✅ Sort: Free types first for locked users
+    if (isLocked) {
       return [
         ...types.filter(t => !t.isPremium), // Free types
         ...types.filter(t => t.isPremium)   // Premium types
@@ -138,12 +139,12 @@ export default function PracticeQuestionTypes({ navigation }) {
     }
 
     return types;
-  }, [questionTypes, searchTerm, subscriptionStatus]);
+  }, [questionTypes, searchTerm, isPremium]);
 
   /* ----------------------- Checkbox Handlers --------------------------- */
   const toggleType = (id, type = null) => {
-    // ✅ Check if type is locked for REGISTERED users
-    if (type && type.isPremium && isRegisteredUser()) {
+    // ✅ Check if type is locked for non-premium users
+    if (type && type.isPremium && isLocked) {
       setShowPremiumModal(true);
       return;
     }
@@ -157,7 +158,7 @@ export default function PracticeQuestionTypes({ navigation }) {
       }
 
       // Check if all *allowed* types are selected
-      const allowedTypes = isRegisteredUser()
+      const allowedTypes = isLocked
         ? filteredTypes.filter(t => !t.isPremium)
         : filteredTypes;
 
@@ -171,12 +172,12 @@ export default function PracticeQuestionTypes({ navigation }) {
       setSelectedQuestionTypes([]);
       setSelectAll(false);
     } else {
-      // ✅ Only select allowed types for REGISTERED users
-      const allowedTypes = isRegisteredUser()
+      // ✅ Only select allowed types for locked users
+      const allowedTypes = isLocked
         ? filteredTypes.filter(t => !t.isPremium)
         : filteredTypes;
 
-      if (isRegisteredUser() && allowedTypes.length < filteredTypes.length) {
+      if (isLocked && allowedTypes.length < filteredTypes.length) {
         setShowPremiumModal(true);
         return;
       }
@@ -289,10 +290,10 @@ export default function PracticeQuestionTypes({ navigation }) {
           {/* Question Type Rows */}
           {filteredTypes.map((type, index) => {
             const isSelected = selectedQuestionTypes.includes(type.id);
-            const isLocked = type.isPremium && isRegisteredUser();
+            const isTypeLocked = type.isPremium && isLocked;
 
-            // Show header if this is the first premium type in the sorted list for registered users
-            const showPremiumHeader = isRegisteredUser() && type.isPremium && (index === 0 || !filteredTypes[index - 1].isPremium);
+            // Show header if this is the first premium type in the sorted list for locked users
+            const showPremiumHeader = isLocked && type.isPremium && (index === 0 || !filteredTypes[index - 1].isPremium);
 
             return (
               <React.Fragment key={type.id}>
@@ -300,7 +301,7 @@ export default function PracticeQuestionTypes({ navigation }) {
                 <TouchableOpacity
                   style={[
                     styles.row,
-                    isLocked && styles.lockedRow
+                    isTypeLocked && styles.lockedRow
                   ]}
                   onPress={() => toggleType(type.id, type)}
                   activeOpacity={0.8}
@@ -310,15 +311,15 @@ export default function PracticeQuestionTypes({ navigation }) {
                     style={[
                       styles.checkbox,
                       isSelected && styles.checkboxActive,
-                      isLocked && styles.checkboxLocked,
+                      isTypeLocked && styles.checkboxLocked,
                     ]}
                   >
-                    {isSelected && !isLocked && <Icon name="checkmark" size={14} color="#fff" />}
-                    {isLocked && <Icon name="lock-closed" size={12} color="#9CA3AF" />}
+                    {isSelected && !isTypeLocked && <Icon name="checkmark" size={14} color="#fff" />}
+                    {isTypeLocked && <Icon name="lock-closed" size={12} color="#9CA3AF" />}
                   </View>
                   <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                    <Text style={[styles.label, isLocked && styles.lockedText]}>{type.name}</Text>
-                    {isLocked && (
+                    <Text style={[styles.label, isTypeLocked && styles.lockedText]}>{type.name}</Text>
+                    {isTypeLocked && (
                       <View style={styles.premiumBadge}>
                         <Icon name="lock-closed" size={12} color="#EF4444" />
                         <Text style={styles.premiumText}>Premium</Text>

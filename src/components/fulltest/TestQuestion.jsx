@@ -141,34 +141,40 @@ export default memo(function TestQuestion({
         })}
       </View>
 
-      {viewAnswersMode && question.hint ? (
+      {viewAnswersMode && (question.hint || question.hintImage) ? (
         <View style={styles.hintBox}>
           <Text style={styles.hintTitle}>Solution:</Text>
+
           {question.hintImage && (
-            <TouchableOpacity onPress={() => setHintImageViewerVisible(true)}>
-              <Image
-                source={{
-                  uri: question.hintImage.startsWith("http")
-                    ? question.hintImage
-                    : `https://mitoslearning.in/${question.hintImage.replace(/^\//, "")}`,
-                }}
-                style={styles.image}
+            <>
+              <TouchableOpacity onPress={() => setHintImageViewerVisible(true)}>
+                <Image
+                  source={{
+                    uri: question.hintImage.startsWith("http")
+                      ? question.hintImage
+                      : `https://mitoslearning.in/${question.hintImage.replace(/^\//, "")}`,
+                  }}
+                  style={styles.image}
+                />
+              </TouchableOpacity>
+
+              <ImageViewing
+                images={[
+                  {
+                    uri: (question.hintImage || "").startsWith("http")
+                      ? question.hintImage
+                      : `https://mitoslearning.in/${(question.hintImage || "").replace(/^\//, "")}`,
+                  },
+                ]}
+                visible={hintImageViewerVisible}
+                onRequestClose={() => setHintImageViewerVisible(false)}
               />
-            </TouchableOpacity>
+            </>
           )}
-          <ImageViewing
-            images={[
-              {
-                uri: (question.hintImage || "").startsWith("http")
-                  ? question.hintImage
-                  : `https://mitoslearning.in/${(question.hintImage || "").replace(/^\//, "")}`,
-              },
-            ]}
-            visible={hintImageViewerVisible}
-            onRequestClose={() => setHintImageViewerVisible(false)}
-          />
-          <MathJax html={cleanHTML(question.hint)} style={styles.hintText} />
-          
+
+          {question.hint && (
+            <MathJax html={cleanHTML(question.hint)} style={styles.hintText} />
+          )}
         </View>
       ) : null}
 
@@ -244,6 +250,7 @@ const styles = StyleSheet.create({
     height: 250,
     resizeMode: "contain",
     borderRadius: 10,
+    marginVertical: 8,
   },
 
   optionsWrapper: { marginTop: 10 },
@@ -307,12 +314,13 @@ const styles = StyleSheet.create({
   hintTitle: {
     fontWeight: "700",
     fontSize: 16,
-    marginBottom: 4,
+    marginBottom: 8,
     color: "#075985",
   },
   hintText: {
     fontSize: 14,
     color: "#0c4a6e",
+    marginTop: 8,
   },
 
 });

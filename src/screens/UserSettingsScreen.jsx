@@ -13,10 +13,12 @@ import {
 } from "react-native";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import API, { getMe, logout } from "../utils/api";
+import API, { getMe, logout, uploadProfileImage } from "../utils/api";
 import { useNavigation } from "@react-navigation/native";
 import Icon from "react-native-vector-icons/Ionicons";
+import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
 import RunningLoader from "../components/RunningLoader";
+import { useSubscription } from "../contexts/SubscriptionContext";
 import { usePayment } from "../contexts/PaymentContext";
 // import { useSubscription } from "../contexts/SubscriptionContext"; // 👈 Bypassing Context
 
@@ -34,9 +36,7 @@ const IMG_BASE = "https://mitoslearning.in";
 
 export default function UserSettingsScreen() {
   const navigation = useNavigation();
-  const { isPremium } = usePayment();
-  // const { subscriptionStatus } = useSubscription(); // 👈 Bypassing Context
-  const [realSubscriptionStatus, setRealSubscriptionStatus] = useState('loading');
+  const { subscriptionStatus: realSubscriptionStatus, premiumExpiry, isTrialActive, isTrialExpired: contextIsTrialExpired, isPremium } = useSubscription();
 
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -49,9 +49,11 @@ export default function UserSettingsScreen() {
 
   const [touched, setTouched] = useState({});
   const [saving, setSaving] = useState(false);
+  const [profileImage, setProfileImage] = useState(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
-  const isInTrial = realSubscriptionStatus === 'TRIAL';
-  const isTrialExpired = realSubscriptionStatus === 'TRIALED';
+  const isInTrial = isTrialActive;  // Use helper from context
+  const isTrialExpired = contextIsTrialExpired;  // Use helper from context
   const isPremiumUser = realSubscriptionStatus === 'PREMIUM';
 
   useEffect(() => {
@@ -77,9 +79,16 @@ export default function UserSettingsScreen() {
           gender: (data?.gender || "").toLowerCase(),
         });
 
+        // ✅ Set profile image if it exists
+        if (data?.profileImage) {
+          const imageUrl = data.profileImage.startsWith('http')
+            ? data.profileImage
+            : `${IMG_BASE}${data.profileImage.startsWith('/') ? '' : '/'}${data.profileImage}`;
+          setProfileImage(imageUrl);
+        }
 
+        // Subscription status is managed by SubscriptionContext
         console.log("DEBUG: Fetched Real Status from API:", data.status);
-        setRealSubscriptionStatus(data?.status || 'REGISTERED');
 
       } catch (e) {
         Alert.alert("Error", e.message || "Failed to load profile");
@@ -106,6 +115,75 @@ export default function UserSettingsScreen() {
   }, [form]);
 
   const isValid = Object.keys(errors).length === 0;
+
+  /* ------------------- IMAGE PICKER ------------------- */
+  const imagePickerOptions = {
+    mediaType: 'photo',
+    quality: 0.8,
+    maxWidth: 800,
+    maxHeight: 800,
+  };
+
+  const handleImagePick = () => {
+    Alert.alert(
+      'Profile Picture',
+      'Choose an option',
+      [
+        {
+          text: 'Take Photo',
+          onPress: () => launchCamera(imagePickerOptions, handleImageResponse),
+        },
+        {
+          text: 'Choose from Gallery',
+          onPress: () => launchImageLibrary(imagePickerOptions, handleImageResponse),
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ]
+    );
+  };
+
+  const handleImageResponse = async (response) => {
+    if (response.didCancel) {
+      console.log('User cancelled image picker');
+      return;
+    }
+
+    if (response.error) {
+      console.log('ImagePicker Error: ', response.error);
+      Alert.alert('Error', 'Failed to pick image');
+      return;
+    }
+
+    const asset = response.assets?.[0];
+    if (!asset?.uri) {
+      Alert.alert('Error', 'No image selected');
+      return;
+    }
+
+    try {
+      setUploadingImage(true);
+      const result = await uploadProfileImage(user.id, asset.uri);
+
+      // Update local state
+      setProfileImage(asset.uri);
+
+      // Update user object with new profile image
+      const updatedUser = result.updatedUser || result.user || result;
+      setUser(updatedUser);
+
+      // Update AsyncStorage
+      if (updatedUser?.profileImage) {
+        await AsyncStorage.setItem('userProfileImage', updatedUser.profileImage);
+      }
+
+      Alert.alert('Success', 'Profile picture updated successfully!');
+    } catch (error) {
+      console.error('Upload error:', error);
+      Alert.alert('Error', error.response?.data?.message || 'Failed to upload image');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
 
   /* ------------------- SAVE PROFILE ------------------- */
   const onSave = async () => {
@@ -201,12 +279,36 @@ export default function UserSettingsScreen() {
       <View style={styles.headerCard}>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
 
-          {/* ✅ STATIC PROFILE ICON (No Upload) */}
-          <View style={styles.avatarWrap}>
-            <View style={[styles.avatar, styles.avatarFallback]}>
-              <Text style={{ fontSize: 26 }}>👤</Text>
+          {/* ✅ CLICKABLE PROFILE IMAGE WITH UPLOAD */}
+          <Pressable onPress={handleImagePick} style={styles.avatarWrap}>
+            <View style={styles.avatar}>
+              {profileImage || user?.profileImage ? (
+                <Image
+                  source={{
+                    uri: profileImage ||
+                      (user.profileImage?.startsWith('http')
+                        ? user.profileImage
+                        : `${IMG_BASE}${user.profileImage.startsWith('/') ? '' : '/'}${user.profileImage}`)
+                  }}
+                  style={styles.avatarImage}
+                />
+              ) : (
+                <View style={styles.avatarFallback}>
+                  <Text style={{ fontSize: 26 }}>👤</Text>
+                </View>
+              )}
+
+              {uploadingImage && (
+                <View style={styles.avatarLoading}>
+                  <ActivityIndicator color="#fff" size="small" />
+                </View>
+              )}
             </View>
-          </View>
+
+            <View style={styles.cameraIcon}>
+              <Icon name="camera" size={16} color="#fff" />
+            </View>
+          </Pressable>
 
           <View style={{ marginLeft: 14, flex: 1 }}>
             <Text style={styles.name}>{user?.name || "User"}</Text>
@@ -474,6 +576,32 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#e5e7eb",
+  },
+  avatarImage: {
+    width: 72,
+    height: 72,
+    borderRadius: 999,
+  },
+  cameraIcon: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    backgroundColor: '#35095E',
+    borderRadius: 999,
+    padding: 6,
+    borderWidth: 2,
+    borderColor: '#fff',
+  },
+  avatarLoading: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: 999,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   name: {
     fontSize: 18,

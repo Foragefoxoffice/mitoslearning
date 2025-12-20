@@ -26,7 +26,6 @@ export default function AppHeader({ onNotificationPress }) {
   const [loading, setLoading] = useState(true);
   const [showPlanModal, setShowPlanModal] = useState(false);
   const { unreadCount } = useNotifications();
-  const { subscriptionStatus } = useSubscription();
   const navigation = useNavigation();
 
   useEffect(() => {
@@ -39,6 +38,7 @@ export default function AppHeader({ onNotificationPress }) {
         }
 
         const response = await getMe();
+        console.log("User response:", response);
         const userData = response?.data;
         setUser(userData || {});
       } catch (err) {
@@ -75,10 +75,16 @@ export default function AppHeader({ onNotificationPress }) {
     navigation.navigate('Subscription', { selectedPlan: plan });
   };
 
-  // Check if user is in trial period or premium
-  const isInTrial = subscriptionStatus === 'TRIAL';
-  const isTrialExpired = subscriptionStatus === 'TRIALED';
-  const isPremium = subscriptionStatus === 'PREMIUM';
+  const {
+    subscriptionStatus,
+    premiumExpiry,
+    isPremium,
+    isTrialActive,
+    isTrialExpired,
+    getDaysRemaining,
+  } = useSubscription();
+
+  const isInTrial = isTrialActive;  // Use helper from context
   // Strictly hide upgrade button if user is Premium
   const showUpgradeButton = subscriptionStatus !== 'PREMIUM';
 

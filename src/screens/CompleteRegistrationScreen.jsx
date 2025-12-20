@@ -8,9 +8,14 @@ import {
   ActivityIndicator,
   StyleSheet,
   SafeAreaView,
+  Image,
+  Alert,
+  Pressable,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { verifyWhatsappOtp, verifyEmailOtp, setTokens } from "../utils/api";
+import { verifyWhatsappOtp, verifyEmailOtp, setTokens, uploadProfileImage } from "../utils/api";
+import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
+import Icon from "react-native-vector-icons/Ionicons";
 
 export default function RegistrationScreen({ navigation, route }) {
   const { phoneNumber, otp, loginMethod = "whatsapp", email: initialEmail } = route.params;
@@ -19,9 +24,50 @@ export default function RegistrationScreen({ navigation, route }) {
   const [email, setEmail] = useState(initialEmail || "");
   const [phoneInput, setPhoneInput] = useState(phoneNumber || "");
   const [className, setClassName] = useState("");
+  const [profileImage, setProfileImage] = useState(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+
+  // Image Picker Configuration
+  const imagePickerOptions = {
+    mediaType: 'photo',
+    quality: 0.8,
+    maxWidth: 800,
+    maxHeight: 800,
+  };
+
+  const handleImagePick = () => {
+    Alert.alert(
+      'Profile Picture',
+      'Choose an option',
+      [
+        {
+          text: 'Take Photo',
+          onPress: () => launchCamera(imagePickerOptions, handleImageResponse),
+        },
+        {
+          text: 'Choose from Gallery',
+          onPress: () => launchImageLibrary(imagePickerOptions, handleImageResponse),
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ]
+    );
+  };
+
+  const handleImageResponse = (response) => {
+    if (response.didCancel) return;
+    if (response.error) {
+      Alert.alert('Error', 'Failed to pick image');
+      return;
+    }
+
+    const asset = response.assets?.[0];
+    if (asset?.uri) {
+      setProfileImage(asset.uri);
+    }
+  };
 
   const handleRegister = async () => {
     if (!name || !email || !className) {
@@ -71,6 +117,16 @@ export default function RegistrationScreen({ navigation, route }) {
         index: 0,
         routes: [{ name: "Subscription" }],
       });
+
+      // Upload profile image if selected (after registration)
+      if (profileImage && res.user?.id) {
+        try {
+          await uploadProfileImage(res.user.id, profileImage);
+        } catch (imgErr) {
+          console.log('Profile image upload failed:', imgErr);
+          // Don't block navigation if image upload fails
+        }
+      }
     } catch (err) {
       const errorMsg = err.response?.data?.message || err.message || "Registration failed";
 
@@ -95,6 +151,35 @@ export default function RegistrationScreen({ navigation, route }) {
       </View>
 
       <View style={styles.card}>
+        {/* Profile Image Upload */}
+        <View style={styles.profileSection}>
+          <Pressable onPress={handleImagePick} style={styles.avatarWrap}>
+            <View style={styles.avatar}>
+              {profileImage ? (
+                <Image
+                  source={{ uri: profileImage }}
+                  style={styles.avatarImage}
+                />
+              ) : (
+                <View style={styles.avatarFallback}>
+                  <Text style={{ fontSize: 32 }}>👤</Text>
+                </View>
+              )}
+
+              {uploadingImage && (
+                <View style={styles.avatarLoading}>
+                  <ActivityIndicator color="#fff" size="small" />
+                </View>
+              )}
+            </View>
+
+            <View style={styles.cameraIcon}>
+              <Icon name="camera" size={18} color="#fff" />
+            </View>
+          </Pressable>
+          <Text style={styles.profileHint}>Tap to add profile picture (optional)</Text>
+        </View>
+
         <Text style={styles.label}>Full Name</Text>
         <TextInput
           style={styles.input}
@@ -227,5 +312,60 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 15,
     fontSize: 14,
+  },
+  profileSection: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  avatarWrap: {
+    position: 'relative',
+    marginBottom: 8,
+  },
+  avatar: {
+    width: 90,
+    height: 90,
+    borderRadius: 999,
+    backgroundColor: "#e5e7eb",
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarImage: {
+    width: 90,
+    height: 90,
+    borderRadius: 999,
+  },
+  avatarFallback: {
+    width: 90,
+    height: 90,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#e5e7eb",
+  },
+  cameraIcon: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    backgroundColor: '#402F8F',
+    borderRadius: 999,
+    padding: 8,
+    borderWidth: 2,
+    borderColor: '#fff',
+  },
+  avatarLoading: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: 999,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  profileHint: {
+    fontSize: 12,
+    color: '#6B7280',
+    textAlign: 'center',
   },
 });

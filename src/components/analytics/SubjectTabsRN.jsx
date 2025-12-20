@@ -103,7 +103,7 @@ function groupForRN(results) {
 export default function SubjectTabsRN({ results = [], selectedMonth }) {
   const navigation = useNavigation();
   const { updatePracticeData } = usePractice();
-  const { subscriptionStatus } = useSubscription();
+  const { isPremium } = useSubscription(); // ✅ Get premium status (checks trial expiry date)
 
   const dataMap = useMemo(() => groupForRN(results), [results]);
 
@@ -155,10 +155,11 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
     })
     .sort((a, b) => b.wAcc - a.wAcc);
 
-  const isRegistered = subscriptionStatus === "REGISTERED";
+  // ✅ User is locked if they don't have premium access
+  const isLocked = !isPremium;
 
   const practice = (row) => {
-    if (isRegistered) {
+    if (isLocked) {
       setShowPremiumModal(true);
       return;
     }

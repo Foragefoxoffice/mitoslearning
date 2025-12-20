@@ -20,7 +20,7 @@ import ScorePredictorPopup from "../components/ScorePredictorPopup";
 
 export default function HomeScreen() {
   const [activeTab, setActiveTab] = useState("practice");
-  const { subscriptionStatus, getDaysRemaining } = useSubscription();
+  const { subscriptionStatus, getDaysRemaining, isTrialActive, isTrialExpired } = useSubscription();
   const daysRemaining = getDaysRemaining();
 
   const scrollY = useRef(new Animated.Value(0)).current;
@@ -55,22 +55,7 @@ export default function HomeScreen() {
       >
         {/* Index 0: Banner Area */}
         <View style={styles.bannerWrapper}>
-          {subscriptionStatus === "TRIAL" && (
-            <View style={styles.trialBanner}>
-              <Icon name="time" size={16} color="#fff" />
-              <Text style={styles.trialBannerText}>
-                Free Trial: {daysRemaining} Days Left
-              </Text>
-            </View>
-          )}
-          {subscriptionStatus === "TRIALED" && (
-            <View style={[styles.trialBanner, { backgroundColor: "#EF4444" }]}>
-              <Icon name="close-circle" size={16} color="#fff" />
-              <Text style={styles.trialBannerText}>
-                Trial Expired - Upgrade to Continue
-              </Text>
-            </View>
-          )}
+          
           <BannerCarousel />
         </View>
 
@@ -82,7 +67,7 @@ export default function HomeScreen() {
                 key={tab}
                 style={[
                   styles.tabButton,
-                  activeTab === tab && styles.activeTabButton,
+                  activeTab  === tab && styles.activeTabButton,
                 ]}
                 onPress={() => setActiveTab(tab)}
               >

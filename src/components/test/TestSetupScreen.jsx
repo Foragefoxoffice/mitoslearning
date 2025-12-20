@@ -19,12 +19,15 @@ import PremiumModal from "../PremiumModal";
 export default function TestSetupScreen() {
   const navigation = useNavigation();
   const { setTestData } = useContext(TestContext); // ✅ Use global context
-  const { subscriptionStatus } = useSubscription(); // ✅ Get subscription status
+  const { isPremium, isTrialExpired } = useSubscription(); // ✅ Get premium status and trial expiry
   const [portions, setPortions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fullLoading, setFullLoading] = useState(false);
   const [showPremiumModal, setShowPremiumModal] = useState(false);
   const [error, setError] = useState(null);
+
+  // ✅ User is locked if they don't have premium access
+  const isLocked = !isPremium;
 
   /* ----------------------------- Load Portions ----------------------------- */
   useEffect(() => {
@@ -59,8 +62,8 @@ export default function TestSetupScreen() {
 
   /* ----------------------------- Handlers ----------------------------- */
   const handleFullPortionTest = async () => {
-    // ✅ Check if user is REGISTERED or TRIALED (locked)
-    if (subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') {
+    // ✅ Check if user has premium access
+    if (isLocked) {
       setShowPremiumModal(true);
       return;
     }
@@ -79,8 +82,8 @@ export default function TestSetupScreen() {
   };
 
   const handlePortionTest = (portion) => {
-    // ✅ Check if user is REGISTERED or TRIALED (locked)
-    if (subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') {
+    // ✅ Check if user has premium access
+    if (isLocked) {
       setShowPremiumModal(true);
       return;
     }
@@ -95,8 +98,8 @@ export default function TestSetupScreen() {
   };
 
   const handleCustomTest = (portion) => {
-    // ✅ Check if user is REGISTERED or TRIALED (locked)
-    if (subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') {
+    // ✅ Check if user has premium access
+    if (isLocked) {
       setShowPremiumModal(true);
       return;
     }
@@ -141,7 +144,7 @@ export default function TestSetupScreen() {
         <TouchableOpacity
           style={[
             styles.fullButton,
-            (subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') && styles.lockedButton
+            isLocked && styles.lockedButton
           ]}
           onPress={handleFullPortionTest}
           disabled={fullLoading}
@@ -150,7 +153,7 @@ export default function TestSetupScreen() {
             <ActivityIndicator color="#00A86B" />
           ) : (
             <View style={styles.buttonContent}>
-              {(subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') && (
+              {isLocked && (
                 <Icon name="lock-closed" size={18} color="#00A86B" style={{ marginRight: 8 }} />
               )}
               <Text style={styles.fullButtonText}>Full Portion Test</Text>
@@ -191,12 +194,12 @@ export default function TestSetupScreen() {
                 style={[
                   styles.btn,
                   { borderColor: textColor },
-                  (subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') && styles.lockedButton
+                  isLocked && styles.lockedButton
                 ]}
                 onPress={() => handleCustomTest(portion)}
               >
                 <View style={styles.buttonContent}>
-                  {(subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') && (
+                  {isLocked && (
                     <Icon name="lock-closed" size={16} color={textColor} style={{ marginRight: 6 }} />
                   )}
                   <Text style={[styles.btnText, { color: textColor }]}>
@@ -210,12 +213,12 @@ export default function TestSetupScreen() {
                 style={[
                   styles.btn,
                   { borderColor: textColor },
-                  (subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') && styles.lockedButton
+                  isLocked && styles.lockedButton
                 ]}
                 onPress={() => handlePortionTest(portion)}
               >
                 <View style={styles.buttonContent}>
-                  {(subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') && (
+                  {isLocked && (
                     <Icon name="lock-closed" size={16} color={textColor} style={{ marginRight: 6 }} />
                   )}
                   <Text style={[styles.btnText, { color: textColor }]}>

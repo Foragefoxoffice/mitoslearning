@@ -48,6 +48,17 @@ export const NotificationProvider = ({ children }) => {
             const token = await AsyncStorage.getItem('token');
             if (!token) return;
 
+            // Fetch fresh user data for template replacement
+            const name = await AsyncStorage.getItem('userName');
+            const email = await AsyncStorage.getItem('userEmail');
+            const phone = await AsyncStorage.getItem('userPhone');
+
+            const currentUserData = {
+                name: name || 'User',
+                email: email || '',
+                phoneNumber: phone || ''
+            };
+
             const data = await fetchMyNotifications();
             console.log('📥 Raw notifications data:', JSON.stringify(data?.[0], null, 2));
 
@@ -56,8 +67,8 @@ export const NotificationProvider = ({ children }) => {
                 ...notification,
                 // Map backend 'read' (0/1) to frontend 'isRead' (boolean)
                 isRead: notification.isRead !== undefined ? notification.isRead : (notification.read === 1 || notification.read === true),
-                message: replaceTemplateVariables(notification.message, userData),
-                title: replaceTemplateVariables(notification.title, userData)
+                message: replaceTemplateVariables(notification.message, currentUserData),
+                title: replaceTemplateVariables(notification.title, currentUserData)
             }));
 
             setNotifications(processedData);
@@ -118,12 +129,23 @@ export const NotificationProvider = ({ children }) => {
     };
 
     // Add new notification (for real-time updates)
-    const addNotification = (notification) => {
+    const addNotification = async (notification) => {
+        // Fetch fresh user data for template replacement
+        const name = await AsyncStorage.getItem('userName');
+        const email = await AsyncStorage.getItem('userEmail');
+        const phone = await AsyncStorage.getItem('userPhone');
+
+        const currentUserData = {
+            name: name || 'User',
+            email: email || '',
+            phoneNumber: phone || ''
+        };
+
         // Replace template variables
         const processedNotification = {
             ...notification,
-            message: replaceTemplateVariables(notification.message, userData),
-            title: replaceTemplateVariables(notification.title, userData)
+            message: replaceTemplateVariables(notification.message, currentUserData),
+            title: replaceTemplateVariables(notification.title, currentUserData)
         };
 
         setNotifications(prev => [processedNotification, ...prev]);

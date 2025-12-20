@@ -291,13 +291,16 @@ export default function ScorePredictorPopup() {
             </LinearGradient>
 
             <ScrollView
-              style={{ flex: 1 }}
-              contentContainerStyle={{
-                padding: 20,
-                paddingBottom: 120 + insets.bottom // Dynamic padding
-              }}
+              keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
+              onStartShouldSetResponderCapture={() => true}
+              contentContainerStyle={{
+                flexGrow: 1,
+                padding: 20,
+                paddingBottom: 140 + insets.bottom,
+              }}
             >
+
 
               {loading ? (
                 <View style={styles.loadingContainer}>
@@ -490,11 +493,10 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalBox: {
-    flex: 1,
     backgroundColor: "#F9FAFB",
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
-    maxHeight: "90%",
+    maxHeight: Dimensions.get("window").height * 0.9,
     elevation: 20,
   },
   headerGradient: {
