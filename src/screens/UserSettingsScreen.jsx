@@ -330,9 +330,9 @@ export default function UserSettingsScreen() {
             )}
 
             {/* Premium Expiry Date */}
-            {isPremiumUser && user?.premiumExpiry && (
+            {isPremiumUser && premiumExpiry && (
               <Text style={styles.expiryDate}>
-                Valid until {new Date(user.premiumExpiry).toLocaleDateString('en-IN', {
+                Valid until {new Date(premiumExpiry).toLocaleDateString('en-IN', {
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric'

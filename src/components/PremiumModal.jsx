@@ -34,23 +34,23 @@ const PremiumModal = ({ visible, onClose }) => {
                     <View style={styles.modalBody}>
                         <View style={styles.benefitItem}>
                             <Text style={styles.benefitIcon}>✓</Text>
-                            <Text style={styles.benefitText}>Unlimited practice questions</Text>
+                            <Text style={styles.benefitText}>36,000+ NCERT Line by Line Based Questions</Text>
                         </View>
                         <View style={styles.benefitItem}>
                             <Text style={styles.benefitIcon}>✓</Text>
-                            <Text style={styles.benefitText}>Advanced analytics</Text>
+                            <Text style={styles.benefitText}>Personalised Weak Area Analytics</Text>
                         </View>
                         <View style={styles.benefitItem}>
                             <Text style={styles.benefitIcon}>✓</Text>
-                            <Text style={styles.benefitText}>Offline study materials</Text>
+                            <Text style={styles.benefitText}>Unlimited Custom & Full Tests</Text>
                         </View>
                         <View style={styles.benefitItem}>
                             <Text style={styles.benefitIcon}>✓</Text>
-                            <Text style={styles.benefitText}>Ad-free experience</Text>
+                            <Text style={styles.benefitText}>Mark Booster and 34+ Years NEET PYQs</Text>
                         </View>
                         <View style={styles.benefitItem}>
                             <Text style={styles.benefitIcon}>✓</Text>
-                            <Text style={styles.benefitText}>Priority support</Text>
+                            <Text style={styles.benefitText}>10+ Question Types for every NCERT line</Text>
                         </View>
 
                         <TouchableOpacity

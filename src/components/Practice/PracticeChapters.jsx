@@ -135,7 +135,11 @@ export default function PracticeChapters({ onBack }) { // ✅ Receive onBack pro
   /*                                UI STATES                                   */
   /* -------------------------------------------------------------------------- */
 
-  if (loading) return <RunningLoader />;
+  if (loading) return (
+    <View style={{paddingTop: "60%" }}>
+    <RunningLoader />
+    </View>
+  );
 
   if (error) {
     return (
@@ -213,6 +217,7 @@ export default function PracticeChapters({ onBack }) { // ✅ Receive onBack pro
 }
 
 const styles = StyleSheet.create({
+
   container: { paddingBottom: 60, backgroundColor: "#F1F8FF" },
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20 },
   error: { color: "red", fontSize: 16 },

@@ -79,8 +79,12 @@ export default function StudyChaptersScreen({ onBack }) {
     updateStudyData({ chapterId: chapter.id, chapterName: chapter.name });
   };
 
-  if (loading) return <RunningLoader />;
-
+   if (loading) return (
+     <View style={{paddingTop: "60%" }}>
+     <RunningLoader />
+     </View>
+   );
+   
   if (error) {
     return (
       <View style={styles.center}>

@@ -116,7 +116,12 @@ export default function StudyTopicsScreen({ onBack }) {
     });
   };
 
-  if (loading) return <RunningLoader />;
+   if (loading) return (
+     <View style={{paddingTop: "60%" }}>
+     <RunningLoader />
+     </View>
+   );
+   
   if (error) {
     return (
       <View style={styles.center}>

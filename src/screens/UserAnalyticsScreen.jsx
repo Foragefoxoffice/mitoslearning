@@ -355,12 +355,7 @@ export default function UserAnalyticsScreen() {
         <Text style={{ color: COLORS.text.secondary, textAlign: "center" }}>
           Take a test to see your analytics.
         </Text>
-        <TouchableOpacity
-          style={[styles.btn, { marginTop: SPACING.md, backgroundColor: COLORS.primary }]}
-          onPress={() => navigation.navigate("MainApp")}
-        >
-          <Text style={styles.btnText}>Take a Test</Text>
-        </TouchableOpacity>
+        
       </View>
     );
   }

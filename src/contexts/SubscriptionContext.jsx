@@ -43,6 +43,41 @@ export const NEET_PLANS = {
     },
 };
 
+// Pricing options with offer details for UI display
+export const PRICE_PLANS = [
+    {
+        id: 'neet_2026_product',
+        title: 'NEET 2026',
+        subtitle: 'Best for Class 12',
+        price: 1399,
+        originalPrice: 2499,
+        offerPercent: 20,
+        offerAmount: 280,
+        finalPrice: 1119,
+    },
+    {
+        id: 'neet_2027_product',
+        title: 'NEET 2027',
+        subtitle: 'Class 11 + 12 Full Prep',
+        price: 3599,
+        originalPrice: 4999,
+        popular: true,
+        offerPercent: 20,
+        offerAmount: 720,
+        finalPrice: 2879,
+    },
+    {
+        id: 'neet_2028_product',
+        title: 'NEET 2028',
+        subtitle: 'Foundation (Class 10+)',
+        price: 6299,
+        originalPrice: 7999,
+        offerPercent: 20,
+        offerAmount: 1260,
+        finalPrice: 5039,
+    },
+];
+
 /* ======================================================
    PROVIDER
 ====================================================== */
@@ -54,6 +89,7 @@ export const SubscriptionProvider = ({ children }) => {
     const [currentPlan, setCurrentPlan] = useState(null);
     const [hasUsedTrial, setHasUsedTrial] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
+    const [currentUserId, setCurrentUserId] = useState(null);
 
     /* ======================================================
        LOAD STATUS FROM BACKEND
@@ -74,6 +110,23 @@ export const SubscriptionProvider = ({ children }) => {
 
             console.log("🔄 Refreshed user status from backend:", data.status);
 
+            // Check if user changed (logout/login with different account)
+            // Only reset if we had a previous user AND it's different from current
+            if (currentUserId && data.id && currentUserId !== data.id) {
+                console.log("🔄 User changed - resetting subscription data");
+                // Reset all state for new user
+                setSubscriptionStatus("loading");
+                setPremiumExpiry(null);
+                setTrialEndsAt(null);
+                setCurrentPlan(null);
+                setHasUsedTrial(false);
+            }
+
+            // Update current user ID (only if we got a valid ID)
+            if (data.id) {
+                setCurrentUserId(data.id);
+            }
+
             // Backend enum: REGISTERED, PREMIUM, SUSPENDED, TRIALED
             // TRIALED is used for BOTH active and expired trials
             const backendStatus = data.status || "REGISTERED";
@@ -83,25 +136,41 @@ export const SubscriptionProvider = ({ children }) => {
                 ? new Date(data.premiumExpiry)
                 : null;
 
-            setSubscriptionStatus(backendStatus);
-            setTrialEndsAt(trialEnd);
-            setPremiumExpiry(premiumEnd);
+            // ✅ Only update state if values changed (prevents unnecessary re-renders)
+            if (subscriptionStatus !== backendStatus) {
+                setSubscriptionStatus(backendStatus);
+            }
+
+            if (trialEndsAt?.getTime() !== trialEnd?.getTime()) {
+                setTrialEndsAt(trialEnd);
+            }
+
+            if (premiumExpiry?.getTime() !== premiumEnd?.getTime()) {
+                setPremiumExpiry(premiumEnd);
+            }
 
             // ✅ Check if user has used trial based on trialEndsAt existence
-            setHasUsedTrial(!!trialEnd);
+            const hasTrialHistory = !!trialEnd;
+            if (hasUsedTrial !== hasTrialHistory) {
+                setHasUsedTrial(hasTrialHistory);
+            }
 
             // Detect current plan by expiry
             if (premiumEnd) {
                 const plan = Object.values(NEET_PLANS).find(
                     (p) => p.expiryDate.getTime() === premiumEnd.getTime()
                 );
-                setCurrentPlan(plan || null);
-            } else {
+                if (currentPlan?.id !== plan?.id) {
+                    setCurrentPlan(plan || null);
+                }
+            } else if (currentPlan !== null) {
                 setCurrentPlan(null);
             }
         } catch (err) {
             console.error("Subscription check failed:", err);
-            setSubscriptionStatus("REGISTERED");
+            if (subscriptionStatus !== "REGISTERED") {
+                setSubscriptionStatus("REGISTERED");
+            }
         } finally {
             setIsLoading(false);
         }
@@ -112,19 +181,44 @@ export const SubscriptionProvider = ({ children }) => {
         checkStatus();
     }, []);
 
-    // ✅ Refresh status when app becomes active
+    // ✅ Detect logout and login - refresh data when token changes
     useEffect(() => {
-        const subscription = AppState.addEventListener('change', (nextAppState) => {
-            if (nextAppState === 'active') {
-                console.log("📱 App became active - refreshing user status");
+        const checkTokenChange = async () => {
+            const token = await AsyncStorage.getItem("token");
+
+            if (!token && currentUserId) {
+                // User logged out - reset everything
+                console.log("🚪 User logged out - resetting subscription data");
+                setCurrentUserId(null);
+                setSubscriptionStatus("REGISTERED");
+                setPremiumExpiry(null);
+                setTrialEndsAt(null);
+                setCurrentPlan(null);
+                setHasUsedTrial(false);
+            } else if (token && !currentUserId) {
+                // User just logged in - fetch fresh data
+                console.log("🔑 User logged in - fetching subscription data");
                 checkStatus();
             }
-        });
-
-        return () => {
-            subscription?.remove();
         };
-    }, []);
+
+        const interval = setInterval(checkTokenChange, 1000);
+        return () => clearInterval(interval);
+    }, [currentUserId]);
+
+    // ❌ DISABLED: Refresh status when app becomes active (causes unwanted refreshes)
+    // useEffect(() => {
+    //     const subscription = AppState.addEventListener('change', (nextAppState) => {
+    //         if (nextAppState === 'active') {
+    //             console.log("📱 App became active - refreshing user status");
+    //             checkStatus();
+    //         }
+    //     });
+
+    //     return () => {
+    //         subscription?.remove();
+    //     };
+    // }, []);
 
     /* ======================================================
        START FREE TRIAL

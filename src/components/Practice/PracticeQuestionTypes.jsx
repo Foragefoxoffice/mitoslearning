@@ -172,19 +172,19 @@ export default function PracticeQuestionTypes({ navigation }) {
       setSelectedQuestionTypes([]);
       setSelectAll(false);
     } else {
-      // ✅ Only select allowed types for locked users
+      // ✅ Select allowed types (free types for locked users, all for premium)
       const allowedTypes = isLocked
         ? filteredTypes.filter(t => !t.isPremium)
         : filteredTypes;
 
-      if (isLocked && allowedTypes.length < filteredTypes.length) {
-        setShowPremiumModal(true);
-        return;
-      }
-
       const allIds = allowedTypes.map((t) => t.id);
       setSelectedQuestionTypes(allIds);
       setSelectAll(true);
+
+      // ✅ Show modal AFTER selection if there are locked premium types
+      if (isLocked && allowedTypes.length < filteredTypes.length) {
+        setShowPremiumModal(true);
+      }
     }
   };
 

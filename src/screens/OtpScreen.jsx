@@ -14,10 +14,12 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { verifyWhatsappOtp, verifyEmailOtp, setTokens } from "../utils/api";
 import Icon from "react-native-vector-icons/Ionicons";
+import { useSubscription } from "../contexts/SubscriptionContext";
 
 export default function OtpScreen({ navigation, route }) {
   const { phoneNumber, email, loginMethod = "whatsapp" } = route.params;
   const identifier = loginMethod === "whatsapp" ? phoneNumber : email;
+  const { checkStatus } = useSubscription();
 
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [loading, setLoading] = useState(false);
@@ -97,6 +99,10 @@ export default function OtpScreen({ navigation, route }) {
       await AsyncStorage.setItem("userName", res.user.name || "");
       await AsyncStorage.setItem("userClass", res.user.className || "");
       await AsyncStorage.setItem("userPhone", res.user.phoneNumber || "");
+
+      // ✅ Fetch fresh subscription data immediately after login
+      console.log("🔄 Fetching subscription data after login...");
+      await checkStatus();
 
       // Navigate to main app (Reset stack)
       navigation.reset({

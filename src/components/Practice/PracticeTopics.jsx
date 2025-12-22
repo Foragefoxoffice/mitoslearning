@@ -103,15 +103,16 @@ export default function PracticeTopics({ navigation }) {
   };
 
   const handleFullChapter = () => {
-    // ✅ Check if locked user trying to select full chapter with premium topics
+    // ✅ Always allow selection of free topics
+    toggleTopic("full");
+
+    // ✅ Show modal AFTER selection if there are locked premium topics
     if (isLocked) {
       const hasPremiumTopics = topics.some(t => t.isPremium);
       if (hasPremiumTopics) {
         setShowPremiumModal(true);
-        return;
       }
     }
-    toggleTopic("full");
   };
 
   const handleStartPractice = () => {

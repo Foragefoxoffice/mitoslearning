@@ -7,8 +7,6 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import OnboardingScreen from "./src/screens/OnboardingScreen";
 import WelcomeScreen from "./src/screens/WelcomeScreen";
 import LoginScreen from "./src/screens/LoginScreen";
-import RegisterScreen from "./src/screens/RegisterScreen";
-import PhoneNumberScreen from "./src/screens/PhoneNumberScreen";
 import OtpScreen from "./src/screens/OtpScreen";
 import RegistrationScreen from "./src/screens/CompleteRegistrationScreen";
 import BottomTabs from "./src/navigation/BottomTabs";
@@ -45,7 +43,8 @@ import PDFViewerScreen from "./src/screens/PDFViewerScreen";
 import messaging from "@react-native-firebase/messaging";
 import { registerPushToken } from "./src/services/notificationService";
 
-import { checkForceUpdate } from "./src/components/forceUpdate";
+import UpdateChecker from "./src/utils/UpdateChecker";
+import UpdateModal from "./src/components/UpdateModal";
 
 const Stack = createNativeStackNavigator();
 const MainStack = createNativeStackNavigator();
@@ -142,9 +141,19 @@ function SubscriptionGuard({ children }) {
 
 export default function App() {
   const [initialRoute, setInitialRoute] = useState(null);
+  const [updateInfo, setUpdateInfo] = useState({
+    needsUpdate: false,
+    currentVersion: '',
+    latestVersion: '',
+  });
 
+  // Check for mandatory updates on app launch
   useEffect(() => {
-    checkForceUpdate();
+    const checkUpdate = async () => {
+      const info = await UpdateChecker.checkForUpdate();
+      setUpdateInfo(info);
+    };
+    checkUpdate();
   }, []);
 
   useEffect(() => {
@@ -228,13 +237,9 @@ export default function App() {
                 <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={initialRoute}>
                   <Stack.Screen name="Onboarding" component={OnboardingScreen} />
                   <Stack.Screen name="Welcome" component={WelcomeScreen} />
-                  <Stack.Screen name="Login1" component={LoginScreen} />
-                  {/* <Stack.Screen name="Login" component={LoginScreen} />
-                <Stack.Screen name="Register" component={RegisterScreen} /> */}
-                  <Stack.Screen name="Login" component={PhoneNumberScreen} />
+                  <Stack.Screen name="Login" component={LoginScreen} />
                   <Stack.Screen name="OtpScreen" component={OtpScreen} />
                   <Stack.Screen name="RegistrationScreen" component={RegistrationScreen} />
-
                   {/* ✅ Subscription Screen (Root Level) */}
                   <Stack.Screen
                     name="Subscription"
@@ -252,6 +257,14 @@ export default function App() {
                   </Stack.Screen>
                 </Stack.Navigator>
               </NavigationContainer>
+
+              {/* Mandatory Update Modal - Blocks app until user updates */}
+              <UpdateModal
+                visible={updateInfo.needsUpdate}
+                currentVersion={updateInfo.currentVersion}
+                latestVersion={updateInfo.latestVersion}
+                onUpdate={() => UpdateChecker.openPlayStore()}
+              />
             </TestProvider>
           </PracticeProvider>
         </PaymentProvider>

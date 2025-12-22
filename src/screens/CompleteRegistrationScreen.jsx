@@ -8,6 +8,9 @@ import {
   ActivityIndicator,
   StyleSheet,
   SafeAreaView,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
   Image,
   Alert,
   Pressable,
@@ -115,7 +118,7 @@ export default function RegistrationScreen({ navigation, route }) {
       // Navigate to Subscription screen for free trial (Reset stack)
       navigation.reset({
         index: 0,
-        routes: [{ name: "Subscription" }],
+        routes: [{ name: "MainApp" }],
       });
 
       // Upload profile image if selected (after registration)
@@ -150,114 +153,129 @@ export default function RegistrationScreen({ navigation, route }) {
         <Text style={styles.topTitle}>Complete Registration</Text>
       </View>
 
-      <View style={styles.card}>
-        {/* Profile Image Upload */}
-        <View style={styles.profileSection}>
-          <Pressable onPress={handleImagePick} style={styles.avatarWrap}>
-            <View style={styles.avatar}>
-              {profileImage ? (
-                <Image
-                  source={{ uri: profileImage }}
-                  style={styles.avatarImage}
-                />
-              ) : (
-                <View style={styles.avatarFallback}>
-                  <Text style={{ fontSize: 32 }}>👤</Text>
-                </View>
-              )}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          bounces={false}
+        >
+          <View style={styles.card}>
+            {/* Profile Image Upload */}
+            <View style={styles.profileSection}>
+              <Pressable onPress={handleImagePick} style={styles.avatarWrap}>
+                <View style={styles.avatar}>
+                  {profileImage ? (
+                    <Image
+                      source={{ uri: profileImage }}
+                      style={styles.avatarImage}
+                    />
+                  ) : (
+                    <View style={styles.avatarFallback}>
+                      <Text style={{ fontSize: 32 }}>👤</Text>
+                    </View>
+                  )}
 
-              {uploadingImage && (
-                <View style={styles.avatarLoading}>
-                  <ActivityIndicator color="#fff" size="small" />
+                  {uploadingImage && (
+                    <View style={styles.avatarLoading}>
+                      <ActivityIndicator color="#fff" size="small" />
+                    </View>
+                  )}
                 </View>
-              )}
+
+                <View style={styles.cameraIcon}>
+                  <Icon name="camera" size={18} color="#fff" />
+                </View>
+              </Pressable>
+              <Text style={styles.profileHint}>Tap to add profile picture (optional)</Text>
             </View>
 
-            <View style={styles.cameraIcon}>
-              <Icon name="camera" size={18} color="#fff" />
-            </View>
-          </Pressable>
-          <Text style={styles.profileHint}>Tap to add profile picture (optional)</Text>
-        </View>
-
-        <Text style={styles.label}>Full Name</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Enter your full name"
-          value={name}
-          onChangeText={setName}
-        />
-
-        <Text style={styles.label}>Email Address</Text>
-        <TextInput
-          style={[styles.input, loginMethod === "email" && styles.inputDisabled]}
-          placeholder="Enter your email"
-          value={email}
-          onChangeText={setEmail}
-          editable={loginMethod !== "email"}
-        />
-
-        {loginMethod === "email" && (
-          <>
-            <Text style={styles.label}>Phone Number</Text>
+            <Text style={styles.label}>Full Name</Text>
             <TextInput
               style={styles.input}
-              placeholder="Enter phone number"
-              value={phoneInput}
-              onChangeText={setPhoneInput}
-              keyboardType="phone-pad"
+              placeholder="Enter your full name"
+              value={name}
+              onChangeText={setName}
             />
-          </>
-        )}
 
-        <Text style={styles.subTitle}>Select Class</Text>
+            <Text style={styles.label}>Email Address</Text>
+            <TextInput
+              style={[styles.input, loginMethod === "email" && styles.inputDisabled]}
+              placeholder="Enter your email"
+              value={email}
+              onChangeText={setEmail}
+              editable={loginMethod !== "email"}
+            />
 
-        <View style={styles.row}>
-          {["CLASS_11", "CLASS_12", "REPEATER"].map((cls) => (
-            <TouchableOpacity
-              key={cls}
-              style={[
-                styles.classBtn,
-                className === cls && styles.classBtnActive,
-              ]}
-              onPress={() => setClassName(cls)}
-            >
-              <Text
-                style={[
-                  styles.classText,
-                  className === cls && styles.classTextActive,
-                ]}
-              >
-                {cls.replace("_", " ")}
-              </Text>
+            {loginMethod === "email" && (
+              <>
+                <Text style={styles.label}>Phone Number</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter phone number"
+                  value={phoneInput}
+                  onChangeText={setPhoneInput}
+                  keyboardType="phone-pad"
+                />
+              </>
+            )}
+
+            <Text style={styles.subTitle}>Select Class</Text>
+
+            <View style={styles.row}>
+              {["CLASS_11", "CLASS_12", "REPEATER"].map((cls) => (
+                <TouchableOpacity
+                  key={cls}
+                  style={[
+                    styles.classBtn,
+                    className === cls && styles.classBtnActive,
+                  ]}
+                  onPress={() => setClassName(cls)}
+                >
+                  <Text
+                    style={[
+                      styles.classText,
+                      className === cls && styles.classTextActive,
+                    ]}
+                  >
+                    {cls.replace("_", " ")}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TouchableOpacity style={styles.btn} onPress={handleRegister}>
+              {loading ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.btnText}>Submit</Text>
+              )}
             </TouchableOpacity>
-          ))}
-        </View>
 
-        <TouchableOpacity style={styles.btn} onPress={handleRegister}>
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.btnText}>Submit</Text>
-          )}
-        </TouchableOpacity>
-
-        {message ? <Text style={styles.error}>{message}</Text> : null}
-      </View>
+            {message ? <Text style={styles.error}>{message}</Text> : null}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#402F8F" },
+  scrollContent: {
+    paddingBottom: 20,
+  },
   topBg: { height: "30%", justifyContent: "center", alignItems: "center" },
   topTitle: { color: "#fff", fontSize: 26, fontWeight: "700" },
   card: {
-    flex: 1,
     backgroundColor: "#fff",
     borderTopLeftRadius: 60,
     borderTopRightRadius: 60,
     padding: 30,
+    minHeight: '100%',
   },
   label: {
     fontSize: 14,

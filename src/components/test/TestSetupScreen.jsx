@@ -114,10 +114,11 @@ export default function TestSetupScreen() {
   };
 
   /* ----------------------------- UI Rendering ----------------------------- */
-  if (loading)
-    return (
-      <RunningLoader />
-    );
+  if (loading) return (
+    <View style={{paddingTop: "60%" }}>
+    <RunningLoader />
+    </View>
+  );
 
   if (error)
     return (

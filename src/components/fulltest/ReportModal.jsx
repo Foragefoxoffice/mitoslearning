@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, Modal, TouchableOpacity, StyleSheet, TextInput, ScrollView } from 'react-native';
+import { View, Text, Modal, TouchableOpacity, StyleSheet, TextInput, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 
 
 const OPTIONS = [
@@ -29,27 +29,45 @@ export default function ReportModal({ questionId, onClose, onSubmit }) {
 
     return (
         <Modal visible transparent animationType="fade">
-            <View style={repstyles.backdrop}>
-                <View style={repstyles.box}>
-                    <Text style={repstyles.title}>Report Issue</Text>
-                    <ScrollView>
-                        {OPTIONS.map(opt => (
-                            <TouchableOpacity key={opt} style={[repstyles.opt, selected.includes(opt) && repstyles.optSel]} onPress={() => toggle(opt)}>
-                                <Text style={repstyles.optText}>{opt}</Text>
-                            </TouchableOpacity>
-                        ))}
+            <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                style={{ flex: 1 }}
+            >
+                <View style={repstyles.backdrop} pointerEvents="box-none">
+                    <View style={repstyles.box} pointerEvents="auto">
+                        <Text style={repstyles.title}>Report Issue</Text>
 
+                        <ScrollView
+                            keyboardShouldPersistTaps="always"
+                            showsVerticalScrollIndicator={false}
+                            style={{ maxHeight: '50%' }}
+                        >
+                            {OPTIONS.map(opt => (
+                                <TouchableOpacity key={opt} style={[repstyles.opt, selected.includes(opt) && repstyles.optSel]} onPress={() => toggle(opt)}>
+                                    <Text style={repstyles.optText}>{opt}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </ScrollView>
 
-                        <TextInput value={message} onChangeText={setMessage} placeholder="Additional details (optional)" style={repstyles.input} multiline />
-
+                        <TextInput
+                            value={message}
+                            onChangeText={setMessage}
+                            placeholder="Additional details (optional)"
+                            style={repstyles.input}
+                            multiline
+                            textAlignVertical="top"
+                            editable={true}
+                            autoCorrect={false}
+                            returnKeyType="done"
+                        />
 
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                             <TouchableOpacity style={[repstyles.btn, { backgroundColor: '#E5E7EB' }]} onPress={onClose}><Text style={{ color: "#000" }}>Cancel</Text></TouchableOpacity>
                             <TouchableOpacity style={[repstyles.btn, { backgroundColor: '#31CA31' }]} onPress={submit}><Text style={{ color: '#fff' }}>Submit</Text></TouchableOpacity>
                         </View>
-                    </ScrollView>
+                    </View>
                 </View>
-            </View>
+            </KeyboardAvoidingView>
         </Modal>
     );
 }

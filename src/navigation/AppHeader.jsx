@@ -15,7 +15,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getMe } from "../utils/api";
 import BannerCarousel from "../components/BannerCarousel";
 import { useNotifications } from "../contexts/NotificationContext";
-import { useSubscription, NEET_PLANS } from "../contexts/SubscriptionContext";
+import { useSubscription, NEET_PLANS, PRICE_PLANS } from "../contexts/SubscriptionContext";
 import { useNavigation } from "@react-navigation/native";
 
 // 👇 API base URL
@@ -179,37 +179,35 @@ export default function AppHeader({ onNotificationPress }) {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Choose Your NEET Plan</Text>
+              <Text style={styles.modalTitle}>Choose Your Plan</Text>
               <TouchableOpacity onPress={() => setShowPlanModal(false)}>
                 <Icon name="close-circle" size={28} color="#666" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.modalSubtitle}>
-              Upgrade now and get full access beyond your trial
-            </Text>
+            <Text style={styles.modalSubtitle}>One-time payment • No auto-renewal</Text>
 
-            {Object.values(NEET_PLANS).map((plan) => (
+            {PRICE_PLANS.map((plan) => (
               <TouchableOpacity
                 key={plan.id}
                 style={[
                   styles.planCard,
-                  plan.id === 'neet_2027_plan' && styles.popularPlan
+                  plan.popular && styles.popularPlan
                 ]}
                 onPress={() => handlePlanSelect(plan)}
               >
-                {plan.id === 'neet_2027_plan' && (
+                {plan.popular && (
                   <View style={styles.popularBadge}>
                     <Text style={styles.popularBadgeText}>MOST POPULAR</Text>
                   </View>
                 )}
                 <View style={styles.planInfo}>
-                  <Text style={styles.planName}>{plan.name}</Text>
-                  <Text style={styles.planDescription}>{plan.description}</Text>
+                  <Text style={styles.planName}>{plan.title}</Text>
+                  <Text style={styles.planDescription}>{plan.subtitle}</Text>
                 </View>
                 <View style={styles.planPricing}>
                   <View>
-                    <Text style={styles.planPrice}>₹{plan.price.toLocaleString('en-IN')}</Text>
+                    <Text style={styles.planPrice}>₹{plan.finalPrice.toLocaleString('en-IN')}</Text>
                     {plan.originalPrice && (
                       <Text style={styles.originalPrice}>₹{plan.originalPrice.toLocaleString('en-IN')}</Text>
                     )}

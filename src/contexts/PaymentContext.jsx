@@ -51,18 +51,20 @@ export const PaymentProvider = ({ children }) => {
     const handlePurchaseVerification = async (purchase) => {
         try {
             console.log("🔍 validating purchase with backend...", purchase.productId);
+            console.log("📦 Purchase data:", JSON.stringify(purchase, null, 2));
 
             // 1. Verify with backend
             // Ensure we have package name, fallback to hardcoded if missing in purchase obj
             const packageName = purchase.packageNameAndroid || "com.mitoslearning";
 
-            await verifyGoogleOneTimePurchase({
+            const response = await verifyGoogleOneTimePurchase({
                 purchaseToken: purchase.purchaseToken,
                 productId: purchase.productId,
                 packageName: packageName,
             });
 
-            console.log("✅ Backend verification successful. Refreshing user status...");
+            console.log("✅ Backend verification successful:", response);
+            console.log("✅ Refreshing user status...");
 
             // 2. Refresh User Status (Source of Truth)
             await checkStatus();
@@ -70,7 +72,22 @@ export const PaymentProvider = ({ children }) => {
             return true;
         } catch (error) {
             console.error("❌ Verification failed:", error);
-            handlePurchaseError(error); // Show alert if verification fails
+            console.error("❌ Error response:", error.response?.data);
+
+            // Extract backend error message if available
+            let errorMessage = error.message || "Purchase verification failed";
+            if (error.response?.data?.message) {
+                errorMessage = error.response.data.message;
+            } else if (error.response?.data?.error) {
+                errorMessage = error.response.data.error;
+            }
+
+            // Create error with backend message
+            const enhancedError = new Error(errorMessage);
+            enhancedError.code = error.code || error.response?.status;
+            enhancedError.debugMessage = error.response?.data?.details || JSON.stringify(error.response?.data);
+
+            handlePurchaseError(enhancedError);
             return false;
         }
     };

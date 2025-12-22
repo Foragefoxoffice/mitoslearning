@@ -6,6 +6,7 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
+  FlatList,
   ActivityIndicator,
   Modal,
   Alert,
@@ -735,7 +736,7 @@ export default function TestScreen() {
         <View
           style={[
             styles.modalOverlay,
-            { paddingHorizontal: 12, height: '90%' },
+            { paddingHorizontal: 12, height: '60%' },
           ]}
         >
           <View style={[styles.modalBox, { alignItems: 'center' }]}>
@@ -784,18 +785,15 @@ export default function TestScreen() {
               )}
             </View>
 
-            <ScrollView
-  showsVerticalScrollIndicator={false}
-  keyboardShouldPersistTaps="handled"
-  onStartShouldSetResponderCapture={() => true}
-  style={{ width: '100%', marginBottom: 12 }}   // 🔑
-  contentContainerStyle={[
-    styles.navGrid,
-    { paddingBottom: 40, flexGrow: 1 }           // 🔑
-  ]}
->
-
-              {filteredQuestions.map((q, index) => {
+            <FlatList
+              data={filteredQuestions}
+              keyExtractor={(item, index) => `nav-${index}`}
+              numColumns={5}
+              showsVerticalScrollIndicator={true}
+              style={{ width: '100%', maxHeight: '85%' }}
+              contentContainerStyle={{ paddingBottom: 20 }}
+              columnWrapperStyle={{ justifyContent: 'space-around', marginBottom: 10 }}
+              renderItem={({ item: q, index }) => {
                 const userAns = userAnswers[q.id];
                 const isCurrent = index === currentIndex;
 
@@ -817,7 +815,6 @@ export default function TestScreen() {
 
                 return (
                   <TouchableOpacity
-                    key={`nav-${index}`}
                     style={[styles.navCircle, { backgroundColor: bg }]}
                     onPress={() => handleJumpTo(index)}
                   >
@@ -826,39 +823,44 @@ export default function TestScreen() {
                     </Text>
                   </TouchableOpacity>
                 );
-              })}
-            </ScrollView>
+              }}
+            />
 
-            <TouchableOpacity
-              onPress={() => setShowNavigationModal(false)}
-              style={[styles.navBtn, { backgroundColor: '#693f86' }]}
-            >
-              <Text
-                style={[
-                  styles.navBtnText,
-                  { color: '#fff', backgroundColor: '#693f86' },
-                ]}
+            <View style={{ width: '100%', alignItems: 'center', marginVertical: 12, }}>
+              <TouchableOpacity
+                onPress={() => setShowNavigationModal(false)}
+                style={{
+                  backgroundColor: '#693f86',
+                  paddingVertical: 12,
+                  paddingHorizontal: 24,
+                  borderRadius: 8,
+                }}
               >
-                Close
-              </Text>
-            </TouchableOpacity>
+                <Text
+                  style={[
+                    styles.navBtnText,
+                    { color: '#fff', backgroundColor: '#693f86' },
+                  ]}
+                >
+                  Close
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
 
       {/* ✅ Report modal */}
-      <Modal visible={showReportModal} transparent animationType="fade">
-        {showReportModal && (
-          <ReportModal
-            questionId={reportQuestionId}
-            onClose={() => {
-              setShowReportModal(false);
-              setReportQuestionId(null);
-            }}
-            onSubmit={payload => submitReport(payload)}
-          />
-        )}
-      </Modal>
+      {showReportModal && (
+        <ReportModal
+          questionId={reportQuestionId}
+          onClose={() => {
+            setShowReportModal(false);
+            setReportQuestionId(null);
+          }}
+          onSubmit={payload => submitReport(payload)}
+        />
+      )}
 
       {/* ✅ Submit confirm modal */}
       <Modal visible={showFinishConfirm} transparent animationType="fade">
@@ -963,21 +965,23 @@ const styles = StyleSheet.create({
 
   content: { padding: 12, paddingBottom: 80 },
 
-modalOverlay: {
-  flex: 1,
-  backgroundColor: 'rgba(0,0,0,0.3)',
-  justifyContent: 'center',
-  alignItems: 'center', // 🔑
-},
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    paddingBottom: 0
+  },
 
-
- modalBox: {
-  width: '95%',
-  maxHeight: '90%',     // 🔑 DO NOT use height: 100%
-  backgroundColor: '#fff',
-  borderRadius: 12,
-  padding: 18,
-},
+  modalBox: {
+    width: '100%',
+    maxHeight: '90%',
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 12,
+    paddingBottom: 0
+  },
 
   modalTitle: {
     fontSize: 18,
@@ -1015,6 +1019,7 @@ modalOverlay: {
     flexWrap: 'wrap',
     justifyContent: 'center',
     paddingVertical: 10,
+    paddingBottom: 100,
   },
   navCircle: {
     width: 40,

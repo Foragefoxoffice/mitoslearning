@@ -136,11 +136,11 @@ export default function PracticeSubjects() {
   };
 
   /* --------------------------- RENDER STATES --------------------------- */
-  if (loading) {
-    return (
-      <RunningLoader />
-    );
-  }
+   if (loading) return (
+     <View style={{paddingTop: "60%" }}>
+     <RunningLoader />
+     </View>
+   );
 
   if (error) {
     return (

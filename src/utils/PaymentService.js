@@ -16,9 +16,9 @@ import { Platform } from "react-native";
 ====================================================== */
 
 const PRODUCT_IDS = [
-    "neet_2026",
-    "neet_2027",
-    "neet_2028",
+    "neet_2026_product",
+    "neet_2027_product",
+    "neet_2028_product",
 ];
 
 let cachedProducts = [];

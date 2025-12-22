@@ -6,6 +6,7 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
+  FlatList,
   Image,
   ActivityIndicator,
   Modal,
@@ -561,12 +562,15 @@ export default function PracticeScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalBox}>
             <Text style={styles.modalTitle}>Navigate to Question</Text>
-            <ScrollView
-              style={{ flex: 1, width: '100%' }}
-              contentContainerStyle={styles.navGrid}
+            <FlatList
+              data={filteredQuestions}
+              keyExtractor={(item, index) => `nav-${index}`}
+              numColumns={5}
               showsVerticalScrollIndicator={true}
-            >
-              {filteredQuestions.map((q, index) => {
+              style={{ width: '100%', maxHeight: '90%' }}
+              contentContainerStyle={{ paddingBottom: 20 }}
+              columnWrapperStyle={{ justifyContent: 'space-around', marginBottom: 10 }}
+              renderItem={({ item: q, index }) => {
                 const userAns = userAnswers[q.id];
                 let bg = "#d2d5d8ff";
                 if (userAns)
@@ -574,7 +578,6 @@ export default function PracticeScreen() {
                 if (index === currentIndex) bg = "#693f86";
                 return (
                   <TouchableOpacity
-                    key={q.id}
                     onPress={() => {
                       setCurrentIndex(index);
                       setShowNavigationModal(false);
@@ -584,14 +587,21 @@ export default function PracticeScreen() {
                     <Text style={{ color: "#000" }}>{index + 1}</Text>
                   </TouchableOpacity>
                 );
-              })}
-            </ScrollView>
-            <TouchableOpacity
-              onPress={() => setShowNavigationModal(false)}
-              style={styles.cancelBtn}
-            >
-              <Text style={{ color: "#000" }}>Close</Text>
-            </TouchableOpacity>
+              }}
+            />
+            <View style={{ width: '100%', alignItems: 'center', marginTop: 12, marginBottom: 12 }}>
+              <TouchableOpacity
+                onPress={() => setShowNavigationModal(false)}
+                style={{
+                  backgroundColor: '#693f86',
+                  paddingVertical: 12,
+                  paddingHorizontal: 24,
+                  borderRadius: 8,
+                }}
+              >
+                <Text style={{ color: "#fff" }}>Close</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -701,8 +711,10 @@ const styles = StyleSheet.create({
   hintText: { fontSize: 14, color: "#0c4a6e", margin: 0, padding: 0 },
   navBar: { flexDirection: "row", justifyContent: "space-between", backgroundColor: "#693f86" },
   navBtn: { flex: 1, alignItems: "center", paddingVertical: 14 },
-  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.3)", justifyContent: "center", alignItems: "center" },
-  modalBox: { backgroundColor: "#fff", borderRadius: 12, padding: 18, width: "90%", height: "90%" },
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: 'center', alignItems: 'center', padding: 20, paddingBottom: 0 },
+
+  modalBox: { backgroundColor: "#fff", borderRadius: 12, padding: 12, paddingBottom: 0, width: "100%", maxHeight: "90%" },
+
   modalTitle: { fontSize: 18, fontWeight: "700", marginBottom: 10, textAlign: "center", color: "#0e0e0eff" },
   limitBtn: { backgroundColor: "#E5E7EB", padding: 10, borderRadius: 8, marginVertical: 4, alignItems: "center" },
   limitText: { fontWeight: "700", color: "#0e0e0eff" },
@@ -712,6 +724,6 @@ const styles = StyleSheet.create({
   reportOptionText: { color: '#000', fontSize: 14, fontWeight: '500' },
   submitBtn: { backgroundColor: "#693f86", borderRadius: 10, padding: 10, alignItems: "center", marginTop: 10 },
   cancelBtn: { backgroundColor: "#E5E7EB", borderRadius: 10, padding: 10, alignItems: "center", marginTop: 8 },
-  navGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", paddingVertical: 10 },
+  navGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", paddingVertical: 10, paddingBottom: 100 },
   navCircle: { width: 42, height: 42, borderRadius: 25, justifyContent: "center", alignItems: "center", margin: 6 },
 });

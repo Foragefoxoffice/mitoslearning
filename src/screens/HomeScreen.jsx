@@ -67,7 +67,7 @@ export default function HomeScreen() {
                 key={tab}
                 style={[
                   styles.tabButton,
-                  activeTab  === tab && styles.activeTabButton,
+                  activeTab === tab && styles.activeTabButton,
                 ]}
                 onPress={() => setActiveTab(tab)}
               >

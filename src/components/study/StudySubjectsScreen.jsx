@@ -87,11 +87,12 @@ export default function StudySubjectsScreen() {
     }, 300);
   };
 
-  if (loading) {
-    return (
+    if (loading) return (
+      <View style={{paddingTop: "60%" }}>
       <RunningLoader />
+      </View>
     );
-  }
+    
   if (error) {
     return (
       <View style={styles.center}>
