@@ -11,6 +11,7 @@ import {
   Alert,
 } from "react-native";
 import Icon from "react-native-vector-icons/Ionicons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fetchSubjectsByPortions, fetchChaptersBySubject } from "../../utils/api";
 import { TestContext } from "../../contexts/TestContext";
 import RunningLoader from "../RunningLoader";
@@ -19,6 +20,7 @@ import { COLORS, FONTS, SPACING, LAYOUT, SHADOWS } from "../../constants/theme";
 export default function TestSubjectsScreen({ route, navigation }) {
   const { portionId } = route.params || {};
   const { setTestData } = useContext(TestContext);
+  const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
 
   const [subjects, setSubjects] = useState([]);
   const [expanded, setExpanded] = useState(null);
@@ -132,7 +134,7 @@ export default function TestSubjectsScreen({ route, navigation }) {
     );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
@@ -242,7 +244,7 @@ export default function TestSubjectsScreen({ route, navigation }) {
       </ScrollView>
 
       {/* Footer */}
-      <View style={styles.footer}>
+      <View style={[styles.footer, { bottom: insets.bottom + SPACING.lg }]}>
         <TouchableOpacity
           onPress={handleStart}
           style={styles.startBtn}
@@ -293,7 +295,7 @@ export default function TestSubjectsScreen({ route, navigation }) {
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={confirmStart}
-                style={[styles.modalBtn, { backgroundColor: "#31CA31" }]}
+                style={[styles.modalBtn, { backgroundColor: "#2563EB" }]}
               >
                 <Text style={{ color: "#fff", fontWeight: "700" }}>
                   Start Test
@@ -407,7 +409,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   startBtn: {
-    backgroundColor: COLORS.success,
+    backgroundColor: "#2563EB",
     borderRadius: LAYOUT.borderRadius.pill,
     paddingHorizontal: SPACING.xl,
     paddingVertical: 14,

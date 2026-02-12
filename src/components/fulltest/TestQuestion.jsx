@@ -173,7 +173,17 @@ export default memo(function TestQuestion({
           )}
 
           {question.hint && (
-            <MathJax html={cleanHTML(question.hint)} style={styles.hintText} />
+            (() => {
+              const isComplex = /<[a-z/][\s\S]*>|\\\(|\\\[|\$|\\begin/i.test(question.hint);
+              if (isComplex) {
+                return <MathJax html={cleanHTML(question.hint)} style={styles.hintText} />;
+              }
+              return (
+                <Text style={[styles.hintText, { color: "#0c4a6e", marginTop: 4, lineHeight: 20 }]}>
+                  {question.hint}
+                </Text>
+              );
+            })()
           )}
         </View>
       ) : null}
@@ -306,6 +316,7 @@ const styles = StyleSheet.create({
   hintBox: {
     backgroundColor: "#E0F2FE",
     padding: 12,
+    marginBottom: 20,
     borderRadius: 10,
     marginTop: 10,
     borderLeftWidth: 4,

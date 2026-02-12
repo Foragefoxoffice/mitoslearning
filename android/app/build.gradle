@@ -82,13 +82,25 @@ android {
         applicationId "com.mitoslearning"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 50
-        versionName "1.5"
+        versionCode 97
+        versionName "2.1"
         missingDimensionStrategy 'store', 'play'
         
-        // Add 16KB page size support
+        // Add 16KB page size support - exclude x86 architectures as workaround
+        // x86/x86_64 are primarily for emulators; real devices use ARM
         ndk {
-            abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+            abiFilters "armeabi-v7a", "arm64-v8a"
+            // Excluded: "x86", "x86_64" due to react-native-pdf 16KB incompatibility
+        }
+
+        // ✅ FORCE 16KB ALIGNMENT for NDK libraries (Fix for Google Play 16KB error)
+        externalNativeBuild {
+            ndkBuild {
+                arguments "APP_PLATFORM=android-21", "-Wl,-z,max-page-size=16384"
+            }
+            cmake {
+                cppFlags "-Wl,-z,max-page-size=16384"
+            }
         }
     }
     signingConfigs {
@@ -116,6 +128,19 @@ android {
         debuggable false
         proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
+    }
+    
+    packagingOptions {
+        jniLibs {
+            // ✅ DO NOT extract native libs. 
+            // Setting this to false (the default) or omitting it allows 
+            // 16KB alignment for Android 15 support.
+            useLegacyPackaging = false
+        }
+        pickFirst 'lib/x86/libc++_shared.so'
+        pickFirst 'lib/x86_64/libc++_shared.so'
+        pickFirst 'lib/armeabi-v7a/libc++_shared.so'
+        pickFirst 'lib/arm64-v8a/libc++_shared.so'
     }
 }
 

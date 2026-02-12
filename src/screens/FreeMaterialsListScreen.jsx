@@ -13,6 +13,7 @@ import {
     Modal,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import { fetchFreeMaterialsByChapter } from '../utils/api';
 import RunningLoader from "../components/RunningLoader";
@@ -46,6 +47,7 @@ const FreeMaterialsListScreen = ({ route, navigation }) => {
     const [downloadingId, setDownloadingId] = useState(null);
     const [showSuccessModal, setShowSuccessModal] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
+    const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
 
     const loadMaterials = async () => {
         try {
@@ -200,7 +202,7 @@ const FreeMaterialsListScreen = ({ route, navigation }) => {
             />
 
             {/* Standard Header */}
-            <View style={styles.header}>
+            <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
                 <TouchableOpacity
                     style={styles.backButton}
                     onPress={() => navigation.goBack()}
@@ -222,7 +224,7 @@ const FreeMaterialsListScreen = ({ route, navigation }) => {
                     data={materials}
                     renderItem={renderItem}
                     keyExtractor={(item) => item.id.toString()}
-                    contentContainerStyle={styles.listContent}
+                    contentContainerStyle={[styles.listContent, { paddingBottom: 20 + insets.bottom }]}
                     showsVerticalScrollIndicator={false}
                     refreshControl={
                         <RefreshControl refreshing={loading} onRefresh={loadMaterials} colors={['#2563EB']} />
@@ -252,7 +254,6 @@ const styles = StyleSheet.create({
         backgroundColor: '#FFFFFF',
         borderBottomWidth: 1,
         borderBottomColor: '#E5E7EB',
-        paddingTop: Platform.OS === 'android' ? 16 : 12,
     },
     backButton: {
         padding: 8,

@@ -19,15 +19,19 @@ import PremiumModal from "../PremiumModal";
 export default function TestSetupScreen() {
   const navigation = useNavigation();
   const { setTestData } = useContext(TestContext); // ✅ Use global context
-  const { isPremium, isTrialExpired } = useSubscription(); // ✅ Get premium status and trial expiry
+  const { isPremium, isTrialExpired, subscriptionStatus } = useSubscription(); // ✅ Get premium status, trial expiry, and subscription status
   const [portions, setPortions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fullLoading, setFullLoading] = useState(false);
   const [showPremiumModal, setShowPremiumModal] = useState(false);
   const [error, setError] = useState(null);
 
-  // ✅ User is locked if they don't have premium access
-  const isLocked = !isPremium;
+  // ✅ User needs premium access if they're not premium
+  const needsPremium = !isPremium;
+
+  // ✅ Show lock icon only for non-REGISTERED users who need premium
+  // REGISTERED users don't see locks, but still get popup when clicking
+  const showLock = needsPremium && subscriptionStatus !== 'REGISTERED' && !isTrialExpired;
 
   /* ----------------------------- Load Portions ----------------------------- */
   useEffect(() => {
@@ -63,7 +67,11 @@ export default function TestSetupScreen() {
   /* ----------------------------- Handlers ----------------------------- */
   const handleFullPortionTest = async () => {
     // ✅ Check if user has premium access
-    if (isLocked) {
+    if (needsPremium) {
+      if (isTrialExpired) {
+        navigation.navigate('Subscription');
+        return;
+      }
       setShowPremiumModal(true);
       return;
     }
@@ -83,7 +91,11 @@ export default function TestSetupScreen() {
 
   const handlePortionTest = (portion) => {
     // ✅ Check if user has premium access
-    if (isLocked) {
+    if (needsPremium) {
+      if (isTrialExpired) {
+        navigation.navigate('Subscription');
+        return;
+      }
       setShowPremiumModal(true);
       return;
     }
@@ -99,7 +111,11 @@ export default function TestSetupScreen() {
 
   const handleCustomTest = (portion) => {
     // ✅ Check if user has premium access
-    if (isLocked) {
+    if (needsPremium) {
+      if (isTrialExpired) {
+        navigation.navigate('Subscription');
+        return;
+      }
       setShowPremiumModal(true);
       return;
     }
@@ -115,8 +131,8 @@ export default function TestSetupScreen() {
 
   /* ----------------------------- UI Rendering ----------------------------- */
   if (loading) return (
-    <View style={{paddingTop: "60%" }}>
-    <RunningLoader />
+    <View style={{ paddingTop: "60%" }}>
+      <RunningLoader />
     </View>
   );
 
@@ -129,108 +145,164 @@ export default function TestSetupScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Full Portion Card */}
-      <View style={[styles.card, { backgroundColor: "#00A86B" }]}>
+      {/* Notification Banner */}
+      <View style={styles.notificationBanner}>
+        <Icon name="information-circle" size={20} color="#2563eb" />
+        <Text style={styles.notificationText}>
+          Evaluate your NEET readiness with structured tests
+        </Text>
+      </View>
+      {/* Card 1: 11th Custom Chapter Test */}
+      {portions.find(p => p.name.toLowerCase().includes('11')) && (
+        <View style={[styles.card, { backgroundColor: '#B57170' }]}>
+          <View style={styles.cardTop}>
+            <View>
+              <Text style={styles.cardTitle}>11th Custom Chapter Test</Text>
+              <Text style={styles.cardSub}>
+                {portions.find(p => p.name.toLowerCase().includes('11'))?.subjectCount || 0} Subjects
+              </Text>
+            </View>
+            <Image
+              source={require('../../assets/practice/test-img1.png')}
+              style={styles.cardImage}
+            />
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.fullButton,
+              showLock && styles.lockedButton
+            ]}
+            onPress={() => handleCustomTest(portions.find(p => p.name.toLowerCase().includes('11')))}
+          >
+            <View style={styles.buttonContent}>
+              {showLock && (
+                <Icon name="lock-closed" size={18} color="#B57170" style={{ marginRight: 8 }} />
+              )}
+              <Text style={[styles.fullButtonText, { color: '#B57170' }]}>Start Custom Test- 50Q</Text>
+            </View>
+          </TouchableOpacity>
+          <View style={styles.recommendedText}>
+            <Text style={{ fontSize: 13, color: '#92400E', textAlign: 'center', lineHeight: 18 }}>💡 Recommended to identify weak chapters for <Text style={{ fontWeight: 'bold' }}>Mark Booster</Text></Text>
+          </View>
+        </View>
+      )}
+
+      {/* Card 2: 12th Custom Chapter Test */}
+      {portions.find(p => p.name.toLowerCase().includes('12')) && (
+        <View style={[styles.card, { backgroundColor: '#CDC50A' }]}>
+          <View style={styles.cardTop}>
+            <View>
+              <Text style={styles.cardTitle}>12th Custom Chapter Test</Text>
+              <Text style={styles.cardSub}>
+                {portions.find(p => p.name.toLowerCase().includes('12'))?.subjectCount || 0} Subjects
+              </Text>
+            </View>
+            <Image
+              source={require('../../assets/practice/test-img1.png')}
+              style={styles.cardImage}
+            />
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.fullButton,
+              showLock && styles.lockedButton
+            ]}
+            onPress={() => handleCustomTest(portions.find(p => p.name.toLowerCase().includes('12')))}
+          >
+            <View style={styles.buttonContent}>
+              {showLock && (
+                <Icon name="lock-closed" size={18} color="#CDC50A" style={{ marginRight: 8 }} />
+              )}
+              <Text style={[styles.fullButtonText, { color: '#CDC50A' }]}>Start Custom Test - 50Q</Text>
+            </View>
+
+          </TouchableOpacity>
+          <View style={styles.recommendedText}>
+            <Text style={{ fontSize: 13, color: '#92400E', textAlign: 'center', lineHeight: 18 }}>💡 Recommended to identify weak chapters for <Text style={{ fontWeight: 'bold' }}>Mark Booster</Text></Text>
+          </View>
+        </View>
+      )}
+
+      {/* Card 3: Full Tests */}
+      <View style={[styles.card, { backgroundColor: '#00A86B' }]}>
         <View style={styles.cardTop}>
           <View>
-            <Text style={styles.cardTitle}>Full Portion</Text>
-            <Text style={styles.cardSub}>11th & 12th</Text>
+            <Text style={styles.cardTitle}>Full Tests</Text>
+            <Text style={styles.cardSub}>Complete Mock Tests</Text>
           </View>
           <Image
-            source={require("../../assets/practice/test-img1.png")}
+            source={require('../../assets/practice/test-img1.png')}
             style={styles.cardImage}
           />
         </View>
 
-        <TouchableOpacity
-          style={[
-            styles.fullButton,
-            isLocked && styles.lockedButton
-          ]}
-          onPress={handleFullPortionTest}
-          disabled={fullLoading}
-        >
-          {fullLoading ? (
-            <ActivityIndicator color="#00A86B" />
-          ) : (
-            <View style={styles.buttonContent}>
-              {isLocked && (
-                <Icon name="lock-closed" size={18} color="#00A86B" style={{ marginRight: 8 }} />
-              )}
-              <Text style={styles.fullButtonText}>Full Portion Test</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      {/* Portion Cards */}
-      {portions.map((portion) => {
-        const is11 = portion.name.toLowerCase().includes("11");
-        const bgColor = is11 ? "#B57170" : "#CDC50A";
-        const textColor = is11 ? "#B57170" : "#CDC50A";
-
-        return (
-          <View
-            key={portion.id}
-            style={[styles.card, { backgroundColor: bgColor }]}
-          >
-            <View style={styles.cardTop}>
-              <View>
-                <Text style={styles.cardTitle}>
-                  {portion.name} Portion
-                </Text>
-                <Text style={styles.cardSub}>
-                  {portion.subjectCount} Subjects
-                </Text>
+        <View style={{ gap: 10 }}>
+          {/* 11th Full Test */}
+          {portions.find(p => p.name.toLowerCase().includes('11')) && (
+            <TouchableOpacity
+              style={[
+                styles.btn,
+                { borderColor: '#00A86B', backgroundColor: '#fff' },
+                showLock && styles.lockedButton
+              ]}
+              onPress={() => handlePortionTest(portions.find(p => p.name.toLowerCase().includes('11')))}
+            >
+              <View style={styles.buttonContent}>
+                {showLock && (
+                  <Icon name="lock-closed" size={16} color="#00A86B" style={{ marginRight: 6 }} />
+                )}
+                <Text style={[styles.btnText, { color: '#00A86B' }]}>11th Full Test</Text>
               </View>
-              <Image
-                source={require("../../assets/practice/test-img1.png")}
-                style={styles.cardImage}
-              />
-            </View>
+            </TouchableOpacity>
+          )}
 
-            <View style={{ gap: 10 }}>
-              {/* Custom Chapter Test */}
-              <TouchableOpacity
-                style={[
-                  styles.btn,
-                  { borderColor: textColor },
-                  isLocked && styles.lockedButton
-                ]}
-                onPress={() => handleCustomTest(portion)}
-              >
-                <View style={styles.buttonContent}>
-                  {isLocked && (
-                    <Icon name="lock-closed" size={16} color={textColor} style={{ marginRight: 6 }} />
-                  )}
-                  <Text style={[styles.btnText, { color: textColor }]}>
-                    Custom Chapter Test
-                  </Text>
-                </View>
-              </TouchableOpacity>
+          {/* 12th Full Test */}
+          {portions.find(p => p.name.toLowerCase().includes('12')) && (
+            <TouchableOpacity
+              style={[
+                styles.btn,
+                { borderColor: '#00A86B', backgroundColor: '#fff' },
+                showLock && styles.lockedButton
+              ]}
+              onPress={() => handlePortionTest(portions.find(p => p.name.toLowerCase().includes('12')))}
+            >
+              <View style={styles.buttonContent}>
+                {showLock && (
+                  <Icon name="lock-closed" size={16} color="#00A86B" style={{ marginRight: 6 }} />
+                )}
+                <Text style={[styles.btnText, { color: '#00A86B' }]}>12th Full Test</Text>
+              </View>
+            </TouchableOpacity>
+          )}
 
-              {/* Full Test */}
-              <TouchableOpacity
-                style={[
-                  styles.btn,
-                  { borderColor: textColor },
-                  isLocked && styles.lockedButton
-                ]}
-                onPress={() => handlePortionTest(portion)}
-              >
-                <View style={styles.buttonContent}>
-                  {isLocked && (
-                    <Icon name="lock-closed" size={16} color={textColor} style={{ marginRight: 6 }} />
-                  )}
-                  <Text style={[styles.btnText, { color: textColor }]}>
-                    Full Test
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            </View>
+          {/* NEET Full Test */}
+          <TouchableOpacity
+            style={[
+              styles.btn,
+              { borderColor: '#00A86B', backgroundColor: '#fff' },
+              showLock && styles.lockedButton
+            ]}
+            onPress={handleFullPortionTest}
+            disabled={fullLoading}
+          >
+            {fullLoading ? (
+              <ActivityIndicator color="#00A86B" />
+            ) : (
+              <View style={styles.buttonContent}>
+                {showLock && (
+                  <Icon name="lock-closed" size={16} color="#00A86B" style={{ marginRight: 6 }} />
+                )}
+                <Text style={[styles.btnText, { color: '#00A86B' }]}>NEET Full Test</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+          <View style={styles.recommendedText}>
+            <Text style={{ fontSize: 13, color: '#92400E', textAlign: 'center', lineHeight: 18 }}>💡 Best for complete score analysis and<Text style={{ fontWeight: 'bold' }}> Rank Prediction</Text></Text>
           </View>
-        );
-      })}
+        </View>
+      </View>
 
       {/* Premium Modal */}
       <PremiumModal
@@ -323,6 +395,20 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     fontSize: 15,
   },
+  recommendedText: {
+    marginTop: 12,
+    backgroundColor: '#FFF4E6',
+    padding: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: '#F59E0B',
+    shadowColor: '#F59E0B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
   lockedButton: {
     opacity: 0.6,
   },
@@ -330,5 +416,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+  },
+  notificationBanner: {
+    backgroundColor: '#EFF6FF',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderLeftWidth: 4,
+    borderLeftColor: '#2563eb',
+  },
+  notificationText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#1e3a8a',
+    fontWeight: '500',
   },
 });

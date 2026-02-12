@@ -10,9 +10,9 @@ import {
   Alert,
 } from "react-native";
 import Icon from "react-native-vector-icons/Ionicons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  fetchQuestionType,
-  fetchQuestionBychapter,
+  fetchQuestionTypesByChapterWithCounts,
 } from "../../utils/api";
 import { usePractice } from "../../contexts/PracticeContext";
 import { useSubscription } from "../../contexts/SubscriptionContext";
@@ -21,8 +21,9 @@ import PremiumModal from "../PremiumModal";
 
 export default function PracticeQuestionTypes({ navigation }) {
   const { practiceData, updatePracticeData } = usePractice();
-  const { isPremium } = useSubscription(); // ✅ Get premium status (checks trial expiry date)
+  const { isPremium, isTrialExpired } = useSubscription(); // ✅ Get premium status (checks trial expiry date)
   const chapterId = practiceData?.chapterId;
+  const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
 
   const [questionTypes, setQuestionTypes] = useState([]);
   const [selectedQuestionTypes, setSelectedQuestionTypes] = useState([]);
@@ -45,31 +46,15 @@ export default function PracticeQuestionTypes({ navigation }) {
           return;
         }
 
-        // ✅ Fetch questions for the selected chapter
-        const questionsRes = await fetchQuestionBychapter(chapterId);
-        const questions = Array.isArray(questionsRes?.data)
-          ? questionsRes.data
-          : [];
-
-        if (questions.length === 0) {
-          setError("No questions found for this chapter.");
+        // ✅ Fetch question types with counts directly from API (cached!)
+        const response = await fetchQuestionTypesByChapterWithCounts(chapterId);
+        const typesData = Array.isArray(response) ? response : response?.data || [];
+        console.log("typesData", typesData);
+        if (typesData.length === 0) {
+          setError("No question types found for this chapter.");
           setLoading(false);
           return;
         }
-
-        // ✅ Extract unique question type IDs from questions
-        const questionTypeIds = [
-          ...new Set(questions.map((q) => q.questionTypeId).filter(Boolean)),
-        ];
-
-        // ✅ Fetch all available question types
-        const typesRes = await fetchQuestionType();
-        const allTypes = Array.isArray(typesRes?.data) ? typesRes.data : [];
-
-        // ✅ Filter only types that are available in this chapter
-        const chapterTypes = allTypes.filter((t) =>
-          questionTypeIds.includes(t.id)
-        );
 
         // ✅ Custom Sort Order
         const customOrder = [
@@ -82,7 +67,7 @@ export default function PracticeQuestionTypes({ navigation }) {
           "NCERT Exemplar Questions",
         ];
 
-        const sortedTypes = chapterTypes.sort((a, b) => {
+        const sortedTypes = typesData.sort((a, b) => {
           const indexA = customOrder.indexOf(a.name);
           const indexB = customOrder.indexOf(b.name);
 
@@ -145,6 +130,10 @@ export default function PracticeQuestionTypes({ navigation }) {
   const toggleType = (id, type = null) => {
     // ✅ Check if type is locked for non-premium users
     if (type && type.isPremium && isLocked) {
+      if (isTrialExpired) {
+        navigation.navigate('Subscription');
+        return;
+      }
       setShowPremiumModal(true);
       return;
     }
@@ -183,6 +172,10 @@ export default function PracticeQuestionTypes({ navigation }) {
 
       // ✅ Show modal AFTER selection if there are locked premium types
       if (isLocked && allowedTypes.length < filteredTypes.length) {
+        if (isTrialExpired) {
+          navigation.navigate('Subscription');
+          return;
+        }
         setShowPremiumModal(true);
       }
     }
@@ -234,7 +227,7 @@ export default function PracticeQuestionTypes({ navigation }) {
 
   /* --------------------------- MAIN UI --------------------------- */
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top + 0 }]}>
       {/* Header */}
       {/* Header */}
       <View style={styles.header}>
@@ -261,6 +254,18 @@ export default function PracticeQuestionTypes({ navigation }) {
           placeholderTextColor="#9CA3AF"
         />
       </View>
+
+      {/* 📘 Info Box */}
+      <View style={styles.infoBox}>
+        <View style={styles.infoIcon}>
+          <Text style={{ color: "#fff", fontWeight: "bold" }}>i</Text>
+        </View>
+        <Text style={styles.infoText}>
+          <Text style={{ fontWeight: "700" }}>Key Info:</Text> Avoid mistakes in unfamiliar NEET
+          formats
+        </Text>
+      </View>
+
 
       {noMatches ? (
         <Text style={styles.noMatch}>No types match your search.</Text>
@@ -337,7 +342,10 @@ export default function PracticeQuestionTypes({ navigation }) {
       <TouchableOpacity
         style={[
           styles.practiceBtn,
-          { opacity: selectedQuestionTypes.length ? 1 : 0.6 },
+          {
+            opacity: selectedQuestionTypes.length ? 1 : 0.6,
+            bottom: insets.bottom + 20, // ✅ Position above system navigation
+          },
         ]}
         onPress={handleStartPractice}
         disabled={!selectedQuestionTypes.length}
@@ -358,7 +366,7 @@ export default function PracticeQuestionTypes({ navigation }) {
 /*                                   STYLES                                   */
 /* -------------------------------------------------------------------------- */
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F9FAFB", padding: 20 },
+  container: { flex: 1, backgroundColor: "#F9FAFB", paddingHorizontal: 20, paddingBottom: 20 },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
   header: {
     flexDirection: "row",
@@ -371,6 +379,26 @@ const styles = StyleSheet.create({
     color: "#111827",
     marginLeft: 10,
   },
+  infoBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F3E8FF",
+    borderColor: "#E9D5FF",
+    borderWidth: 1,
+    padding: 10,
+    borderRadius: 12,
+    marginBottom: 20,
+  },
+  infoIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: "#9333EA",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
+  },
+  infoText: { flex: 1, color: "#4C1D95", fontSize: 14 },
   iconBtn: {
     padding: 8,
     backgroundColor: "#E0E7FF",

@@ -19,6 +19,7 @@ export const PaymentProvider = ({ children }) => {
     const [isLoading, setIsLoading] = useState(true);
     const [products, setProducts] = useState([]);
     const [purchaseData, setPurchaseData] = useState(null);
+    const purchaseInProgress = React.useRef(false);
 
     useEffect(() => {
         initializePayment();
@@ -30,22 +31,56 @@ export const PaymentProvider = ({ children }) => {
 
     const handlePurchaseError = (error) => {
         setIsLoading(false);
+        // Only log full error for development
         console.error("❌ IAP Error:", error);
 
-        // Extract message
-        let message = "An error occurred during purchase.";
-        if (error.message) message = error.message;
-        else if (typeof error === 'string') message = error;
-
-        // Show detailed error for internal testing debugging
-        if (error.code) {
-            message += `\nError Code: ${error.code}`;
-        }
-        if (error.debugMessage) {
-            message += `\nDebug: ${error.debugMessage}`;
+        // Check for user cancellation first - usually we don't need to show an alert
+        if (error.code === 'E_USER_CANCELLED' || error.message?.includes('User canceled')) {
+            console.log('User cancelled purchase interaction');
+            purchaseInProgress.current = false;
+            return;
         }
 
-        Alert.alert("Purchase Failed", message);
+        // If no purchase flow was initiated by the user, suppress the alert (background error)
+        if (!purchaseInProgress.current) {
+            console.log('Silencing background purchase error:', error.message);
+            return;
+        }
+
+        purchaseInProgress.current = false;
+
+        // Log technical error details for debugging (not shown to user)
+        console.error('Purchase error details:', {
+            message: error.message,
+            code: error.code,
+            response: error.response?.data,
+            stack: error.stack
+        });
+
+        // Default friendly message
+        let userMessage = "We couldn't complete your purchase. Please try again later.";
+        const rawMessage = (error.message || "").toLowerCase();
+
+        // 1. Map common error codes/messages to friendly text
+        if (rawMessage.includes("invalid productid") || rawMessage.includes("item not found") || rawMessage.includes("plan not found")) {
+            userMessage = "This plan is currently unavailable. Please contact support or try a different plan.";
+        } else if (rawMessage.includes("network") || rawMessage.includes("internet") || error.code === 'E_NETWORK_ERROR') {
+            userMessage = "Please check your internet connection and try again.";
+        } else if (rawMessage.includes("already owned") || error.code === 'E_ALREADY_OWNED') {
+            userMessage = "You already own this item. Attempting to restore your purchase...";
+            // Auto-restore could be triggered here, but for now just inform
+            checkStatus();
+            return;
+        } else if (rawMessage.includes("billing unavailable") || error.code === 'E_SERVICE_ERROR') {
+            userMessage = "The billing service is unavailable. Please check your Play Store settings.";
+        } else if (rawMessage.includes("payment") || rawMessage.includes("transaction")) {
+            userMessage = "Payment could not be processed. Please check your payment method and try again.";
+        } else if (rawMessage.includes("cancelled") || rawMessage.includes("canceled")) {
+            userMessage = "Purchase was cancelled. You can try again anytime.";
+        }
+
+        // 2. Alert with only the friendly message
+        Alert.alert("Purchase Failed", userMessage);
     };
 
     const handlePurchaseVerification = async (purchase) => {
@@ -69,6 +104,7 @@ export const PaymentProvider = ({ children }) => {
             // 2. Refresh User Status (Source of Truth)
             await checkStatus();
 
+            purchaseInProgress.current = false;
             return true;
         } catch (error) {
             console.error("❌ Verification failed:", error);
@@ -120,10 +156,12 @@ export const PaymentProvider = ({ children }) => {
     const purchaseProduct = async (sku) => {
         try {
             setIsLoading(true);
+            purchaseInProgress.current = true;
             await PaymentService.requestPurchase(sku);
             // Purchase listener in PaymentService will handle the rest via callback
         } catch (error) {
             console.error('Error purchasing product:', error);
+            purchaseInProgress.current = false;
             throw error;
         } finally {
             // Note: We don't set loading false immediately if we want to wait for listener, 
@@ -135,6 +173,7 @@ export const PaymentProvider = ({ children }) => {
     const restorePurchases = async () => {
         try {
             setIsLoading(true);
+            purchaseInProgress.current = true;
             // restorePurchases in PaymentService now calls the verification callback for found purchases
             const restored = await PaymentService.restorePurchases();
 
@@ -143,9 +182,11 @@ export const PaymentProvider = ({ children }) => {
                 await checkStatus();
             }
 
+            purchaseInProgress.current = false;
             return restored;
         } catch (error) {
             console.error('Error restoring purchases:', error);
+            purchaseInProgress.current = false;
             return false;
         } finally {
             setIsLoading(false);

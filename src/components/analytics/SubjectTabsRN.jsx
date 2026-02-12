@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from "react-native";
+import Icon from "react-native-vector-icons/Ionicons";
 import { useNavigation } from "@react-navigation/native";
 import { usePractice } from "../../contexts/PracticeContext";
 import { useSubscription } from "../../contexts/SubscriptionContext";
@@ -160,7 +161,7 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
 
   const practice = (row) => {
     if (isLocked) {
-      setShowPremiumModal(true);
+      navigation.navigate("Subscription");
       return;
     }
 
@@ -197,7 +198,7 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
           style={[styles.switchBtn, activeMode === "chapter" && styles.switchBtnActive]}
         >
           <Text style={[styles.switchTxt, activeMode === "chapter" && styles.switchTxtActive]}>
-            Wrong by Chapter
+            Weak Chapters
           </Text>
         </TouchableOpacity>
 
@@ -209,11 +210,16 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
           style={[styles.switchBtn, activeMode === "type" && styles.switchBtnActive]}
         >
           <Text style={[styles.switchTxt, activeMode === "type" && styles.switchTxtActive]}>
-            Wrong by Type
+            Weak Question Types
           </Text>
         </TouchableOpacity>
       </View>
-
+      <View style={styles.infoContainer}>
+        <Icon name="information-circle" size={16} color={COLORS.blue} />
+        <Text style={styles.infoText}>
+          Performance snapshot based on your tests
+        </Text>
+      </View>
       {/* SUBJECT CHIPS */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 10 }}>
         {subjectKeys.map((s) => (
@@ -233,7 +239,7 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
       {/* HEADER */}
       <View style={styles.headerCard}>
         <Text style={styles.headerTitle}>
-          {activeMode === "chapter" ? "Wrong by Chapter" : "Wrong by Type"}
+          {activeMode === "chapter" ? "Chapters that Need Focus" : "Question Types that Need Focus"}
         </Text>
       </View>
 
@@ -277,7 +283,7 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
             onPress={() => practice(row)}
           >
             <Text style={styles.practiceButtonText}>
-              Practice
+              {activeMode === "chapter" ? "Improve this Chapter" : "Improve this Question Type"}
             </Text>
           </TouchableOpacity>
 
@@ -328,7 +334,21 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     gap: 10,
   },
-
+  infoContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: `${COLORS.blue}10`,
+    padding: 10,
+    borderRadius: 8,
+    marginBottom: 12,
+    gap: 8,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: 12,
+    color: COLORS.muted,
+    lineHeight: 16,
+  },
   switchBtn: {
     flex: 1,
     paddingVertical: 10,

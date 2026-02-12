@@ -14,7 +14,9 @@ import {
   SafeAreaView,
   StyleSheet,
   TextInput,
+  BackHandler,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import MathJax from "react-native-mathjax";
 import ImageViewing from "react-native-image-viewing";
 import Icon from "react-native-vector-icons/Ionicons";
@@ -40,9 +42,57 @@ import { useNavigation } from "@react-navigation/native";
 export default function PracticeScreen() {
   const navigation = useNavigation();
   const stripScrollRef = useRef(null);
-  const { practiceData } = usePractice();
+  const { practiceData, showRating, setShowRating } = usePractice();
   const { topicIds, subjectId, chapterId, selectedQuestionTypes, from } = practiceData || {};
-  console.log("⚡ PracticeScreen params:", practiceData);
+  const [answeredCount, setAnsweredCount] = useState(0);
+  const pendingNavigationRef = useRef(false);
+
+  const handleGoBack = async (fromFinish = false) => {
+    try {
+      const ratingShown = await AsyncStorage.getItem('ratingPopupShown');
+      console.log('DEBUG: Rating check on exit', { answeredCount, fromFinish, ratingShown });
+      // If user answered 5+ questions OR clicked Finish
+      if ((answeredCount >= 5 || fromFinish) && ratingShown !== 'true') {
+        console.log('DEBUG: Triggering Rating Popup');
+        pendingNavigationRef.current = true;
+        setShowRating(true);
+        // Don't navigate back yet - let the popup show first
+        // Navigation will happen when popup is dismissed
+        return;
+      }
+    } catch (error) {
+      console.error('Error checking rating status on exit:', error);
+    }
+    // Only navigate back if we're not showing the rating popup
+    navigation.goBack();
+  };
+
+  useEffect(() => {
+    const backAction = () => {
+      handleGoBack();
+      return true;
+    };
+    const backHandler = BackHandler.addEventListener("hardwareBackPress", backAction);
+    return () => backHandler.remove();
+  }, [answeredCount]); // updated dependency
+
+  // Handle navigation when rating popup is dismissed
+  useEffect(() => {
+    if (!showRating && pendingNavigationRef.current) {
+      pendingNavigationRef.current = false;
+      const timer = setTimeout(() => {
+        if (navigation.canGoBack()) {
+          navigation.goBack();
+        }
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [showRating]);
+
+  const insets = useSafeAreaInsets();
+
+  // Adaptive bottom spacing for navigation bar
+  const bottomSpacing = insets.bottom > 0 ? insets.bottom + 5 : 25;
   const [questions, setQuestions] = useState([]);
   const [filteredQuestions, setFilteredQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -155,6 +205,7 @@ export default function PracticeScreen() {
 
         const shuffledQuestions = shuffleArray(formatted);
         setQuestions(shuffledQuestions);
+        setFilteredQuestions(shuffledQuestions);
 
         // -----------------------------------------------
         // 6️⃣ Fetch Favorites
@@ -202,6 +253,9 @@ export default function PracticeScreen() {
 
   /* --------------------------- ANSWERS --------------------------- */
   const handleAnswer = (qid, label) => {
+    if (!userAnswers[qid]) {
+      setAnsweredCount(prev => prev + 1);
+    }
     setUserAnswers((prev) => ({ ...prev, [qid]: label }));
   };
 
@@ -274,7 +328,7 @@ export default function PracticeScreen() {
     <SafeAreaView style={styles.container}>
       {/* HEADER */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
+        <TouchableOpacity onPress={() => handleGoBack(false)} style={styles.iconBtn}>
           <Icon name="arrow-back" size={22} color="#fff" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Practice</Text>
@@ -472,24 +526,35 @@ export default function PracticeScreen() {
       </ScrollView>
 
       {/* NAVIGATION BAR */}
-      <View style={styles.navBar}>
-        <TouchableOpacity
-          onPress={() => setCurrentIndex((i) => Math.max(i - 1, 0))}
-          disabled={currentIndex === 0}
-          style={styles.navBtn}
-        >
-          <AntDesign name="arrowleft" color="#fff" size={24} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() =>
-            setCurrentIndex((i) =>
-              i === filteredQuestions.length - 1 ? i : i + 1
-            )
-          }
-          style={styles.navBtn}
-        >
-          <AntDesign name="arrowright" color="#fff" size={24} />
-        </TouchableOpacity>
+      <View style={[styles.navBarContainer, { paddingBottom: bottomSpacing }]}>
+        <View style={styles.navBar}>
+          <TouchableOpacity
+            onPress={() => setCurrentIndex((i) => Math.max(i - 1, 0))}
+            disabled={currentIndex === 0}
+            style={styles.navBtn}
+          >
+            <AntDesign name="arrowleft" color="#fff" size={24} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              if (currentIndex === filteredQuestions.length - 1) {
+                handleGoBack(true);
+              } else {
+                setCurrentIndex((i) => i + 1);
+              }
+            }}
+            style={styles.navBtn}
+          >
+            {currentIndex === filteredQuestions.length - 1 ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 16, marginRight: 4 }}>Finish</Text>
+                <Icon name="checkmark-circle-outline" size={20} color="#fff" />
+              </View>
+            ) : (
+              <AntDesign name="arrowright" color="#fff" size={24} />
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* LIMIT MODAL */}
@@ -709,15 +774,31 @@ const styles = StyleSheet.create({
   hintBox: { padding: 12, borderRadius: 10, marginTop: 10, borderLeftWidth: 4 },
   hintTitle: { fontWeight: "700", fontSize: 16, marginBottom: 8 },
   hintText: { fontSize: 14, color: "#0c4a6e", margin: 0, padding: 0 },
+  navBarContainer: {
+    backgroundColor: "#fff" // White background for bottom spacing area
+  },
   navBar: { flexDirection: "row", justifyContent: "space-between", backgroundColor: "#693f86" },
   navBtn: { flex: 1, alignItems: "center", paddingVertical: 14 },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: 'center', alignItems: 'center', padding: 20, paddingBottom: 0 },
 
   modalBox: { backgroundColor: "#fff", borderRadius: 12, padding: 12, paddingBottom: 0, width: "100%", maxHeight: "90%" },
 
-  modalTitle: { fontSize: 18, fontWeight: "700", marginBottom: 10, textAlign: "center", color: "#0e0e0eff" },
-  limitBtn: { backgroundColor: "#E5E7EB", padding: 10, borderRadius: 8, marginVertical: 4, alignItems: "center" },
-  limitText: { fontWeight: "700", color: "#0e0e0eff" },
+  modalTitle: { fontSize: 20, fontWeight: "700", marginBottom: 20, textAlign: "center", color: "#693f86" },
+  limitBtn: {
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+    paddingVertical: 16,
+    borderRadius: 12,
+    marginVertical: 6,
+    alignItems: "center",
+    elevation: 1, // subtle shadow
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+  },
+  limitText: { fontWeight: "600", color: "#1f2937", fontSize: 16 },
   reportInput: { minHeight: 80, borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 8, padding: 8, marginVertical: 10, textAlignVertical: 'top', color: '#000' },
   reportOption: { padding: 10, backgroundColor: "#E5E7EB", borderRadius: 8, marginVertical: 5 },
   reportSelected: { backgroundColor: "#C7D2FE" },

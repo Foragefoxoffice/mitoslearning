@@ -10,7 +10,8 @@ import {
   Alert,
 } from "react-native";
 import Icon from "react-native-vector-icons/Ionicons";
-import { fetchTopics, fetchQuestionByTopic } from "../../utils/api";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { fetchTopicsByChapterWithCounts } from "../../utils/api";
 import { usePractice } from "../../contexts/PracticeContext";
 import { useSubscription } from "../../contexts/SubscriptionContext";
 import RunningLoader from "../RunningLoader";
@@ -18,8 +19,9 @@ import PremiumModal from "../../components/PremiumModal";
 
 export default function PracticeTopics({ navigation }) {
   const { practiceData, updatePracticeData } = usePractice();
-  const { isPremium } = useSubscription(); // ✅ Get premium status (checks trial expiry date)
+  const { isPremium, isTrialExpired } = useSubscription(); // ✅ Get premium status (checks trial expiry date)
   const { chapterId } = practiceData || {};
+  const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
 
   const [topics, setTopics] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -38,17 +40,14 @@ export default function PracticeTopics({ navigation }) {
           return;
         }
 
-        const response = await fetchTopics(chapterId);
-        const { data } = response;
+        // ✅ Fetch topics with counts directly from API (cached!)
+        const response = await fetchTopicsByChapterWithCounts(chapterId);
+        console.log("Topics data", response);
+        const topicsData = Array.isArray(response) ? response : response?.data || [];
 
-        const topicsWithCount = await Promise.all(
-          data.map(async (topic) => {
-            const res = await fetchQuestionByTopic(topic.id);
-            return { ...topic, questionCount: res?.data?.length || 0 };
-          })
-        );
-
-        setTopics(topicsWithCount.filter((t) => t.questionCount > 0));
+        // Filter topics that have questions
+        const topicsWithQuestions = topicsData.filter((t) => t.questionCount > 0);
+        setTopics(topicsWithQuestions);
       } catch (err) {
         console.error("Error loading topics:", err);
         setError("Failed to load topics. Please try again.");
@@ -68,6 +67,10 @@ export default function PracticeTopics({ navigation }) {
   const toggleTopic = (id, topic = null) => {
     // ✅ Check if topic is locked for non-premium users
     if (topic && topic.isPremium && isLocked) {
+      if (isTrialExpired) {
+        navigation.navigate('Subscription');
+        return;
+      }
       setShowPremiumModal(true);
       return;
     }
@@ -110,6 +113,10 @@ export default function PracticeTopics({ navigation }) {
     if (isLocked) {
       const hasPremiumTopics = topics.some(t => t.isPremium);
       if (hasPremiumTopics) {
+        if (isTrialExpired) {
+          navigation.navigate('Subscription');
+          return;
+        }
         setShowPremiumModal(true);
       }
     }
@@ -189,7 +196,7 @@ export default function PracticeTopics({ navigation }) {
 
   /* --------------------------- MAIN UI --------------------------- */
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top + 0 }]}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
@@ -213,6 +220,16 @@ export default function PracticeTopics({ navigation }) {
           style={styles.searchInput}
           placeholderTextColor="#9CA3AF"
         />
+      </View>
+      {/* 📘 Info Box */}
+      <View style={styles.infoBox}>
+        <View style={styles.infoIcon}>
+          <Text style={{ color: "#fff", fontWeight: "bold" }}>i</Text>
+        </View>
+        <Text style={styles.infoText}>
+          <Text style={{ fontWeight: "700" }}>Key Info:</Text> NEET repeats concepts in different
+          question formats - practice all to avoid surprises.
+        </Text>
       </View>
 
       {/* Topics List */}
@@ -265,7 +282,7 @@ export default function PracticeTopics({ navigation }) {
                 </View>
                 <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                   <Text style={[styles.topicName, isTopicLocked && styles.lockedText]}>
-                    {topic.name} ({topic.questionCount})
+                    {topic.name} ({topic.questionCount}Q)
                   </Text>
                   {isTopicLocked && (
                     <View style={styles.premiumBadge}>
@@ -284,7 +301,10 @@ export default function PracticeTopics({ navigation }) {
       <TouchableOpacity
         style={[
           styles.practiceBtn,
-          { opacity: selectedTopics.length > 0 ? 1 : 0.6 },
+          {
+            opacity: selectedTopics.length > 0 ? 1 : 0.6,
+            bottom: insets.bottom + 20, // ✅ Position above system navigation
+          },
         ]}
         disabled={selectedTopics.length === 0}
         onPress={handleStartPractice}
@@ -307,7 +327,7 @@ export default function PracticeTopics({ navigation }) {
 /*                                   STYLES                                   */
 /* -------------------------------------------------------------------------- */
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F9FAFB", padding: 20 },
+  container: { flex: 1, backgroundColor: "#F9FAFB", paddingHorizontal: 20, paddingBottom: 20 },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
   header: {
     flexDirection: "row",
@@ -315,6 +335,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 15,
   },
+  infoBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F3E8FF",
+    borderColor: "#E9D5FF",
+    borderWidth: 1,
+    padding: 10,
+    borderRadius: 12,
+    marginBottom: 20,
+  },
+  infoIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: "#9333EA",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
+  },
+  infoText: { flex: 1, color: "#4C1D95", fontSize: 14 },
   headerTitle: { fontSize: 18, fontWeight: "700", color: "#111827" },
   iconBtn: {
     padding: 8,

@@ -10,6 +10,7 @@ import {
     Platform,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchSubjects } from '../utils/api';
 import AppHeader from '../navigation/AppHeader';
 import RunningLoader from "../components/RunningLoader";
@@ -17,6 +18,7 @@ import RunningLoader from "../components/RunningLoader";
 const FreeMaterialsSubjectScreen = ({ navigation }) => {
     const [subjects, setSubjects] = useState([]);
     const [loading, setLoading] = useState(true);
+    const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
 
     const loadSubjects = async () => {
         try {
@@ -63,10 +65,10 @@ const FreeMaterialsSubjectScreen = ({ navigation }) => {
           For now, let's re-add it but we might need to conditionally hide it if in Tabs.
           Actually, let's use a simple custom header with back button if canGoBack.
       */}
-         
 
-            <View style={styles.contentContainer}>
-                <Text style={styles.pageTitle}>Free Materials</Text>
+
+            <View style={[styles.contentContainer, { paddingTop: insets.top + 10 }]}>
+                <Text style={styles.pageTitle}>Free DPP Materials</Text>
                 <Text style={styles.pageSubtitle}>Select a subject to start learning</Text>
 
                 {loading ? (
@@ -78,7 +80,7 @@ const FreeMaterialsSubjectScreen = ({ navigation }) => {
                         data={subjects}
                         renderItem={renderItem}
                         keyExtractor={(item) => item.id.toString()}
-                        contentContainerStyle={styles.listContent}
+                        contentContainerStyle={[styles.listContent, { paddingBottom: 20 + insets.bottom }]}
                         showsVerticalScrollIndicator={false}
                         refreshControl={
                             <RefreshControl refreshing={loading} onRefresh={loadSubjects} colors={['#2563EB']} />
@@ -123,7 +125,6 @@ const styles = StyleSheet.create({
     contentContainer: {
         flex: 1,
         paddingHorizontal: 20,
-        paddingTop: 10,
     },
     pageTitle: {
         fontSize: 24,

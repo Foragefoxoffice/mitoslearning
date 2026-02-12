@@ -14,6 +14,7 @@ import Icon from "react-native-vector-icons/Ionicons";
 import LinearGradient from "react-native-linear-gradient";
 import { fetchResultByUser } from "../utils/api";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const { width } = Dimensions.get("window");
@@ -83,6 +84,7 @@ export default function ScorePredictorPopup() {
   const [loading, setLoading] = useState(true);
   const [scores, setScores] = useState(null);
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
 
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const slideAnim = useRef(new Animated.Value(0)).current;
@@ -138,13 +140,27 @@ export default function ScorePredictorPopup() {
 
       const tests = Array.isArray(res?.data) ? res.data : [];
 
-      if (tests.length === 0) {
-        setScores(null);
+      // Filter for last 30 days
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+      const recentTests = tests.filter(t => {
+        if (!t.createdAt) return false;
+        return new Date(t.createdAt) >= thirtyDaysAgo;
+      });
+
+      if (recentTests.length === 0) {
+        setScores({
+          total: 645,
+          meanAcc: 88,
+          subjectScores: { Physics: 160, Chemistry: 165, Biology: 320 },
+          isEmpty: true,
+        });
         setLoading(false);
         return;
       }
 
-      const { total, scores: subjectScores, meanAcc } = calculatePrediction(tests);
+      const { total, scores: subjectScores, meanAcc } = calculatePrediction(recentTests);
 
       setScores({
         total,
@@ -153,6 +169,12 @@ export default function ScorePredictorPopup() {
       });
     } catch (err) {
       console.log("Score Predictor Error:", err);
+      setScores({
+        total: 645,
+        meanAcc: 88,
+        subjectScores: { Physics: 160, Chemistry: 165, Biology: 320 },
+        isEmpty: true,
+      });
     } finally {
       setLoading(false);
     }
@@ -218,7 +240,12 @@ export default function ScorePredictorPopup() {
     if (score >= 550) return "Top 10000";
     if (score >= 500) return "Top 25000";
     if (score >= 450) return "Top 50000";
-    return "Keep Improving!";
+    return "Improve My Score";
+  };
+
+  const handleImproveScore = () => {
+    setVisible(false);
+    navigation.navigate("UserAnalytics");
   };
 
   const getPerformanceLevel = (percentage) => {
@@ -249,7 +276,7 @@ export default function ScorePredictorPopup() {
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
           >
-            <Icon name="analytics" size={28} color="#fff" />
+            <Icon name="stats-chart" size={28} color="#fff" />
           </LinearGradient>
         </TouchableOpacity>
       </Animated.View>
@@ -307,14 +334,6 @@ export default function ScorePredictorPopup() {
                   <ActivityIndicator size="large" color="#8B5CF6" />
                   <Text style={styles.loadingText}>Analyzing your performance...</Text>
                 </View>
-              ) : !scores ? (
-                <View style={styles.emptyState}>
-                  <Icon name="document-text-outline" size={80} color="#D1D5DB" />
-                  <Text style={styles.emptyTitle}>No Data Available</Text>
-                  <Text style={styles.emptySubtitle}>
-                    Take a test to see your predicted NEET score
-                  </Text>
-                </View>
               ) : (
                 <>
                   {/* Total Score Card */}
@@ -330,23 +349,32 @@ export default function ScorePredictorPopup() {
                     </Text>
                     <View style={styles.rankBadge}>
                       <Icon name="ribbon" size={16} color="#FCD34D" />
-                      <Text style={styles.rankText}>{getRankEstimate(scores.total)}</Text>
+                      <TouchableOpacity onPress={handleImproveScore}>
+                        <Text style={[styles.rankText, { textDecorationLine: 'underline' }]}>{getRankEstimate(scores.total)}</Text>
+                      </TouchableOpacity>
                     </View>
                   </LinearGradient>
 
-                  {/* Info Text - How Score is Calculated */}
-                  <View style={styles.infoCard}>
-                    <View style={styles.infoHeader}>
-                      <Icon name="information-circle" size={20} color="#3B82F6" />
-                      <Text style={styles.infoTitle}>How is this calculated?</Text>
+                  {/* Performance Tagline */}
+                  <Text style={styles.performanceTagline}>
+                    Based on your recent test performance ✨
+                  </Text>
+
+                  {/* Suggested Focus Areas */}
+                  <View style={styles.focusAreaSection}>
+                    <View style={styles.focusPill}>
+                      <Text style={styles.focusPillText}>✨ Suggested Focus Areas ✏️✨</Text>
                     </View>
-                    <Text style={styles.infoText}>
-                      Your score prediction is calculated based on your test average performance across all subjects.
+                    <Text style={styles.focusStrategyText}>
+                      Target weak chapters first → Practice by NEET question patterns
+                      {"\n"}— Track progress consistently
                     </Text>
                   </View>
 
+
+
                   {/* Overall Performance */}
-                  <View style={styles.performanceCard}>
+                  {/* <View style={styles.performanceCard}>
                     <View style={styles.performanceHeader}>
                       <Icon
                         name={getPerformanceLevel(scores.meanAcc).icon}
@@ -366,7 +394,7 @@ export default function ScorePredictorPopup() {
                     <Text style={styles.performanceAccuracy}>
                       Average Accuracy: {scores.meanAcc}%
                     </Text>
-                  </View>
+                  </View> */}
 
                   {/* Subject Cards */}
                   <Text style={styles.sectionTitle}>Subject-wise Analysis</Text>
@@ -444,9 +472,31 @@ export default function ScorePredictorPopup() {
                             ]}
                           />
                         </View>
+
+                        {/* Improve Button */}
+                        <TouchableOpacity
+                          style={[styles.improveBtn, { borderColor: config.color }]}
+                          onPress={handleImproveScore}
+                        >
+                          <Text style={[styles.improveBtnText, { color: config.color }]}>
+                            Improve {subject}
+                          </Text>
+                          <Icon name="arrow-forward" size={14} color={config.color} />
+                        </TouchableOpacity>
                       </Animated.View>
                     );
                   })}
+
+                  {/* Info Text - How Score is Calculated */}
+                  <View style={styles.infoCard}>
+                    <View style={styles.infoHeader}>
+                      <Icon name="information-circle" size={20} color="#3B82F6" />
+                      <Text style={styles.infoTitle}>How is this calculated?</Text>
+                    </View>
+                    <Text style={styles.infoText}>
+                      Your score prediction is calculated based on your test average performance across all subjects.
+                    </Text>
+                  </View>
 
                   {/* Tips Section */}
                   <View style={styles.tipsCard}>
@@ -459,6 +509,27 @@ export default function ScorePredictorPopup() {
                       Consistent practice is key to NEET success! 🚀
                     </Text>
                   </View>
+
+
+
+                  {scores?.isEmpty && (
+                    <View style={[StyleSheet.absoluteFill, styles.blurOverlay]}>
+                      <View style={styles.blurContent}>
+                        <Icon name="lock-closed" size={40} color="#fff" />
+                        <Text style={styles.blurTitle}>Prediction Locked</Text>
+                        <Text style={styles.blurText}>Take at least one test to unlock your score prediction</Text>
+                        <TouchableOpacity
+                          style={styles.takeTestBtn}
+                          onPress={() => {
+                            setVisible(false);
+                            navigation.navigate("Home", { tab: "test" });
+                          }}
+                        >
+                          <Text style={styles.takeTestBtnText}>Take Test Now</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  )}
                 </>
               )}
             </ScrollView>
@@ -472,7 +543,7 @@ export default function ScorePredictorPopup() {
 const styles = StyleSheet.create({
   floatingBtn: {
     position: "absolute",
-    bottom: 100,
+    bottom: 120,
     right: 25,
     borderRadius: 30,
     elevation: 12,
@@ -746,5 +817,135 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#78350F",
     lineHeight: 20,
+  },
+  improveBtn: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderRadius: 8,
+    gap: 6,
+  },
+  improveBtnText: {
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  blurOverlay: {
+    backgroundColor: 'rgba(255, 255, 255, 0.7)', // "little bit blur" - more transparent
+    justifyContent: 'flex-start', // Move to top
+    alignItems: 'center',
+    zIndex: 10,
+    paddingTop: 250, // Add spacing from top
+  },
+  blurContent: {
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    padding: 24,
+    borderRadius: 20,
+    alignItems: 'center',
+    width: '80%',
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 10,
+  },
+  blurTitle: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '700',
+    marginTop: 12,
+  },
+  blurText: {
+    color: '#D1D5DB',
+    textAlign: 'center',
+    marginTop: 8,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  takeTestBtn: {
+    backgroundColor: '#3B82F6',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+    marginTop: 15,
+  },
+  takeTestBtnText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  performanceTagline: {
+    textAlign: 'center',
+    color: '#6B7280',
+    fontSize: 14,
+    marginBottom: 24,
+    marginTop: -10,
+  },
+  focusAreaSection: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  focusPill: {
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E0E7FF',
+  },
+  focusPillText: {
+    color: '#4F46E5',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  focusStrategyText: {
+    textAlign: 'center',
+    color: '#4B5563',
+    fontSize: 13,
+    lineHeight: 20,
+    paddingHorizontal: 20,
+  },
+  increaseScoreCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  increaseScoreTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111',
+    marginBottom: 12,
+  },
+  strategyBox: {
+    backgroundColor: '#F5F3FF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+  },
+  strategyBoxText: {
+    color: '#5B21B6',
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  metricsText: {
+    color: '#6B7280',
+    fontSize: 12,
   },
 });

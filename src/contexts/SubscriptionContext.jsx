@@ -5,6 +5,7 @@ import { Alert, Platform, AppState } from "react-native";
 import {
     startFreeTrial as startTrialAPI,
     getMe,
+    getActivePlans
 } from "../utils/api";
 
 import { verifyGoogleOneTimePurchase } from "../utils/api"; // 👈 your api.js method
@@ -48,6 +49,7 @@ export const PRICE_PLANS = [
     {
         id: 'neet_2026_product',
         title: 'NEET 2026',
+        year: '2026',
         subtitle: 'Best for Class 12',
         price: 1399,
         originalPrice: 2499,
@@ -58,6 +60,7 @@ export const PRICE_PLANS = [
     {
         id: 'neet_2027_product',
         title: 'NEET 2027',
+        year: '2027',
         subtitle: 'Class 11 + 12 Full Prep',
         price: 3599,
         originalPrice: 4999,
@@ -69,6 +72,7 @@ export const PRICE_PLANS = [
     {
         id: 'neet_2028_product',
         title: 'NEET 2028',
+        year: '2028',
         subtitle: 'Foundation (Class 10+)',
         price: 6299,
         originalPrice: 7999,
@@ -90,6 +94,83 @@ export const SubscriptionProvider = ({ children }) => {
     const [hasUsedTrial, setHasUsedTrial] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [currentUserId, setCurrentUserId] = useState(null);
+    const [plans, setPlans] = useState([]); // ✅ Fully dynamic - no hardcoded fallback
+    const [plansLoading, setPlansLoading] = useState(false);
+    const [monthlyPlan, setMonthlyPlan] = useState(null); // ✅ Store monthly plan separately
+
+    /* ======================================================
+       FETCH ACTIVE PLANS FROM BACKEND
+    ====================================================== */
+    const fetchPlans = async () => {
+        try {
+            setPlansLoading(true);
+           
+            const platform = Platform.OS === 'android' ? 'ANDROID' : Platform.OS === 'ios' ? 'IOS' : 'WEB';
+            const backendPlans = await getActivePlans(platform);
+            console.log("backendPlans", backendPlans);
+            // Transform backend plans to UI format
+            const transformedPlans = backendPlans.map(plan => {
+                const platformPrice = plan.prices?.[0]; // Get first price for this platform
+                if (!platformPrice) return null;
+
+                // Extract year from title or expiresAt
+                const year = plan.title.match(/\d{4}/)?.[0] ||
+                    new Date(plan.expiresAt).getFullYear().toString();
+
+                // ✅ Use backend offer values if available, otherwise fallback for backward compatibility
+                const finalPrice = platformPrice.finalPrice || platformPrice.price;
+                const originalPrice = platformPrice.mrp || platformPrice.originalPrice || platformPrice.price;
+                const discountedPrice = platformPrice.discountedPrice || platformPrice.price;
+                const offerPercent = platformPrice.additionalOfferPercent || platformPrice.offerPercent || 0;
+                const offerAmount = platformPrice.offerAmount || 0;
+
+                return {
+                    id: (platformPrice.productId || `plan_${plan.id}`).trim(),
+                    title: plan.title.replace(' Plan', ''),
+                    year: year,
+                    subtitle: plan.code.includes('2026') ? 'Best for Class 12' :
+                        plan.code.includes('2027') ? 'Class 11 + 12 Full Prep' :
+                            'Foundation (Class 10+)',
+                    price: discountedPrice, // Using discounted price as base price reference
+                    originalPrice: originalPrice,
+                    discountedPrice: discountedPrice, // ✅ Expose discounted price
+                    popular: plan.code.includes('2027'), // Mark 2027 as popular
+                    offerPercent: offerPercent,
+                    offerAmount: offerAmount,
+                    finalPrice: finalPrice,
+                    expiresAt: plan.expiresAt,
+                    planId: plan.id,
+                    priceId: platformPrice.id,
+                };
+            }).filter(Boolean); // Remove null entries
+
+            // ✅ Separate monthly and yearly plans
+            const yearlyPlans = transformedPlans.filter(plan => !plan.title.toUpperCase().includes('MONTH'));
+            const monthlyPlans = transformedPlans.filter(plan => plan.title.toUpperCase().includes('MONTH'));
+
+            console.log('✅ Loaded dynamic plans from backend:', transformedPlans.length);
+            console.log('📅 Yearly plans:', yearlyPlans.length, '| Monthly plans:', monthlyPlans.length);
+
+            setPlans(yearlyPlans); // Only show yearly plans in main list
+            setMonthlyPlan(monthlyPlans[0] || null); // Store first monthly plan for popup
+
+            // ✅ Extract product IDs and load them in PaymentService (include all plans)
+            const productIds = backendPlans
+                .map(plan => plan.prices?.[0]?.productId?.trim())
+                .filter(Boolean); // Remove nulls/undefined
+
+            if (productIds.length > 0) {
+                console.log('📦 Loading product IDs in PaymentService:', productIds);
+                const PaymentService = require('../utils/PaymentService').default;
+                await PaymentService.loadProducts(productIds);
+            }
+        } catch (error) {
+            console.error('❌ Failed to fetch plans from backend:', error);
+            setPlans([]); // Set empty array on error - fully dynamic
+        } finally {
+            setPlansLoading(false);
+        }
+    };
 
     /* ======================================================
        LOAD STATUS FROM BACKEND
@@ -176,9 +257,10 @@ export const SubscriptionProvider = ({ children }) => {
         }
     };
 
-    // ✅ Fetch status on mount
+    // ✅ Fetch status and plans on mount
     useEffect(() => {
         checkStatus();
+        fetchPlans();
     }, []);
 
     // ✅ Detect logout and login - refresh data when token changes
@@ -339,6 +421,10 @@ export const SubscriptionProvider = ({ children }) => {
                 verifyGooglePurchase, // 🔥 USED BY PaymentService
                 getDaysRemaining,
                 NEET_PLANS,
+                plans, // ✅ Dynamic plans from backend
+                plansLoading, // ✅ Loading state for plans
+                monthlyPlan, // ✅ Monthly plan for exit popup
+                fetchPlans, // ✅ Refresh plans function
             }}
         >
             {children}

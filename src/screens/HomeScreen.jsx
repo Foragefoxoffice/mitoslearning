@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Animated,
 } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 
 import BannerCarousel from "../components/BannerCarousel";
 import { COLORS, FONTS, SPACING, SHADOWS, LAYOUT } from "../constants/theme";
@@ -17,13 +18,55 @@ import TestScreen from "./tabs/TestScreen";
 import StudyScreen from "./tabs/StudyScreen";
 
 import ScorePredictorPopup from "../components/ScorePredictorPopup";
+import ImprovementPlanPopup from "../components/ImprovementPlanPopup";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-export default function HomeScreen() {
-  const [activeTab, setActiveTab] = useState("practice");
+export default function HomeScreen({ route, navigation }) {
+  const [activeTab, setActiveTab] = useState("test");
   const { subscriptionStatus, getDaysRemaining, isTrialActive, isTrialExpired } = useSubscription();
   const daysRemaining = getDaysRemaining();
 
   const scrollY = useRef(new Animated.Value(0)).current;
+  const [showImprovementPlan, setShowImprovementPlan] = useState(false);
+
+  // Show ImprovementPlanPopup for new users or if not dismissed
+  useEffect(() => {
+    const checkImprovementPlan = async () => {
+      try {
+        const hasShown = await AsyncStorage.getItem("analyticsImprovementPopupShown");
+        if (hasShown !== "true") {
+          // Longer delay to ensure everything is loaded
+          setTimeout(() => {
+            setShowImprovementPlan(true);
+          }, 2000);
+        }
+      } catch (error) {
+        console.log("Error checking improvement plan status:", error);
+      }
+    };
+    checkImprovementPlan();
+  }, []);
+
+  // Also check on focus if it hasn't been shown yet
+  useFocusEffect(
+    useCallback(() => {
+      if (!showImprovementPlan) {
+        AsyncStorage.getItem("analyticsImprovementPopupShown").then(val => {
+          if (val !== "true") {
+            setShowImprovementPlan(true);
+          }
+        });
+      }
+    }, [showImprovementPlan])
+  );
+
+  useEffect(() => {
+    if (route?.params?.tab) {
+      setActiveTab(route.params.tab);
+      // clear params so it doesn't stick
+      navigation.setParams({ tab: undefined });
+    }
+  }, [route?.params?.tab]);
 
   const renderContent = () => {
     switch (activeTab) {
@@ -55,14 +98,14 @@ export default function HomeScreen() {
       >
         {/* Index 0: Banner Area */}
         <View style={styles.bannerWrapper}>
-          
+
           <BannerCarousel />
         </View>
 
         {/* Index 1: Sticky Tabs */}
         <View style={styles.stickyTabs}>
           <View style={styles.tabContainer}>
-            {["practice", "test", "study"].map((tab) => (
+            {["test", "practice", "study"].map((tab) => (
               <TouchableOpacity
                 key={tab}
                 style={[
@@ -93,6 +136,11 @@ export default function HomeScreen() {
       </Animated.ScrollView>
 
       <ScorePredictorPopup />
+
+      <ImprovementPlanPopup
+        visible={showImprovementPlan}
+        onClose={() => setShowImprovementPlan(false)}
+      />
     </View>
   );
 }

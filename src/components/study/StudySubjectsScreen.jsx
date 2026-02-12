@@ -87,12 +87,12 @@ export default function StudySubjectsScreen() {
     }, 300);
   };
 
-    if (loading) return (
-      <View style={{paddingTop: "60%" }}>
+  if (loading) return (
+    <View style={{ paddingTop: "60%" }}>
       <RunningLoader />
-      </View>
-    );
-    
+    </View>
+  );
+
   if (error) {
     return (
       <View style={styles.center}>
@@ -130,7 +130,7 @@ export default function StudySubjectsScreen() {
           {loadingSubjectId === item.id ? (
             <ActivityIndicator />
           ) : (
-            <Text style={[styles.subjectBtnText, { color: theme.btn }]}>Learn by Chapter</Text>
+            <Text style={[styles.subjectBtnText, { color: theme.btn }]}>Revise Chapter Wise</Text>
           )}
         </TouchableOpacity>
       </View>
@@ -139,6 +139,15 @@ export default function StudySubjectsScreen() {
 
   return (
     <View style={styles.listPad}>
+      {/* 📘 Info Box */}
+      <View style={styles.infoBox}>
+        <View style={styles.infoIcon}>
+          <Text style={{ color: "#fff", fontWeight: "bold" }}>i</Text>
+        </View>
+        <Text style={styles.infoText}>
+          <Text style={{ fontWeight: "700" }}>Key Info:</Text> NCERT-aligned notes with exam-focused explanations
+        </Text>
+      </View>
       {filtered.map((item) => (
         <React.Fragment key={item.id}>
           {renderItem({ item })}
@@ -172,4 +181,24 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   subjectBtnText: { fontWeight: "700" },
+  infoBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F3E8FF",
+    borderColor: "#E9D5FF",
+    borderWidth: 1,
+    padding: 10,
+    borderRadius: 12,
+    marginBottom: 20,
+  },
+  infoIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: "#9333EA",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
+  },
+  infoText: { flex: 1, color: "#4C1D95", fontSize: 14 },
 });

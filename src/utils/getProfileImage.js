@@ -7,5 +7,5 @@ export const getProfileImage = (profile) => {
     return { uri: profile };
   }
 
-  return { uri: `https://mitoslearning.in${profile}` };
+  return { uri: `https://mitoslearning.in/${profile}` };
 };

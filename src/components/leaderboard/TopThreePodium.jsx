@@ -43,10 +43,7 @@ export default function TopThreePodium({ top3 }) {
         return (
           <View key={u.userId} style={[styles.column, originalIndex === 0 && { marginTop: -20 }]}>
             {/* Crown for 1st place */}
-            {originalIndex === 0 && (
-              <Icon name="trophy" size={24} color="#F7941D" style={styles.crown} />
-            )}
-
+            
             {/* Avatar */}
             <View style={styles.avatarContainer}>
               {renderAvatar(u, color)}

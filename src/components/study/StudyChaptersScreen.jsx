@@ -8,7 +8,7 @@ import {
   StyleSheet,
 } from "react-native";
 import Icon from "react-native-vector-icons/Ionicons";
-import { fetchChapter, fetchChapterTopics, fetchQuestionBychapter } from "../../utils/api";
+import { fetchChaptersBySubjectWithCounts } from "../../utils/api";
 import { getChapterImage } from "../../utils/imageMap";
 import RunningLoader from "../RunningLoader";
 import { useStudy } from "../../contexts/StudyContext";
@@ -28,45 +28,27 @@ export default function StudyChaptersScreen({ onBack }) {
       setLoading(true);
       setError(null);
       try {
-        const data = await fetchChapter(subjectId);
+        // ✅ Fetch chapters with counts directly from cached API - INSTANT!
+        const data = await fetchChaptersBySubjectWithCounts(subjectId);
         if (!Array.isArray(data)) throw new Error("Invalid chapters");
 
-        const enriched = await Promise.all(
-          data.map(async (chapter) => {
-            let topicCount = 0;
-            let questionCount = 0;
-            try {
-              const topics = await fetchChapterTopics(chapter.id);
-              topicCount = Array.isArray(topics) ? topics.length : 0;
-            } catch {
-              topicCount = 0;
-            }
-            try {
-              const resp = await fetchQuestionBychapter(chapter.id);
-              if (Array.isArray(resp?.data)) questionCount = resp.data.length;
-              else if (Array.isArray(resp)) questionCount = resp.length;
-              else questionCount = 0;
-            } catch {
-              questionCount = 0;
-            }
-
-            if (!colorCacheRef.current[chapter.id]) {
-              const c = randomDark();
-              colorCacheRef.current[chapter.id] = { bg: c, text: contrast(c) };
-            }
-            return {
-              ...chapter,
-              topicCount,
-              questionCount,
-              ...colorCacheRef.current[chapter.id],
-            };
-          })
-        );
+        // ✅ Add colors and filter chapters with questions
+        const enriched = data.map((chapter) => {
+          if (!colorCacheRef.current[chapter.id]) {
+            const c = randomDark();
+            colorCacheRef.current[chapter.id] = { bg: c, text: contrast(c) };
+          }
+          return {
+            ...chapter,
+            ...colorCacheRef.current[chapter.id],
+          };
+        });
 
         const valid = enriched.filter((c) => Number(c.questionCount) > 0);
         setChapters(valid);
         if (valid.length === 0) setError("No chapters with questions found in this subject.");
       } catch (e) {
+        console.error("Error loading chapters:", e);
         setError("Unable to load chapters. Please try again later.");
       } finally {
         setLoading(false);
@@ -79,12 +61,12 @@ export default function StudyChaptersScreen({ onBack }) {
     updateStudyData({ chapterId: chapter.id, chapterName: chapter.name });
   };
 
-   if (loading) return (
-     <View style={{paddingTop: "60%" }}>
-     <RunningLoader />
-     </View>
-   );
-   
+  if (loading) return (
+    <View style={{ paddingTop: "60%" }}>
+      <RunningLoader />
+    </View>
+  );
+
   if (error) {
     return (
       <View style={styles.center}>
@@ -108,7 +90,7 @@ export default function StudyChaptersScreen({ onBack }) {
         </View>
         <View style={styles.btnRow}>
           <TouchableOpacity onPress={() => handlePress(item)} style={[styles.btnWhite]}>
-            <Text style={[styles.btnWhiteText, { color: item.bg }]}>Learn by Topics</Text>
+            <Text style={[styles.btnWhiteText, { color: item.bg }]}>Revise Topic Wise</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -123,6 +105,21 @@ export default function StudyChaptersScreen({ onBack }) {
           <Icon name="arrow-back" size={24} color="#333" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{subjectName || "Chapters"}</Text>
+      </View>
+
+      {/* Info Box */}
+      <View style={styles.infoBox}>
+        <View style={styles.infoIcon}>
+          <Text style={{ color: "#fff", fontWeight: "bold" }}>i</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.infoText, { fontWeight: "700", marginBottom: 2 }]}>
+            How to use Study Material effectively
+          </Text>
+          <Text style={styles.infoText}>
+            Revise concepts → practice questions on concepts → Use mark booster to focus practice
+          </Text>
+        </View>
       </View>
 
       <View style={styles.listPad}>
@@ -173,4 +170,25 @@ const styles = StyleSheet.create({
   },
   backBtn: { marginRight: 12 },
   headerTitle: { fontSize: 20, fontWeight: "700", color: "#1F2937" },
+  infoBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F3E8FF",
+    borderColor: "#E9D5FF",
+    borderWidth: 1,
+    padding: 12,
+    borderRadius: 12,
+    marginHorizontal: 4,
+    marginBottom: 20,
+  },
+  infoIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#9333EA",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
+  },
+  infoText: { color: "#4C1D95", fontSize: 13, lineHeight: 18 },
 });

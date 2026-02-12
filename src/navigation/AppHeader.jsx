@@ -8,25 +8,36 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Modal,
+  Alert,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Icon from "react-native-vector-icons/Ionicons";
 import { COLORS, FONTS, SPACING, LAYOUT } from "../constants/theme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getMe } from "../utils/api";
+import { getMe, startFreeTrial } from "../utils/api";
 import BannerCarousel from "../components/BannerCarousel";
 import { useNotifications } from "../contexts/NotificationContext";
 import { useSubscription, NEET_PLANS, PRICE_PLANS } from "../contexts/SubscriptionContext";
 import { useNavigation } from "@react-navigation/native";
+import PremiumModal from "../components/PremiumModal";
+import { IMAGE_BASE_URL } from "../config";
 
-// 👇 API base URL
-const API_URL = "https://mitoslearning.in";
+// ✅ PROFILE IMAGE HELPER
+function getImageUrl(profileImage) {
+  if (!profileImage) return null;
+  if (profileImage.startsWith("http")) return profileImage;
+  return `${IMAGE_BASE_URL}${profileImage.startsWith("/") ? "" : "/"}${profileImage}`;
+}
 
 export default function AppHeader({ onNotificationPress }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showPlanModal, setShowPlanModal] = useState(false);
+  const [showPremiumModal, setShowPremiumModal] = useState(false);
+  const [startingTrial, setStartingTrial] = useState(false);
   const { unreadCount } = useNotifications();
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets(); // ✅ Get safe area insets for status bar
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -56,7 +67,7 @@ export default function AppHeader({ onNotificationPress }) {
     user?.profileImage || user?.profile
       ? user.profileImage?.startsWith("http")
         ? user.profileImage
-        : `${API_URL}${user.profileImage || user.profile}`
+        : `${IMAGE_BASE_URL}${user.profileImage || user.profile}`
       : null;
 
   const displayName =
@@ -75,6 +86,20 @@ export default function AppHeader({ onNotificationPress }) {
     navigation.navigate('Subscription', { selectedPlan: plan });
   };
 
+  const handleStartTrial = async () => {
+    try {
+      setStartingTrial(true);
+      await startFreeTrial();
+      await checkStatus();
+      Alert.alert('Success', '🎉 Your 10-day free trial has been activated!');
+      setShowPlanModal(false);
+    } catch (e) {
+      Alert.alert('Trial Activation Failed', e.response?.data?.message || e.message);
+    } finally {
+      setStartingTrial(false);
+    }
+  };
+
   const {
     subscriptionStatus,
     premiumExpiry,
@@ -82,14 +107,35 @@ export default function AppHeader({ onNotificationPress }) {
     isTrialActive,
     isTrialExpired,
     getDaysRemaining,
+    hasUsedTrial,
+    checkStatus,
   } = useSubscription();
 
   const isInTrial = isTrialActive;  // Use helper from context
   // Strictly hide upgrade button if user is Premium
   const showUpgradeButton = subscriptionStatus !== 'PREMIUM';
 
+  // Show trial option only for REGISTERED users who haven't used trial
+  const showTrialOption = subscriptionStatus === 'REGISTERED' && !hasUsedTrial;
+
+  // Handle upgrade button click - show appropriate modal
+  const handleUpgradeClick = () => {
+    if (isInTrial || isTrialExpired) {
+      navigation.navigate('Subscription');
+      return;
+    }
+
+    if (showTrialOption) {
+      // For registered users who haven't used trial, show PremiumModal (trial promotion)
+      setShowPremiumModal(true);
+    } else {
+      // For users who have used trial, show plan selection modal
+      setShowPlanModal(true);
+    }
+  };
+
   return (
-    <View style={styles.wrapper}>
+    <View style={[styles.wrapper, { paddingTop: insets.top }]}>
       {/* Header section */}
       <View style={styles.container}>
         {/* Left: Avatar + Greeting */}
@@ -145,11 +191,24 @@ export default function AppHeader({ onNotificationPress }) {
         <View style={styles.rightSection}>
           {showUpgradeButton && (
             <TouchableOpacity
-              onPress={() => setShowPlanModal(true)}
-              style={styles.upgradeButton}
+              onPress={handleUpgradeClick}
+              style={[
+                styles.upgradeButton,
+                showTrialOption && styles.trialUpgradeButton
+              ]}
             >
-              <Icon name="star" size={16} color="#FFD700" />
-              <Text style={styles.upgradeText}>Upgrade Premium</Text>
+
+              <Icon
+                name={showTrialOption ? "gift" : "star"}
+                size={16}
+                color={showTrialOption ? "#ffffffff" : "#FFD700"}
+              />
+              <Text style={[
+                styles.upgradeText,
+                showTrialOption && styles.trialUpgradeText
+              ]}>
+                {showTrialOption ? "Get Full Access ( Free )" : "Get Full Access"}
+              </Text>
             </TouchableOpacity>
           )}
 
@@ -169,7 +228,13 @@ export default function AppHeader({ onNotificationPress }) {
         </View>
       </View>
 
-      {/* Premium Plan Selection Modal */}
+      {/* PremiumModal - For trial promotion (registered users who haven't used trial) */}
+      <PremiumModal
+        visible={showPremiumModal}
+        onClose={() => setShowPremiumModal(false)}
+      />
+
+      {/* Premium Plan Selection Modal - For users who have used trial */}
       <Modal
         visible={showPlanModal}
         transparent
@@ -325,10 +390,16 @@ const styles = StyleSheet.create({
     borderRadius: LAYOUT.borderRadius.xl,
     gap: 4,
   },
+  trialUpgradeButton: {
+    backgroundColor: "#10B981",
+  },
   upgradeText: {
     color: COLORS.text.light,
     fontSize: 13,
     fontWeight: FONTS.weights.bold,
+  },
+  trialUpgradeText: {
+    color: COLORS.text.light,
   },
   bellContainer: {
     width: 45,
@@ -402,6 +473,29 @@ const styles = StyleSheet.create({
   popularPlan: {
     borderColor: COLORS.secondary,
     backgroundColor: "#f0fdf4",
+  },
+  trialPlanCard: {
+    borderColor: "#10B981",
+    backgroundColor: "#ECFDF5",
+  },
+  trialBadgeCard: {
+    position: "absolute",
+    top: -8,
+    right: 12,
+    backgroundColor: "#10B981",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  trialBadgeCardText: {
+    fontSize: 10,
+    fontWeight: FONTS.weights.bold,
+    color: COLORS.text.light,
+  },
+  trialPriceText: {
+    fontSize: FONTS.sizes.lg,
+    fontWeight: FONTS.weights.bold,
+    color: "#10B981",
   },
   popularBadge: {
     position: "absolute",

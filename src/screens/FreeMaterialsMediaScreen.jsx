@@ -11,6 +11,7 @@ import {
     Linking,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchFreeMaterialsByChapter } from '../utils/api';
 import RunningLoader from "../components/RunningLoader";
 
@@ -18,6 +19,7 @@ const FreeMaterialsMediaScreen = ({ route, navigation }) => {
     const { chapterId, chapterName, subjectName } = route.params;
     const [materials, setMaterials] = useState([]);
     const [loading, setLoading] = useState(true);
+    const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
 
     const loadMaterials = async () => {
         try {
@@ -85,7 +87,7 @@ const FreeMaterialsMediaScreen = ({ route, navigation }) => {
     return (
         <View style={styles.container}>
             {/* Header */}
-            <View style={styles.header}>
+            <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
                 <TouchableOpacity
                     style={styles.backButton}
                     onPress={() => navigation.goBack()}
@@ -107,7 +109,7 @@ const FreeMaterialsMediaScreen = ({ route, navigation }) => {
                     data={materials}
                     renderItem={renderItem}
                     keyExtractor={(item) => (item.id || Math.random()).toString()}
-                    contentContainerStyle={styles.listContent}
+                    contentContainerStyle={[styles.listContent, { paddingBottom: 20 + insets.bottom }]}
                     showsVerticalScrollIndicator={false}
                     refreshControl={
                         <RefreshControl refreshing={loading} onRefresh={loadMaterials} colors={['#2563EB']} />
@@ -137,7 +139,6 @@ const styles = StyleSheet.create({
         backgroundColor: '#FFFFFF',
         borderBottomWidth: 1,
         borderBottomColor: '#E5E7EB',
-        paddingTop: Platform.OS === 'android' ? 16 : 12,
     },
     backButton: {
         padding: 8,

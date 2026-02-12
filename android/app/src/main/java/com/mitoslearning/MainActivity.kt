@@ -6,23 +6,40 @@ import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnable
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 import android.os.Bundle
+import android.os.Build
+import android.graphics.Color
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 
 class MainActivity : ReactActivity() {
 
-  /**
-   * Returns the name of the main component registered from JavaScript. This is used to schedule
-   * rendering of the component.
-   */
   override fun getMainComponentName(): String = "mitoslearning"
 
-  /**
-   * Returns the instance of the [ReactActivityDelegate]. We use [DefaultReactActivityDelegate]
-   * which allows you to enable New Architecture with a single boolean flags [fabricEnabled]
-   */
   override fun createReactActivityDelegate(): ReactActivityDelegate =
-      DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)
+    DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(null)
+
+    // ✅ ENABLE edge-to-edge (SDK 35 requirement)
+    WindowCompat.setDecorFitsSystemWindows(window, false)
+
+    // ✅ FORCE white system bars
+    window.apply {
+      statusBarColor = Color.WHITE
+      navigationBarColor = Color.WHITE
+
+      // 🔥 THIS IS THE KEY FOR GESTURE MODE
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        isNavigationBarContrastEnforced = true
+      }
+    }
+
+    // ✅ Dark icons (YouTube-style)
+    val controller = WindowCompat.getInsetsController(window, window.decorView)
+    controller?.apply {
+      isAppearanceLightStatusBars = true
+      isAppearanceLightNavigationBars = true
+    }
   }
 }

@@ -1,5 +1,17 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, Image, ScrollView, Modal, Dimensions } from "react-native";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  Modal,
+  Dimensions,
+  FlatList,
+} from "react-native";
+
+import { useNavigation } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Icon from "react-native-vector-icons/Ionicons";
 
 const { width } = Dimensions.get("window");
@@ -20,9 +32,15 @@ export default function TestResults({
   onShowAnswers,
   onGoBack,
 }) {
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+
   const [showTypeResults, setShowTypeResults] = useState(false);
 
+  /* ---------------- SUBJECT AGGREGATION ---------------- */
+
   const subjects = ["Physics", "Chemistry", "Biology"];
+
   const MARKS_PER_CORRECT = 4;
   const NEGATIVE_PER_WRONG = 1;
 
@@ -30,35 +48,42 @@ export default function TestResults({
     const s = String(raw).toLowerCase();
     if (s.includes("phys")) return "Physics";
     if (s.includes("chem")) return "Chemistry";
-    if (s.includes("bio") || s.includes("bot") || s.includes("zoo")) return "Biology";
+    if (s.includes("bio") || s.includes("bot") || s.includes("zoo"))
+      return "Biology";
     return null;
   };
 
   const aggregateSubjects = () => {
-    const agg = { Physics: { correct: 0, wrong: 0 }, Chemistry: { correct: 0, wrong: 0 }, Biology: { correct: 0, wrong: 0 } };
-    const rbsValues = Object.values(resultsBySubject || {});
-    let usedSource = false;
+    const agg = {
+      Physics: { correct: 0, wrong: 0 },
+      Chemistry: { correct: 0, wrong: 0 },
+      Biology: { correct: 0, wrong: 0 },
+    };
 
-    if (rbsValues.length > 0) {
-      for (const r of rbsValues) {
-        const key = normalizeToNEET(r?.subjectName || r?.name || r?.subject);
-        if (!key) continue;
-        agg[key].correct += Number(r?.correct || 0);
-        agg[key].wrong += Number(r?.wrong || 0);
-        usedSource = true;
-      }
-    }
+    let used = false;
 
-    if (!usedSource) {
-      for (const typeData of Object.values(resultsByType || {})) {
-        const subjectsMap = typeData?.subjects || {};
-        for (const [subjName, subjData] of Object.entries(subjectsMap)) {
-          const key = normalizeToNEET(subjName);
-          if (!key) continue;
-          agg[key].correct += Number(subjData?.correct || 0);
-          agg[key].wrong += Number(subjData?.wrong || 0);
-        }
-      }
+    Object.values(resultsBySubject || {}).forEach((r) => {
+      const key = normalizeToNEET(r?.subjectName);
+      if (!key) return;
+
+      agg[key].correct += Number(r?.correct || 0);
+      agg[key].wrong += Number(r?.wrong || 0);
+
+      used = true;
+    });
+
+    if (!used) {
+      Object.values(resultsByType || {}).forEach((type) => {
+        Object.entries(type?.subjects || {}).forEach(
+          ([name, data]) => {
+            const key = normalizeToNEET(name);
+            if (!key) return;
+
+            agg[key].correct += Number(data?.correct || 0);
+            agg[key].wrong += Number(data?.wrong || 0);
+          }
+        );
+      });
     }
 
     return agg;
@@ -69,208 +94,334 @@ export default function TestResults({
   const processedSubjects = subjects.map((name) => {
     const { correct = 0, wrong = 0 } = subjectAgg[name] || {};
     const marks = correct * MARKS_PER_CORRECT - wrong * NEGATIVE_PER_WRONG;
+
     return { name, marks };
   });
 
+  /* ---------------- CALCULATIONS ---------------- */
+
   const attempted = Object.keys(userAnswers || {}).length;
+
   const unanswered = questions.length - attempted;
+
   const accuracy = calculateAccuracy();
+
   const score = calculateScore();
+
   const timeTaken = totalTime - timeLeft;
 
+  /* ---------------- UI ---------------- */
+
   return (
-    <ScrollView style={styles.scrollContainer} showsVerticalScrollIndicator={false}>
-      <View style={styles.container}>
-        {/* Header Section */}
+    <View style={styles.mainContainer}>
+      {/* ================= MAIN SCROLL ================= */}
+
+      <ScrollView
+        nestedScrollEnabled
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.container,
+          {
+            paddingBottom: 150 + insets.bottom,
+          },
+        ]}
+      >
+        {/* Header */}
+
         <View style={styles.headerSection}>
-          <Image
-            source={require("../../assets/image/done.png")}
-            style={styles.trophy}
-            resizeMode="contain"
-          />
-          <Text style={styles.heading}>Test Completed!</Text>
-          <Text style={styles.subHeading}>Here is your performance summary</Text>
+          <Text style={styles.heading}>Test Completed 🎉</Text>
+          <Text style={styles.subHeading}>
+            Here is your performance summary
+          </Text>
         </View>
 
-        {/* Main Stats Cards */}
+        {/* Score Cards */}
+
         <View style={styles.statsRow}>
-          <View style={[styles.statCard, styles.scoreCard]}>
+          <View style={styles.statCard}>
             <View style={styles.iconCircle}>
-              <Icon name="trophy" size={24} color="#4F46E5" />
+              <Icon name="trophy" size={22} color="#4F46E5" />
             </View>
+
             <Text style={styles.statLabel}>Score</Text>
+
             <Text style={styles.statValue}>
-              {score} <Text style={styles.totalMarks}>/ {totalMarks}</Text>
+              {score}
+              <Text style={styles.totalMarks}> / {totalMarks}</Text>
             </Text>
           </View>
 
-          <View style={[styles.statCard, styles.timeCard]}>
-            <View style={[styles.iconCircle, { backgroundColor: "#FEF2F2" }]}>
-              <Icon name="time" size={24} color="#EF4444" />
+          <View style={styles.statCard}>
+            <View
+              style={[
+                styles.iconCircle,
+                { backgroundColor: "#FEF2F2" },
+              ]}
+            >
+              <Icon name="time" size={22} color="#EF4444" />
             </View>
+
             <Text style={styles.statLabel}>Time Taken</Text>
+
             <Text style={[styles.statValue, { color: "#EF4444" }]}>
               {formatTime(timeTaken)}
             </Text>
           </View>
         </View>
 
-        {/* Subject Performance */}
+        {/* Improvement Card */}
+
+        <View style={styles.improvementCard}>
+          <View style={styles.improveHeader}>
+            <Text style={styles.targetIcon}>🎯</Text>
+
+            <View style={{ flex: 1 }}>
+              <Text style={styles.improveTitle}>
+                Personalized Improvement Plan
+              </Text>
+
+              <Text style={styles.improveSub}>
+                Based on your performance analysis
+              </Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.improveBtn}
+            onPress={() => navigation.navigate("UserAnalytics")}
+          >
+            <Text style={styles.improveBtnText}>
+              Improve My Score
+            </Text>
+
+            <Icon name="arrow-forward" size={18} color="#fff" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Subjects */}
+
         <Text style={styles.sectionTitle}>Subject Wise Score</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.subjectRow}>
+
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.subjectRow}
+        >
           {processedSubjects.map(({ name, marks }) => (
-            <View key={name} style={[styles.subjectCard, styles[`sub${name}`]]}>
+            <View
+              key={name}
+              style={[
+                styles.subjectCard,
+                styles[`sub${name}`],
+              ]}
+            >
               <Text style={styles.subjectText}>{name}</Text>
+
               <Text style={styles.subjectMarks}>{marks}</Text>
+
               <Text style={styles.subjectLabel}>Marks</Text>
             </View>
           ))}
         </ScrollView>
 
-        {/* Detailed Stats Grid */}
+        {/* Grid */}
+
         <Text style={styles.sectionTitle}>Detailed Analysis</Text>
+
         <View style={styles.gridContainer}>
           <View style={styles.gridItem}>
-            <Text style={styles.gridValue}>{calculateCorrectAnswers()}</Text>
-            <Text style={[styles.gridLabel, { color: "#10B981" }]}>Correct</Text>
-            <View style={[styles.progressBar, { backgroundColor: "#10B981", width: "100%" }]} />
+            <Text style={[styles.gridValue, { color: "#000" }]}>
+              {calculateCorrectAnswers()}
+            </Text>
+            <Text style={[styles.gridLabel, { color: "#10B981" }]}>
+              Correct
+            </Text>
           </View>
 
           <View style={styles.gridItem}>
-            <Text style={styles.gridValue}>{calculateWrongAnswers()}</Text>
-            <Text style={[styles.gridLabel, { color: "#EF4444" }]}>Wrong</Text>
-            <View style={[styles.progressBar, { backgroundColor: "#EF4444", width: "100%" }]} />
+            <Text style={[styles.gridValue, { color: "#000" }]}>
+              {calculateWrongAnswers()}
+            </Text>
+            <Text style={[styles.gridLabel, { color: "#EF4444" }]}>
+              Wrong
+            </Text>
           </View>
 
           <View style={styles.gridItem}>
-            <Text style={styles.gridValue}>{unanswered}</Text>
-            <Text style={[styles.gridLabel, { color: "#F59E0B" }]}>Unanswered</Text>
-            <View style={[styles.progressBar, { backgroundColor: "#F59E0B", width: "100%" }]} />
+            <Text style={[styles.gridValue, { color: "#000" }]}>{unanswered}</Text>
+            <Text style={[styles.gridLabel, { color: "#F59E0B" }]}>
+              Unanswered
+            </Text>
           </View>
 
           <View style={styles.gridItem}>
-            <Text style={styles.gridValue}>{accuracy}%</Text>
-            <Text style={[styles.gridLabel, { color: "#6366F1" }]}>Accuracy</Text>
-            <View style={[styles.progressBar, { backgroundColor: "#6366F1", width: `${accuracy}%` }]} />
+            <Text style={[styles.gridValue, { color: "#000" }]}>{accuracy}%</Text>
+            <Text style={[styles.gridLabel, { color: "#6366F1" }]}>
+              Accuracy
+            </Text>
           </View>
         </View>
 
-        {/* Action Buttons */}
+        {/* Buttons */}
+
         <View style={styles.actionSection}>
           <TouchableOpacity
             onPress={() => setShowTypeResults(true)}
-            style={[styles.actionButton, styles.outlineButton]}
+            style={[styles.actionBtn, styles.outlineBtn]}
           >
             <Icon name="pie-chart-outline" size={20} color="#4F46E5" />
-            <Text style={styles.outlineButtonText}>Type Analysis</Text>
+            <Text style={styles.outlineText}>Type Analysis</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => onShowAnswers?.(true)}
-            style={[styles.actionButton, styles.primaryButton]}
+            onPress={() => onShowAnswers?.()}
+            style={[styles.actionBtn, styles.primaryBtn]}
           >
             <Icon name="list-outline" size={20} color="#fff" />
-            <Text style={styles.primaryButtonText}>View Answers</Text>
+            <Text style={styles.primaryText}>View Answers</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={onGoBack}
-            style={[styles.actionButton, styles.secondaryButton]}
+            style={styles.backBtn}
           >
-            <Text style={styles.secondaryButtonText}>Back to Home</Text>
+            <Text style={styles.backText}>Back to Home</Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </ScrollView>
 
-      {/* Type Analysis Modal */}
-      <Modal visible={showTypeResults} animationType="slide" transparent>
+      {/* ================= TYPE MODAL ================= */}
+
+      <Modal visible={showTypeResults} transparent animationType="slide">
+
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+
+          <View style={[styles.modalContent, { height: Dimensions.get('window').height * 0.85 }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Question Type Analysis</Text>
-              <TouchableOpacity onPress={() => setShowTypeResults(false)}>
-                <Icon name="close-circle" size={28} color="#6B7280" />
+              <Text style={[styles.modalTitle, { color: "#000" }]}>
+                Question Type Analysis
+              </Text>
+
+              <TouchableOpacity
+                onPress={() => setShowTypeResults(false)}
+              >
+                <Icon
+                  name="close-circle"
+                  size={28}
+                  color="#6B7280"
+                />
               </TouchableOpacity>
             </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {Object.entries(resultsByType || {}).map(([typeId, typeData]) => (
-                <View key={typeId} style={styles.typeCard}>
-                  <View style={styles.typeCardHeader}>
-                    <Text style={styles.typeName}>{typeData?.typeName || "General"}</Text>
-                    <View style={styles.badgeContainer}>
-                      <View style={[styles.badge, { backgroundColor: "#ECFDF5" }]}>
-                        <Text style={[styles.badgeText, { color: "#059669" }]}>✓ {typeData?.correct ?? 0}</Text>
-                      </View>
-                      <View style={[styles.badge, { backgroundColor: "#FEF2F2" }]}>
-                        <Text style={[styles.badgeText, { color: "#DC2626" }]}>✗ {typeData?.wrong ?? 0}</Text>
-                      </View>
+            <FlatList
+              data={Object.entries(resultsByType || {})}
+              keyExtractor={([id]) => id}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{
+                paddingHorizontal: 20,
+                paddingBottom: 100 + insets.bottom
+              }}
+              style={{ flex: 1 }}
+              ListFooterComponent={() => <View style={{ height: 20 }} />}
+              renderItem={({ item: [id, type] }) => (
+                <View key={id} style={styles.typeCard}>
+                  {/* Header Row */}
+                  <View style={styles.typeHeader}>
+                    <Text style={styles.typeName}>
+                      {type?.typeName || "General"}
+                    </Text>
+                    <View style={styles.totalBadge}>
+                      <Text style={styles.totalBadgeText}>
+                        Total: {(type?.correct || 0) + (type?.wrong || 0)}
+                      </Text>
                     </View>
                   </View>
 
-                  {Object.entries(typeData?.subjects || {}).map(([subName, subData]) => (
-                    <View key={subName} style={styles.subjectRowItem}>
-                      <Text style={styles.subName}>{subName}</Text>
-                      <Text style={styles.subStats}>
-                        {subData?.correct ?? 0} Correct • {subData?.wrong ?? 0} Wrong
+                  {/* Table Header */}
+                  <View style={styles.tableHeader}>
+                    <Text style={[styles.colSubject, styles.thText]}>Subject</Text>
+                    <Text style={[styles.colStat, styles.thText]}>Correct</Text>
+                    <Text style={[styles.colStat, styles.thText]}>Wrong</Text>
+                  </View>
+
+                  {/* Table Rows */}
+                  {Object.entries(type?.subjects || {}).map(([name, data]) => (
+                    <View key={name} style={styles.tableRow}>
+                      <Text style={[styles.colSubject, styles.tdText]}>
+                        {name}
                       </Text>
+
+                      <View style={styles.colStat}>
+                        <View style={styles.statBadgeGreen}>
+                          <Text style={styles.statBadgeText}>{data?.correct || 0}</Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.colStat}>
+                        <View style={styles.statBadgeRed}>
+                          <Text style={styles.statBadgeText}>{data?.wrong || 0}</Text>
+                        </View>
+                      </View>
                     </View>
                   ))}
                 </View>
-              ))}
-            </ScrollView>
+              )}
+            />
+
           </View>
         </View>
+
       </Modal>
-    </ScrollView>
+    </View >
   );
 }
 
+/* ================= STYLES ================= */
+
 const styles = StyleSheet.create({
-  scrollContainer: {
+  mainContainer: {
     flex: 1,
     backgroundColor: "#F3F4F6",
   },
+
   container: {
     padding: 20,
-    paddingBottom: 40,
   },
+
   headerSection: {
     alignItems: "center",
     marginBottom: 24,
+    paddingTop: 24,
   },
-  trophy: {
-    width: 120,
-    height: 120,
-    marginBottom: 16,
-  },
+
   heading: {
     fontSize: 24,
     fontWeight: "800",
     color: "#111827",
-    marginBottom: 4,
   },
+
   subHeading: {
     fontSize: 14,
     color: "#6B7280",
+    marginTop: 4,
   },
+
   statsRow: {
     flexDirection: "row",
     gap: 12,
     marginBottom: 24,
   },
+
   statCard: {
     flex: 1,
     backgroundColor: "#fff",
     borderRadius: 16,
     padding: 16,
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
     elevation: 2,
   },
+
   iconCircle: {
     width: 40,
     height: 40,
@@ -280,33 +431,78 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 8,
   },
+
   statLabel: {
     fontSize: 12,
     color: "#6B7280",
     fontWeight: "600",
-    marginBottom: 4,
   },
+
   statValue: {
     fontSize: 20,
     fontWeight: "800",
     color: "#111827",
   },
+
   totalMarks: {
     fontSize: 14,
     color: "#9CA3AF",
-    fontWeight: "500",
   },
+
+  improvementCard: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 24,
+    elevation: 3,
+  },
+
+  improveHeader: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 12,
+  },
+
+  targetIcon: {
+    fontSize: 26,
+  },
+
+  improveTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+  },
+
+  improveSub: {
+    fontSize: 12,
+    color: "#6B7280",
+  },
+
+  improveBtn: {
+    backgroundColor: "#F59E0B",
+    borderRadius: 12,
+    padding: 14,
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 6,
+  },
+
+  improveBtnText: {
+    color: "#fff",
+    fontWeight: "700",
+  },
+
   sectionTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#374151",
     marginBottom: 12,
-    marginLeft: 4,
+    color: "#374151",
   },
+
   subjectRow: {
-    paddingBottom: 8, // For shadow visibility
-    marginBottom: 16,
+    paddingBottom: 8,
+    marginBottom: 20,
   },
+
   subjectCard: {
     width: width * 0.28,
     padding: 16,
@@ -314,173 +510,217 @@ const styles = StyleSheet.create({
     marginRight: 12,
     alignItems: "center",
   },
+
   subPhysics: { backgroundColor: "#818CF8" },
   subChemistry: { backgroundColor: "#FBBF24" },
   subBiology: { backgroundColor: "#34D399" },
+
   subjectText: {
     color: "#fff",
-    fontSize: 14,
     fontWeight: "600",
-    marginBottom: 4,
   },
+
   subjectMarks: {
     color: "#fff",
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: "800",
   },
+
   subjectLabel: {
     color: "rgba(255,255,255,0.8)",
     fontSize: 10,
-    fontWeight: "600",
   },
+
   gridContainer: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 12,
     marginBottom: 24,
   },
+
   gridItem: {
-    width: "48%", // Approx 2 columns
+    width: "48%",
     backgroundColor: "#fff",
     borderRadius: 16,
     padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
     elevation: 2,
   },
+
   gridValue: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: "800",
     color: "#111827",
-    marginBottom: 4,
   },
+
   gridLabel: {
     fontSize: 12,
     fontWeight: "600",
-    marginBottom: 8,
   },
-  progressBar: {
-    height: 4,
-    borderRadius: 2,
-    opacity: 0.2,
-  },
+
   actionSection: {
     gap: 12,
   },
-  actionButton: {
+
+  actionBtn: {
     flexDirection: "row",
-    alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 14,
+    alignItems: "center",
+    padding: 14,
     borderRadius: 12,
-    gap: 8,
+    gap: 6,
   },
-  primaryButton: {
+
+  primaryBtn: {
     backgroundColor: "#4F46E5",
-    shadowColor: "#4F46E5",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
   },
-  primaryButtonText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  outlineButton: {
-    backgroundColor: "#fff",
+
+  outlineBtn: {
     borderWidth: 1,
     borderColor: "#E5E7EB",
+    backgroundColor: "#fff",
   },
-  outlineButtonText: {
+
+  primaryText: {
+    color: "#fff",
+    fontWeight: "700",
+  },
+
+  outlineText: {
     color: "#4F46E5",
-    fontSize: 16,
     fontWeight: "600",
   },
-  secondaryButton: {
-    backgroundColor: "transparent",
+
+  backBtn: {
+    alignItems: "center",
+    padding: 10,
   },
-  secondaryButtonText: {
+
+  backText: {
     color: "#6B7280",
-    fontSize: 16,
     fontWeight: "600",
   },
-  // Modal Styles
+
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",
     justifyContent: "flex-end",
   },
+
   modalContent: {
     backgroundColor: "#F9FAFB",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    height: "85%",
-    padding: 20,
+    // No fixed padding here so FlatList can scroll to edges if needed
+    overflow: 'hidden',
   },
+
   modalHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 16,
+    paddingHorizontal: 20,
+    paddingTop: 20,
   },
+
   modalTitle: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "700",
-    color: "#111827",
   },
+
   typeCard: {
     backgroundColor: "#fff",
     borderRadius: 16,
     padding: 16,
     marginBottom: 12,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
   },
-  typeCardHeader: {
+
+  typeHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 12,
-    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: "#F3F4F6",
+    paddingBottom: 8,
   },
+
   typeName: {
-    fontSize: 16,
     fontWeight: "700",
     color: "#111827",
+    fontSize: 15,
     flex: 1,
   },
-  badgeContainer: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  badge: {
+
+  totalBadge: {
+    backgroundColor: "#EFF6FF",
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
   },
-  badgeText: {
-    fontSize: 12,
+
+  totalBadgeText: {
+    color: "#3B82F6",
+    fontSize: 10,
     fontWeight: "700",
   },
-  subjectRowItem: {
+
+  /* Table Styles */
+  tableHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
     marginBottom: 8,
+    paddingHorizontal: 4,
   },
-  subName: {
-    fontSize: 14,
+
+  tableRow: {
+    flexDirection: "row",
+    marginBottom: 8,
+    alignItems: "center",
+    paddingHorizontal: 4,
+  },
+
+  colSubject: {
+    flex: 2,
+  },
+
+  colStat: {
+    width: 60,
+    alignItems: "center",
+  },
+
+  thText: {
+    fontSize: 11,
+    color: "#9CA3AF",
+    fontWeight: "600",
+    textTransform: "uppercase",
+  },
+
+  tdText: {
+    fontSize: 13,
     color: "#4B5563",
     fontWeight: "500",
   },
-  subStats: {
+
+  statBadgeGreen: {
+    backgroundColor: "#DEF7EC",
+    width: 28,
+    height: 24,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  statBadgeRed: {
+    backgroundColor: "#FDE8E8",
+    width: 28,
+    height: 24,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  statBadgeText: {
     fontSize: 12,
-    color: "#9CA3AF",
+    fontWeight: "700",
+    color: "#1F2937",
   },
 });

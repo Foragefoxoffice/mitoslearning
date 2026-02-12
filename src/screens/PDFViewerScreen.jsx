@@ -10,44 +10,16 @@ import {
 } from 'react-native';
 import Pdf from 'react-native-pdf';
 import Icon from 'react-native-vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
-import ReactNativeBlobUtil from 'react-native-blob-util';
+
 
 const PDFViewerScreen = ({ route, navigation }) => {
     const { url, title } = route.params;
-    const [localPdfPath, setLocalPdfPath] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-
-    useEffect(() => {
-        const downloadPdf = async () => {
-            try {
-                setLoading(true);
-                setError(null);
-
-                // Create a unique filename based on the URL or title
-                const fileName = `pdf_${Date.now()}.pdf`;
-                const localPath = `${ReactNativeBlobUtil.fs.dirs.CacheDir}/${fileName}`;
-
-                const res = await ReactNativeBlobUtil.config({
-                    path: localPath,
-                    fileCache: true,
-                    trustAllCerts: true,
-                }).fetch('GET', url);
-
-                setLocalPdfPath(res.path());
-            } catch (err) {
-                console.error('PDF download error:', err);
-                setError('Failed to load PDF.');
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        if (url) {
-            downloadPdf();
-        }
-    }, [url]);
+    const [progress, setProgress] = useState(0); // ✅ Progress state
+    const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
 
     return (
         <View style={styles.container}>
@@ -55,7 +27,7 @@ const PDFViewerScreen = ({ route, navigation }) => {
                 colors={['#667eea', '#764ba2']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                style={styles.header}
+                style={[styles.header, { paddingTop: insets.top + 16 }]}
             >
                 <View style={styles.headerContent}>
                     <TouchableOpacity
@@ -70,12 +42,7 @@ const PDFViewerScreen = ({ route, navigation }) => {
                 </View>
             </LinearGradient>
 
-            {loading ? (
-                <View style={styles.centerContainer}>
-                    <ActivityIndicator size="large" color="#667eea" />
-                    <Text style={styles.loadingText}>Loading PDF...</Text>
-                </View>
-            ) : error ? (
+            {error ? (
                 <View style={styles.centerContainer}>
                     <Icon name="alert-circle-outline" size={48} color="#EF4444" />
                     <Text style={styles.errorText}>{error}</Text>
@@ -87,27 +54,42 @@ const PDFViewerScreen = ({ route, navigation }) => {
                     </TouchableOpacity>
                 </View>
             ) : (
-                <Pdf
-                    source={{ uri: `file://${localPdfPath}` }}
-                    onLoadComplete={(numberOfPages, filePath) => {
-                        console.log(`Number of pages: ${numberOfPages}`);
-                    }}
-                    onPageChanged={(page, numberOfPages) => {
-                        console.log(`Current page: ${page}`);
-                    }}
-                    onError={(error) => {
-                        console.log(error);
-                        setError('Failed to render PDF');
-                    }}
-                    onPressLink={(uri) => {
-                        console.log(`Link pressed: ${uri}`);
-                    }}
-                    style={styles.pdf}
-                    trustAllCerts={true}
-                    renderActivityIndicator={() => (
-                        <ActivityIndicator size="large" color="#667eea" />
+                <View style={{ flex: 1 }}>
+                    {loading && (
+                        <View style={[styles.centerContainer, StyleSheet.absoluteFill, { zIndex: 10, backgroundColor: '#F7FAFC' }]}>
+                            <ActivityIndicator size="large" color="#667eea" />
+                            <Text style={styles.loadingText}>Loading PDF... {progress}%</Text>
+                        </View>
                     )}
-                />
+                    <Pdf
+                        source={{
+                            uri: url,
+                            cache: true,
+                            expiration: 60 * 60 * 24 * 7 // 7 days
+                        }}
+                        onLoadProgress={(percent) => {
+                            setProgress(Math.round(percent * 100));
+                        }}
+                        onLoadComplete={(numberOfPages, filePath) => {
+                            console.log(`Number of pages: ${numberOfPages}`);
+                            setLoading(false);
+                        }}
+                        onPageChanged={(page, numberOfPages) => {
+                            console.log(`Current page: ${page}`);
+                        }}
+                        onError={(err) => {
+                            console.log(err);
+                            const errorMessage = err?.message || err?.toString() || "Unknown error";
+                            setError(`Failed to render PDF: ${errorMessage}`);
+                            setLoading(false);
+                        }}
+                        onPressLink={(uri) => {
+                            console.log(`Link pressed: ${uri}`);
+                        }}
+                        style={[styles.pdf, { marginBottom: insets.bottom }]}
+                        trustAllCerts={false}
+                    />
+                </View>
             )}
         </View>
     );
@@ -119,7 +101,6 @@ const styles = StyleSheet.create({
         backgroundColor: '#F7FAFC',
     },
     header: {
-        paddingTop: Platform.OS === 'android' ? 40 : 50,
         paddingBottom: 16,
         paddingHorizontal: 16,
         shadowColor: '#000',

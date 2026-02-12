@@ -2,7 +2,7 @@ import VersionCheck from 'react-native-version-check';
 import { Linking, Platform } from 'react-native';
 
 // Import version from package.json
-const packageJson = require('../../package.json');
+// Import removed as we use VersionCheck.getCurrentVersion()
 
 class UpdateChecker {
     /**
@@ -17,7 +17,8 @@ class UpdateChecker {
             }
 
             // Get current version from package.json
-            const currentVersion = packageJson.version || '1.0.0';
+            // Get current version from native app (build.gradle)
+            const currentVersion = VersionCheck.getCurrentVersion() || '1.0.0';
             console.log('📱 Current Version:', currentVersion);
 
             // Get latest version from Play Store

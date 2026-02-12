@@ -14,12 +14,16 @@ import {
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import API, { getMe, logout, uploadProfileImage } from "../utils/api";
+import { clearAllCache, getCacheStats } from "../utils/cache";
 import { useNavigation } from "@react-navigation/native";
 import Icon from "react-native-vector-icons/Ionicons";
-import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
+import DocumentPicker from 'react-native-document-picker';
 import RunningLoader from "../components/RunningLoader";
 import { useSubscription } from "../contexts/SubscriptionContext";
 import { usePayment } from "../contexts/PaymentContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { resetRatingPopup } from "../utils/ratingUtils";
+import { IMAGE_BASE_URL } from "../config";
 // import { useSubscription } from "../contexts/SubscriptionContext"; // 👈 Bypassing Context
 
 const PHONE_REGEX = /^(?:\+?91[-\s]?)?[6-9]\d{9}$/;
@@ -32,11 +36,19 @@ const GENDERS = [
   { key: "prefer-not-to-say", label: "Prefer not to say" },
 ];
 
-const IMG_BASE = "https://mitoslearning.in";
+const CLASSES = [
+  { key: "11", label: "Class 11" },
+  { key: "12", label: "Class 12" },
+  { key: "Repeater", label: "Repeater" },
+];
+
+const IMG_BASE = IMAGE_BASE_URL;
 
 export default function UserSettingsScreen() {
   const navigation = useNavigation();
   const { subscriptionStatus: realSubscriptionStatus, premiumExpiry, isTrialActive, isTrialExpired: contextIsTrialExpired, isPremium } = useSubscription();
+  const insets = useSafeAreaInsets(); // ✅ Get safe area insets
+
 
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -45,12 +57,17 @@ export default function UserSettingsScreen() {
     name: "",
     age: "",
     gender: "",
+    className: "",
+    phoneNumber: "",
+    email: "",
   });
 
   const [touched, setTouched] = useState({});
   const [saving, setSaving] = useState(false);
   const [profileImage, setProfileImage] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [cacheStats, setCacheStats] = useState(null);
+  const [clearingCache, setClearingCache] = useState(false);
 
   const isInTrial = isTrialActive;  // Use helper from context
   const isTrialExpired = contextIsTrialExpired;  // Use helper from context
@@ -77,6 +94,9 @@ export default function UserSettingsScreen() {
           name: data?.name || "",
           age: data?.age ? String(data.age) : "",
           gender: (data?.gender || "").toLowerCase(),
+          className: data?.className || "",
+          phoneNumber: data?.phoneNumber || "",
+          email: data?.email || "",
         });
 
         // ✅ Set profile image if it exists
@@ -103,6 +123,27 @@ export default function UserSettingsScreen() {
     const e = {};
     if (!form.name.trim()) e.name = "Please enter your full name.";
 
+    // Class is mandatory? Let's assume yes based on UI "*" usually or optional? 
+    // If not required before, maybe keep optional. But request implied "make class changeable".
+    // Let's make it optional unless User asks otherwise, or follow existing patterns.
+    // However, if we look at existing UI, there was no validation for it as it was read-only.
+    // Let's add validation if it's required. The prompt doesn't say. Let's stick to Name required only for now.
+
+    // Phone Validation (only if editing)
+    if (!user?.phoneNumber && form.phoneNumber) {
+      if (!PHONE_REGEX.test(form.phoneNumber)) {
+        e.phoneNumber = "Invalid phone number format.";
+      }
+    }
+
+    // Email Validation (only if editing)
+    if (!user?.email && form.email) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(form.email)) {
+        e.email = "Invalid email address.";
+      }
+    }
+
     if (form.age) {
       const age = Number(form.age);
       if (Number.isNaN(age) || !Number.isInteger(age))
@@ -112,76 +153,55 @@ export default function UserSettingsScreen() {
     }
 
     return e;
-  }, [form]);
+  }, [form, user]);
 
   const isValid = Object.keys(errors).length === 0;
 
   /* ------------------- IMAGE PICKER ------------------- */
-  const imagePickerOptions = {
-    mediaType: 'photo',
-    quality: 0.8,
-    maxWidth: 800,
-    maxHeight: 800,
-  };
-
-  const handleImagePick = () => {
-    Alert.alert(
-      'Profile Picture',
-      'Choose an option',
-      [
-        {
-          text: 'Take Photo',
-          onPress: () => launchCamera(imagePickerOptions, handleImageResponse),
-        },
-        {
-          text: 'Choose from Gallery',
-          onPress: () => launchImageLibrary(imagePickerOptions, handleImageResponse),
-        },
-        { text: 'Cancel', style: 'cancel' },
-      ]
-    );
-  };
-
-  const handleImageResponse = async (response) => {
-    if (response.didCancel) {
-      console.log('User cancelled image picker');
-      return;
-    }
-
-    if (response.error) {
-      console.log('ImagePicker Error: ', response.error);
-      Alert.alert('Error', 'Failed to pick image');
-      return;
-    }
-
-    const asset = response.assets?.[0];
-    if (!asset?.uri) {
-      Alert.alert('Error', 'No image selected');
-      return;
-    }
-
+  // Using Document Picker (no permissions required)
+  const handleImagePick = async () => {
     try {
-      setUploadingImage(true);
-      const result = await uploadProfileImage(user.id, asset.uri);
+      const result = await DocumentPicker.pick({
+        type: [DocumentPicker.types.images],
+        copyTo: 'cachesDirectory',
+      });
 
-      // Update local state
-      setProfileImage(asset.uri);
+      const asset = result[0];
+      const imageUri = asset?.fileCopyUri || asset?.uri;
 
-      // Update user object with new profile image
-      const updatedUser = result.updatedUser || result.user || result;
-      setUser(updatedUser);
-
-      // Update AsyncStorage
-      if (updatedUser?.profileImage) {
-        await AsyncStorage.setItem('userProfileImage', updatedUser.profileImage);
+      if (!imageUri) {
+        Alert.alert('Error', 'No image selected');
+        return;
       }
 
-      Alert.alert('Success', 'Profile picture updated successfully!');
-    } catch (error) {
-      console.error('Upload error:', error);
-      Alert.alert('Error', error.response?.data?.message || 'Failed to upload image');
-    } finally {
-      setUploadingImage(false);
+      try {
+        setUploadingImage(true);
+        const uploadResult = await uploadProfileImage(user.id, imageUri);
+
+        // Update local state
+        setProfileImage(imageUri);
+
+        // Update user object with new profile image
+        const updatedUser = uploadResult.updatedUser || uploadResult.user || uploadResult;
+        setUser(updatedUser);
+
+        // Update AsyncStorage
+        if (updatedUser?.profileImage) {
+          await AsyncStorage.setItem('userProfileImage', updatedUser.profileImage);
+        }
+
+        Alert.alert('Success', 'Profile picture updated successfully!');
+      } catch (error) {
+        console.error('Upload error:', error);
+        Alert.alert('Error', error.response?.data?.message || 'Failed to upload image');
+      } finally {
+        setUploadingImage(false);
+      }
+    } catch (err) {
+      if (!DocumentPicker.isCancel(err)) {
+        Alert.alert('Error', 'Failed to pick image');
+        console.error('Image picker error:', err);
+      }
     }
   };
 
@@ -191,6 +211,9 @@ export default function UserSettingsScreen() {
       name: true,
       age: true,
       gender: true,
+      className: true,
+      phoneNumber: true,
+      email: true,
     });
 
     if (!isValid) return;
@@ -201,9 +224,18 @@ export default function UserSettingsScreen() {
 
       const payload = {
         name: form.name.trim(),
+        className: form.className.trim(),
       };
 
       if (form.age) payload.age = form.age;
+
+      // Only send if editable (i.e., was empty before)
+      if (!user?.phoneNumber && form.phoneNumber) {
+        payload.phoneNumber = form.phoneNumber.trim();
+      }
+      if (!user?.email && form.email) {
+        payload.email = form.email.trim();
+      }
 
       const genderMap = {
         male: "MALE",
@@ -255,6 +287,47 @@ export default function UserSettingsScreen() {
     }
   };
 
+  /* ------------------- CACHE MANAGEMENT ------------------- */
+  const loadCacheStats = async () => {
+    try {
+      const stats = await getCacheStats();
+      setCacheStats(stats);
+    } catch (error) {
+      console.error('Error loading cache stats:', error);
+    }
+  };
+
+  const handleClearCache = async () => {
+    Alert.alert(
+      'Clear Cache',
+      'This will clear all cached data. You may need to reload some content. Continue?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setClearingCache(true);
+              await clearAllCache();
+              await loadCacheStats();
+              Alert.alert('Success', 'Cache cleared successfully!');
+            } catch (error) {
+              Alert.alert('Error', 'Failed to clear cache');
+            } finally {
+              setClearingCache(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  // Load cache stats on mount
+  useEffect(() => {
+    loadCacheStats();
+  }, []);
+
   if (loading) {
     return (
 
@@ -264,7 +337,7 @@ export default function UserSettingsScreen() {
 
   /* ------------------- UI ------------------- */
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: 28 }}>
+    <ScrollView style={[styles.screen, { paddingTop: insets.top + 0 }]} contentContainerStyle={{ paddingBottom: 28 + insets.bottom }}>
 
       {/* Back Button */}
       <Pressable
@@ -350,10 +423,18 @@ export default function UserSettingsScreen() {
         {(!isPremiumUser) && (
           <Pressable
             onPress={() => navigation.navigate('Subscription')}
-            style={styles.premiumUpgradeBtn}
+            style={[
+              styles.premiumUpgradeBtn,
+              (!isInTrial && !isTrialExpired) && { backgroundColor: '#10B981' } // Green for REGISTERED (Free Trial offer)
+            ]}
           >
             <Text style={styles.premiumUpgradeText}>
-              {isInTrial ? "🚀 Buy Premium" : isTrialExpired ? "🚀 Renew Premium" : "🚀 Upgrade to Premium"}
+              {isInTrial
+                ? "🚀 Get Full Access"
+                : isTrialExpired
+                  ? "🚀 Get Full Access"
+                  : "🎁 Get Full Access (Free)" // Text for REGISTERED
+              }
             </Text>
           </Pressable>
         )}
@@ -381,23 +462,84 @@ export default function UserSettingsScreen() {
         />
         <Hint text="This name will be shown on your profile." />
 
-        {/* Phone Number - Read Only */}
+        {/* Phone Number - Editable ONLY if not set */}
         <View style={{ marginTop: 16 }}>
-          <Text style={styles.label}>Phone Number</Text>
-          <View style={[styles.input, styles.readOnlyInput]}>
-            <Text style={styles.readOnlyText}>{user?.phoneNumber || 'Not set'}</Text>
-          </View>
-          <Hint text="Phone number cannot be changed." />
+          {user?.phoneNumber ? (
+            <>
+              <Text style={styles.label}>Phone Number</Text>
+              <View style={[styles.input, styles.readOnlyInput]}>
+                <Text style={styles.readOnlyText}>{user.phoneNumber}</Text>
+              </View>
+              <Hint text="Phone number cannot be changed." />
+            </>
+          ) : (
+            <Field
+              label="Phone Number"
+              value={form.phoneNumber}
+              onChangeText={(v) => setForm({ ...form, phoneNumber: v })}
+              onBlur={() => setTouched({ ...touched, phoneNumber: true })}
+              placeholder="Enter phone number"
+              keyboardType="phone-pad"
+              error={touched.phoneNumber ? errors.phoneNumber : ""}
+            />
+          )}
         </View>
 
-        {/* Email - Read Only */}
+        {/* Email - Editable ONLY if not set */}
         <View style={{ marginTop: 16 }}>
-          <Text style={styles.label}>Email Address</Text>
-          <View style={[styles.input, styles.readOnlyInput]}>
-            <Text style={styles.readOnlyText}>{user?.email || 'Not set'}</Text>
-          </View>
-          <Hint text="Email address cannot be changed." />
+          {user?.email ? (
+            <>
+              <Text style={styles.label}>Email Address</Text>
+              <View style={[styles.input, styles.readOnlyInput]}>
+                <Text style={styles.readOnlyText}>{user.email}</Text>
+              </View>
+              <Hint text="Email address cannot be changed." />
+            </>
+          ) : (
+            <Field
+              label="Email Address"
+              value={form.email}
+              onChangeText={(v) => setForm({ ...form, email: v })}
+              onBlur={() => setTouched({ ...touched, email: true })}
+              placeholder="Enter email address"
+              keyboardType="email-address"
+              error={touched.email ? errors.email : ""}
+            />
+          )}
         </View>
+
+
+        <View style={{ marginTop: 16 }}>
+          <Text style={styles.label}>Class</Text>
+          <View style={styles.choiceRow}>
+            {CLASSES.map((c) => {
+              const active = form.className === c.key;
+              return (
+                <Pressable
+                  key={c.key}
+                  onPress={() => setForm({ ...form, className: c.key })}
+                  style={[
+                    styles.choiceChip,
+                    active && {
+                      backgroundColor: "#35095E",
+                      borderColor: "#35095E",
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.choiceText,
+                      active && { color: "#fff" },
+                    ]}
+                  >
+                    {c.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+        <Hint text="Class can now be updated." />
 
         <View style={{ flexDirection: "row", gap: 12, marginTop: 16 }}>
           <View style={{ flex: 1 }}>
@@ -460,28 +602,74 @@ export default function UserSettingsScreen() {
 
         {/* Help Center Button */}
         <Pressable
-          onPress={() => {
+          onPress={async () => {
             const email = 'support@mitoslearning.in';
             const subject = 'Help Request';
             const body = 'Hi Mitos Learning Team,\n\nI need help with:\n\n';
             const mailto = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
-            Linking.canOpenURL(mailto)
-              .then((supported) => {
-                if (supported) {
-                  Linking.openURL(mailto);
-                } else {
-                  Alert.alert('Error', 'Unable to open email client. Please email us at support@mitoslearning.in');
-                }
-              })
-              .catch(() => {
-                Alert.alert('Error', 'Unable to open email client. Please email us at support@mitoslearning.in');
-              });
+            try {
+              const supported = await Linking.canOpenURL(mailto);
+              if (supported) {
+                await Linking.openURL(mailto);
+              } else {
+                // Fallback: Try opening anyway, sometimes canOpenURL lies on Android
+                await Linking.openURL(mailto);
+              }
+            } catch (err) {
+              console.error("Email link error:", err);
+              Alert.alert('Error', 'Unable to open email client. Please email us at support@mitoslearning.in');
+            }
           }}
           style={styles.helpCenterBtn}
         >
           <Text style={styles.helpCenterText}>📧 Help Center</Text>
         </Pressable>
+
+        {/* Test Rating Popup Button - For Development/Testing */}
+        {/* <Pressable
+          onPress={async () => {
+            await resetRatingPopup();
+            Alert.alert(
+              'Rating Reset',
+              'The rating popup state has been reset. You can now test it in Practice.',
+              [{ text: 'OK' }]
+            );
+          }}
+          style={styles.testRatingBtn}
+        >
+          <Text style={styles.testRatingText}>⭐ Reset Rating Status</Text>
+        </Pressable> */}
+
+        {/* Cache Management Section */}
+        {/* Cache Management Section */}
+        <View style={styles.cacheSection}>
+          <Text style={styles.cacheSectionTitle}>📦 Cache Management</Text>
+          {cacheStats && (
+            <View style={styles.cacheStatsContainer}>
+              <View style={styles.cacheStatRow}>
+                <Text style={styles.cacheStatLabel}>Cached Items:</Text>
+                <Text style={styles.cacheStatValue}>{cacheStats.count}</Text>
+              </View>
+              <View style={styles.cacheStatRow}>
+                <Text style={styles.cacheStatLabel}>Cache Size:</Text>
+                <Text style={styles.cacheStatValue}>{cacheStats.totalSizeMB} MB</Text>
+              </View>
+            </View>
+          )}
+          <Pressable
+            onPress={handleClearCache}
+            disabled={clearingCache}
+            style={[styles.clearCacheBtn, clearingCache && { opacity: 0.6 }]}
+          >
+            {clearingCache ? (
+              <ActivityIndicator color="#DC2626" />
+            ) : (
+              <Text style={styles.clearCacheText}>🗑️ Clear Cache</Text>
+            )}
+          </Pressable>
+          <Hint text="Clearing cache will free up storage but may slow down the app temporarily." />
+        </View>
       </View>
       <View style={{ height: 80 }} />
     </ScrollView>
@@ -754,5 +942,65 @@ const styles = StyleSheet.create({
     color: "#667eea",
     fontWeight: "700",
     fontSize: 14,
+  },
+  testRatingBtn: {
+    marginTop: 12,
+    backgroundColor: "#FEF3C7",
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: "center",
+    borderWidth: 2,
+    borderColor: "#F59E0B",
+  },
+  testRatingText: {
+    color: "#92400E",
+    fontWeight: "800",
+    fontSize: 15,
+  },
+  cacheSection: {
+    marginTop: 20,
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: "#E5E7EB",
+  },
+  cacheSectionTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#111827",
+    marginBottom: 12,
+  },
+  cacheStatsContainer: {
+    backgroundColor: "#F9FAFB",
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  cacheStatRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 6,
+  },
+  cacheStatLabel: {
+    fontSize: 14,
+    color: "#6B7280",
+    fontWeight: "600",
+  },
+  cacheStatValue: {
+    fontSize: 14,
+    color: "#111827",
+    fontWeight: "700",
+  },
+  clearCacheBtn: {
+    backgroundColor: "#FEE2E2",
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: "center",
+    borderWidth: 2,
+    borderColor: "#DC2626",
+  },
+  clearCacheText: {
+    color: "#DC2626",
+    fontWeight: "800",
+    fontSize: 15,
   },
 });

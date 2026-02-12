@@ -17,8 +17,9 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { verifyWhatsappOtp, verifyEmailOtp, setTokens, uploadProfileImage } from "../utils/api";
-import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
+import DocumentPicker from 'react-native-document-picker';
 import Icon from "react-native-vector-icons/Ionicons";
+
 
 export default function RegistrationScreen({ navigation, route }) {
   const { phoneNumber, otp, loginMethod = "whatsapp", email: initialEmail } = route.params;
@@ -33,42 +34,25 @@ export default function RegistrationScreen({ navigation, route }) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
 
-  // Image Picker Configuration
-  const imagePickerOptions = {
-    mediaType: 'photo',
-    quality: 0.8,
-    maxWidth: 800,
-    maxHeight: 800,
-  };
+  // Image Picker using Document Picker (no permissions required)
+  const handleImagePick = async () => {
+    try {
+      const result = await DocumentPicker.pick({
+        type: [DocumentPicker.types.images],
+        copyTo: 'cachesDirectory',
+      });
 
-  const handleImagePick = () => {
-    Alert.alert(
-      'Profile Picture',
-      'Choose an option',
-      [
-        {
-          text: 'Take Photo',
-          onPress: () => launchCamera(imagePickerOptions, handleImageResponse),
-        },
-        {
-          text: 'Choose from Gallery',
-          onPress: () => launchImageLibrary(imagePickerOptions, handleImageResponse),
-        },
-        { text: 'Cancel', style: 'cancel' },
-      ]
-    );
-  };
-
-  const handleImageResponse = (response) => {
-    if (response.didCancel) return;
-    if (response.error) {
-      Alert.alert('Error', 'Failed to pick image');
-      return;
-    }
-
-    const asset = response.assets?.[0];
-    if (asset?.uri) {
-      setProfileImage(asset.uri);
+      const asset = result[0];
+      if (asset?.fileCopyUri) {
+        setProfileImage(asset.fileCopyUri);
+      } else if (asset?.uri) {
+        setProfileImage(asset.uri);
+      }
+    } catch (err) {
+      if (!DocumentPicker.isCancel(err)) {
+        Alert.alert('Error', 'Failed to pick image');
+        console.error('Image picker error:', err);
+      }
     }
   };
 
@@ -115,7 +99,9 @@ export default function RegistrationScreen({ navigation, route }) {
       await AsyncStorage.setItem("userClass", res.user.className || "");
       await AsyncStorage.setItem("userPhone", res.user.phoneNumber || "");
 
-      // Navigate to Subscription screen for free trial (Reset stack)
+
+
+      // Navigate to MainApp immediately
       navigation.reset({
         index: 0,
         routes: [{ name: "MainApp" }],
@@ -134,11 +120,11 @@ export default function RegistrationScreen({ navigation, route }) {
       const errorMsg = err.response?.data?.message || err.message || "Registration failed";
 
       // Check for existing user error
-      if (
-        errorMsg.toLowerCase().includes("email") &&
-        (errorMsg.toLowerCase().includes("taken") || errorMsg.toLowerCase().includes("exist"))
-      ) {
+      const lowMsg = errorMsg.toLowerCase();
+      if (lowMsg.includes("email") && (lowMsg.includes("taken") || lowMsg.includes("exist") || lowMsg.includes("use"))) {
         setMessage("This email is already registered. Please login.");
+      } else if (lowMsg.includes("phone") && (lowMsg.includes("taken") || lowMsg.includes("exist") || lowMsg.includes("use"))) {
+        setMessage("This phone number is already registered. Please login.");
       } else {
         setMessage(errorMsg);
       }
@@ -259,6 +245,8 @@ export default function RegistrationScreen({ navigation, route }) {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Improvement Plan Popup Removed */}
     </SafeAreaView>
   );
 }

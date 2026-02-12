@@ -9,7 +9,7 @@ import {
 } from "react-native";
 
 import Pdf from "react-native-pdf";
-import RNBlob from "react-native-blob-util";
+
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { usePractice } from "../contexts/PracticeContext";
@@ -25,18 +25,20 @@ export default function StudyMaterialsScreen() {
   const route = useRoute();
   const pdfRef = useRef(null); // ✅ PDF viewer reference
   const { updatePracticeData } = usePractice();
-  const { subscriptionStatus } = useSubscription();
+  const { subscriptionStatus, isTrialActive } = useSubscription();
 
   const { topicId, topicName } = route.params ?? {};
 
-  const [localPdfPath, setLocalPdfPath] = useState(null);
+  const [pdfSource, setPdfSource] = useState(null);
   const [token, setToken] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true); // Metadata loading
+  const [pdfLoading, setPdfLoading] = useState(true); // PDF File loading
   const [questionCount, setQuestionCount] = useState(0);
   const [showPremiumModal, setShowPremiumModal] = useState(false);
   const [numPages, setNumPages] = useState(0);
   const [page, setPage] = useState(1);
   const [error, setError] = useState(null);
+  const [progress, setProgress] = useState(0); // ✅ Download progress
 
   /* ✅ Load token */
   useEffect(() => {
@@ -45,9 +47,9 @@ export default function StudyMaterialsScreen() {
     });
   }, []);
 
-  /* ✅ STEP 1: Download PDF manually to local storage */
+  /* ✅ STEP 1: Fetch PDF URL */
   useEffect(() => {
-    const loadAndDownloadPDF = async () => {
+    const loadPdfUrl = async () => {
       try {
         setLoading(true);
 
@@ -58,26 +60,24 @@ export default function StudyMaterialsScreen() {
         }
 
         const remotePdfUrl = `https://mitoslearning.in${pdfs[0].url}`;
-        const localPath = `${RNBlob.fs.dirs.CacheDir}/topic-${topicId}.pdf`;
 
-        const res = await RNBlob.config({
-          path: localPath,
-          fileCache: true,
-          trustAllCerts: true,
-        }).fetch("GET", remotePdfUrl, {
-          Authorization: `Bearer ${token}`,
+        // Use Pdf component's internal caching and networking
+        setPdfSource({
+          uri: remotePdfUrl,
+          headers: { Authorization: `Bearer ${token}` },
+          cache: true,
+          expiration: 60 * 60 * 24, // 1 Day cache
         });
 
-        setLocalPdfPath(res.path());
       } catch (err) {
-        console.log("❌ PDF download error:", err);
-        setError("Failed to download study material.");
+        console.log("❌ PDF setup error:", err);
+        setError("Failed to load study material.");
       } finally {
         setLoading(false);
       }
     };
 
-    if (token) loadAndDownloadPDF();
+    if (token) loadPdfUrl();
   }, [topicId, token]);
 
   /* ✅ Load Question Count */
@@ -99,8 +99,12 @@ export default function StudyMaterialsScreen() {
     loadCount();
   }, [topicId]);
 
+  /* ✅ Handle Practice Navigation */
   const handlePractice = () => {
-    if (subscriptionStatus === 'REGISTERED' || subscriptionStatus === 'TRIALED') {
+    // Allow if Premium OR Active Trial
+    const hasAccess = subscriptionStatus === 'PREMIUM' || isTrialActive;
+
+    if (!hasAccess) {
       setShowPremiumModal(true);
       return;
     }
@@ -113,13 +117,6 @@ export default function StudyMaterialsScreen() {
 
     navigation.navigate("Practice");
   };
-
-  /* ✅ Loading UI */
-  if (loading || !localPdfPath) {
-    return (
-      <RunningLoader />
-    );
-  }
 
   /* ✅ Error UI */
   if (error) {
@@ -134,6 +131,11 @@ export default function StudyMaterialsScreen() {
         </TouchableOpacity>
       </View>
     );
+  }
+
+  /* ✅ Loading UI (Metadata) */
+  if (loading || !token) {
+    return <RunningLoader />;
   }
 
   return (
@@ -161,15 +163,36 @@ export default function StudyMaterialsScreen() {
 
       {/* ✅ PDF VIEWER */}
       <View style={{ flex: 1 }} pointerEvents="box-none">
-        <Pdf
-          ref={pdfRef}
-          source={{ uri: `file://${localPdfPath}` }}
-          style={{ flex: 1, width: "100%" }}
-          onLoadComplete={(pages) => setNumPages(pages)}
-          onPageChanged={(p) => setPage(p)}
-          onError={(err) => setError("Failed to render PDF.")}
-          trustAllCerts={true}
-        />
+        {pdfSource && (
+          <Pdf
+            ref={pdfRef}
+            source={pdfSource}
+            style={{ flex: 1, width: "100%" }}
+            onLoadProgress={(percent) => {
+              setProgress(Math.round(percent * 100));
+            }}
+            onLoadComplete={(pages) => {
+              setNumPages(pages);
+              setPdfLoading(false);
+            }}
+            onPageChanged={(p) => setPage(p)}
+            onError={(err) => {
+              console.log("PDF Render Error:", err);
+              const errorMessage = err?.message || err?.toString() || "Unknown error";
+              setError(`(Try #2) Failed to render: ${errorMessage}`);
+              setPdfLoading(false);
+            }}
+            trustAllCerts={false}
+          />
+        )}
+
+        {/* Loader Overlay for PDF */}
+        {pdfLoading && (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: '#F3F4F6', zIndex: 10, justifyContent: 'center', alignItems: 'center' }]}>
+            <ActivityIndicator size="large" color="#007acc" />
+            <Text style={{ marginTop: 10, color: '#555' }}>Loading PDF... {progress}%</Text>
+          </View>
+        )}
       </View>
 
       {/* ✅ PAGE CONTROLLER */}

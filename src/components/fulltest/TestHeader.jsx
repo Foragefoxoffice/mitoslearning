@@ -1,5 +1,6 @@
 import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import MaterialIcons from "react-native-vector-icons/MaterialIcons";
 import NumberStrip from "./NumberStrip";
@@ -19,18 +20,19 @@ export default function TestHeader({
   viewAnswersMode,
   showResults,
 }) {
+  const insets = useSafeAreaInsets(); // ✅ Get safe area insets for status bar
   return (
     <>
       {/* Top Title Bar */}
-      <View style={styles.header}>
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
+        <View style={{ flexDirection: "row", alignItems: "center", flex: 1, paddingRight: 8 }}>
           <TouchableOpacity onPress={onBack} style={styles.iconBtn}>
             <Ionicons name="arrow-back" size={22} color="#fff" />
           </TouchableOpacity>
 
           <View style={styles.titleBlock}>
-            <Text style={styles.title}>{title}</Text>
-            <Text style={styles.subtitle}>{subtitle}</Text>
+            <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">{title}</Text>
+            <Text style={styles.subtitle} numberOfLines={1} ellipsizeMode="tail">{subtitle}</Text>
           </View>
         </View>
 
@@ -48,7 +50,7 @@ export default function TestHeader({
             onPress={() => showResults(true)}
             style={[styles.finish]}
           >
-            <Text style={[styles.finishbtn, { color: "#35095e" }]}>View</Text>
+            <Text style={[styles.finishbtn, { color: "#35095e" }]}>Results</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -80,13 +82,12 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: "#693f86",
     paddingVertical: 10,
-    paddingTop: 40,
     paddingHorizontal: 14,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  titleBlock: { marginLeft: 10 },
+  titleBlock: { marginLeft: 10, flex: 1 },
   title: { fontSize: 20, fontWeight: "800", color: "#fff" },
   subtitle: { fontSize: 14, color: "#fff", opacity: 0.9 },
   iconBtn: { padding: 6 },

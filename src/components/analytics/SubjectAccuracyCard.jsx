@@ -102,47 +102,51 @@ export default function SubjectAccuracyCard({ weeks = [], cardStyle }) {
 
             {/* ✅ CHART */}
             <View style={styles.chartContainer}>
-                <LineChart
-                    data={{
-                        labels,
-                        datasets,
-                        legend: [] // ✅ disable built-in legend
-                    }}
-                    width={screenWidth - 32}
-                    height={300}
-                    fromZero
-                    yAxisSuffix="%"
-                    segments={4}
-                    bezier
-                    withShadow={false}         // ✅ removes dark background fill
-                    withInnerLines={true}
-                    withOuterLines={false}
-
-                    chartConfig={{
-                        backgroundGradientFrom: "#ffffff",
-                        backgroundGradientTo: "#ffffff",
-                        decimalPlaces: 0,
-                        color: () => "#000", // y-axis label color (not line color)
-                        labelColor: (opacity = 1) => `rgba(55,65,81,${opacity})`,
-                        propsForDots: {
-                            r: "5",
-                            strokeWidth: 2,
-                            stroke: "#fff",
-                        },
-                        propsForBackgroundLines: {
-                            strokeDasharray: "4",
-                            stroke: "#e5e7eb",
-                        },
-                        propsForLabels: {
-                            fontSize: 11,
-                            fontWeight: "600",
-                        },
-                    }}
-
-                    style={{
-                        borderRadius: 16,
-                    }}
-                />
+                {datasets.length > 0 ? (
+                    <LineChart
+                        data={{
+                            labels: labels.length > 0 ? labels : ["No Data"],
+                            datasets: datasets.length > 0 ? datasets : [{ data: [0], color: () => 'transparent' }],
+                            legend: []
+                        }}
+                        width={screenWidth - 32}
+                        height={300}
+                        fromZero
+                        yAxisSuffix="%"
+                        segments={4}
+                        bezier
+                        withShadow={false}
+                        withInnerLines={true}
+                        withOuterLines={false}
+                        chartConfig={{
+                            backgroundGradientFrom: "#ffffff",
+                            backgroundGradientTo: "#ffffff",
+                            decimalPlaces: 0,
+                            color: () => "#000",
+                            labelColor: (opacity = 1) => `rgba(55,65,81,${opacity})`,
+                            propsForDots: {
+                                r: "5",
+                                strokeWidth: 2,
+                                stroke: "#fff",
+                            },
+                            propsForBackgroundLines: {
+                                strokeDasharray: "4",
+                                stroke: "#e5e7eb",
+                            },
+                            propsForLabels: {
+                                fontSize: 11,
+                                fontWeight: "600",
+                            },
+                        }}
+                        style={{
+                            borderRadius: 16,
+                        }}
+                    />
+                ) : (
+                    <View style={{ height: 200, justifyContent: 'center', alignItems: 'center' }}>
+                        <Text style={{ color: '#6B7280', fontSize: 14 }}>No subject data available for this period</Text>
+                    </View>
+                )}
             </View>
 
             {/* ✅ CLEAN CUSTOM LEGEND */}

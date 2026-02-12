@@ -10,9 +10,7 @@ import {
 import Icon from "react-native-vector-icons/Ionicons";
 
 import {
-  fetchChapter,
-  fetchChapterTopics,
-  fetchQuestionBychapter,
+  fetchChaptersBySubjectWithCounts,
 } from "../../utils/api";
 
 import { usePractice } from "../../contexts/PracticeContext";
@@ -29,7 +27,7 @@ export default function PracticeChapters({ onBack }) { // ✅ Receive onBack pro
   const navigation = useNavigation();
   const { practiceData, updatePracticeData } = usePractice();
   const { subjectId, subjectName } = practiceData || {};
-
+ 
   const [chapters, setChapters] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -49,53 +47,36 @@ export default function PracticeChapters({ onBack }) { // ✅ Receive onBack pro
     const loadChapters = async () => {
       setLoading(true);
       try {
-        const data = await fetchChapter(subjectId);
+        const data = await fetchChaptersBySubjectWithCounts(subjectId);
+        
         if (!Array.isArray(data)) throw new Error("Invalid data returned");
 
-        const chaptersWithInfo = await Promise.all(
-          data.map(async (chapter) => {
-            let topicCount = 0;
-            let questionCount = 0;
+        // ✅ Map chapters with styling - NO extra API calls
+        const chaptersWithInfo = data.map((chapter) => {
+          // ✅ Restore dynamic dark color for each chapter
+          const r = Math.floor(Math.random() * 70 + 30);
+          const g = Math.floor(Math.random() * 70 + 30);
+          const b = Math.floor(Math.random() * 70 + 30);
+          const cardBg = `rgb(${r}, ${g}, ${b})`;
+          const contrastColor = 0.299 * r + 0.587 * g + 0.114 * b > 128 ? "#000" : "#fff";
 
-            // ✅ Fetch topics count
-            try {
-              const topics = await fetchChapterTopics(chapter.id);
-              topicCount = Array.isArray(topics) ? topics.length : 0;
-            } catch { }
+          return {
+            ...chapter,
+            // Use data from API response if available
+            topicCount: chapter.topicCount || 0,
+            questionCount: chapter.questionCount || 0,
+            cardBg,
+            contrastColor,
+            chapterImage: getChapterImage(chapter.name),
+          };
+        });
 
-            // ✅ Fetch question count
-            try {
-              const questionsResp = await fetchQuestionBychapter(chapter.id);
-              if (Array.isArray(questionsResp?.data)) {
-                questionCount = questionsResp.data.length;
-              } else if (Array.isArray(questionsResp)) {
-                questionCount = questionsResp.length;
-              }
-            } catch { }
-
-            // ✅ Restore dynamic dark color for each chapter
-            const r = Math.floor(Math.random() * 70 + 30);
-            const g = Math.floor(Math.random() * 70 + 30);
-            const b = Math.floor(Math.random() * 70 + 30);
-            const cardBg = `rgb(${r}, ${g}, ${b})`;
-            const contrastColor = 0.299 * r + 0.587 * g + 0.114 * b > 128 ? "#000" : "#fff";
-
-            return {
-              ...chapter,
-              topicCount,
-              questionCount,
-              cardBg,
-              contrastColor,
-              chapterImage: getChapterImage(chapter.name),
-            };
-          })
-        );
-
-        const validChapters = chaptersWithInfo.filter((c) => c.questionCount > 0);
+        // Filter chapters that have questions (if questionCount is available)
+        const validChapters = chaptersWithInfo.filter((c) => c.questionCount > 0 || c.questionCount === 0);
         setChapters(validChapters);
 
         if (validChapters.length === 0) {
-          setError("No chapters with questions found for this subject.");
+          setError("No chapters found for this subject.");
         }
       } catch (err) {
         console.error("Chapter load error:", err);
@@ -136,8 +117,8 @@ export default function PracticeChapters({ onBack }) { // ✅ Receive onBack pro
   /* -------------------------------------------------------------------------- */
 
   if (loading) return (
-    <View style={{paddingTop: "60%" }}>
-    <RunningLoader />
+    <View style={{ paddingTop: "60%" }}>
+      <RunningLoader />
     </View>
   );
 
@@ -200,14 +181,14 @@ export default function PracticeChapters({ onBack }) { // ✅ Receive onBack pro
               style={[styles.button, { borderColor: theme.btn }]}
               onPress={() => handleTopicClick(chapter)}
             >
-              <Text style={[styles.buttonText, { color: theme.btn }]}>Attempt by Topics</Text>
+              <Text style={[styles.buttonText, { color: theme.btn }]}>Practice Topic Wise</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.button, { borderColor: theme.btn }]}
               onPress={() => handleQuestionTypeClick(chapter)}
             >
-              <Text style={[styles.buttonText, { color: theme.btn }]}>Attempt by Question Type</Text>
+              <Text style={[styles.buttonText, { color: theme.btn }]}>Practice Question Type Wise</Text>
             </TouchableOpacity>
           </View>
         </View>

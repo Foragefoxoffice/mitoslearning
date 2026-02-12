@@ -57,9 +57,10 @@ class PaymentService {
        LOAD PRODUCTS FROM PLAY STORE
     ====================================================== */
 
-    async loadProducts() {
+    async loadProducts(productIds = PRODUCT_IDS) {
         try {
-            const products = await getProducts({ skus: PRODUCT_IDS });
+            console.log("📦 Loading products with IDs:", productIds);
+            const products = await getProducts({ skus: productIds });
 
             console.log(
                 "🔥 Google Play Products:",

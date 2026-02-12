@@ -9,6 +9,7 @@ import {
     ActivityIndicator,
     Animated,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNotifications } from '../contexts/NotificationContext';
 import Icon from 'react-native-vector-icons/Ionicons';
 import LinearGradient from 'react-native-linear-gradient';
@@ -24,6 +25,7 @@ const NotificationScreen = ({ navigation }) => {
     } = useNotifications();
 
     const [filter, setFilter] = useState('all'); // 'all', 'unread', 'read'
+    const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
 
     useEffect(() => {
         loadNotifications();
@@ -62,7 +64,7 @@ const NotificationScreen = ({ navigation }) => {
                 colors={['#667eea', '#764ba2']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                style={styles.header}
+                style={[styles.header, { paddingTop: insets.top + 16 }]}
             >
                 <View style={styles.headerContent}>
                     <TouchableOpacity
@@ -148,7 +150,7 @@ const NotificationScreen = ({ navigation }) => {
                     data={filteredNotifications}
                     renderItem={renderNotification}
                     keyExtractor={(item) => item.id.toString()}
-                    contentContainerStyle={styles.listContent}
+                    contentContainerStyle={[styles.listContent, { paddingBottom: 16 + insets.bottom }]}
                     refreshControl={
                         <RefreshControl
                             refreshing={isLoading}
@@ -254,7 +256,6 @@ const styles = StyleSheet.create({
         backgroundColor: '#F9FAFB',
     },
     header: {
-        paddingTop: 50,
         paddingBottom: 16,
         borderBottomLeftRadius: 24,
         borderBottomRightRadius: 24,

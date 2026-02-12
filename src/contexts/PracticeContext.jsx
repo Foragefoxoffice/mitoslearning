@@ -9,7 +9,9 @@ export const PracticeProvider = ({ children }) => {
     subjectId: null,
     chapterId: null,
     from: null,
+    topicName: null, // Ensure topicName is tracked if used
   });
+  const [showRating, setShowRating] = useState(false);
 
   // Function to update practice data (Resets defaults first)
   const updatePracticeData = (updates) => {
@@ -24,7 +26,7 @@ export const PracticeProvider = ({ children }) => {
   };
 
   return (
-    <PracticeContext.Provider value={{ practiceData, updatePracticeData }}>
+    <PracticeContext.Provider value={{ practiceData, updatePracticeData, showRating, setShowRating }}>
       {children}
     </PracticeContext.Provider>
   );

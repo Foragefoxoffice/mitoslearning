@@ -10,19 +10,32 @@ import {
     Platform,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
-import { fetchChaptersBySubject } from '../utils/api';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fetchChaptersBySubjectWithCounts, isCacheValid } from '../utils/api';
 import RunningLoader from "../components/RunningLoader";
 
 const FreeMaterialsChapterScreen = ({ route, navigation }) => {
     const { subjectId, subjectName } = route.params;
     const [chapters, setChapters] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [cachedStatus, setCachedStatus] = useState({});
+    const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
 
     const loadChapters = async () => {
         try {
             setLoading(true);
-            const data = await fetchChaptersBySubject(subjectId);
-            setChapters(data);
+            const data = await fetchChaptersBySubjectWithCounts(subjectId);
+
+            // Filter to only show chapters that HAVE free materials
+            const validChapters = data.filter(c => c.freeMaterialCount > 0);
+            setChapters(validChapters);
+
+            // Check which chapters are cached
+            const status = {};
+            for (const chapter of validChapters) {
+                status[chapter.id] = await isCacheValid(`free_materials_chapter_${chapter.id}`);
+            }
+            setCachedStatus(status);
         } catch (error) {
             console.error('Error fetching chapters:', error);
         } finally {
@@ -47,8 +60,11 @@ const FreeMaterialsChapterScreen = ({ route, navigation }) => {
                 <Icon name="list" size={24} color="#2563EB" />
             </View>
             <View style={styles.cardContent}>
-                <Text style={styles.cardTitle}>{item.name}</Text>
-                <Text style={styles.cardSubtitle}>Tap to view materials</Text>
+                <View style={styles.titleRow}>
+                    <Text style={styles.cardTitle}>{item.name}</Text>
+
+                </View>
+                <Text style={styles.cardSubtitle}>{item.freeMaterialCount} materials available</Text>
             </View>
             <Icon name="chevron-forward" size={20} color="#9CA3AF" />
         </TouchableOpacity>
@@ -60,7 +76,7 @@ const FreeMaterialsChapterScreen = ({ route, navigation }) => {
     return (
         <View style={styles.container}>
             {/* Standard Header */}
-            <View style={styles.header}>
+            <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
                 <TouchableOpacity
                     style={styles.backButton}
                     onPress={() => navigation.goBack()}
@@ -82,7 +98,7 @@ const FreeMaterialsChapterScreen = ({ route, navigation }) => {
                     data={chapters}
                     renderItem={renderItem}
                     keyExtractor={(item) => item.id.toString()}
-                    contentContainerStyle={styles.listContent}
+                    contentContainerStyle={[styles.listContent, { paddingBottom: 20 + insets.bottom }]}
                     showsVerticalScrollIndicator={false}
                     refreshControl={
                         <RefreshControl refreshing={loading} onRefresh={loadChapters} colors={['#2563EB']} />
@@ -112,7 +128,6 @@ const styles = StyleSheet.create({
         backgroundColor: '#FFFFFF',
         borderBottomWidth: 1,
         borderBottomColor: '#E5E7EB',
-        paddingTop: Platform.OS === 'android' ? 16 : 12,
     },
     backButton: {
         padding: 8,
@@ -167,6 +182,28 @@ const styles = StyleSheet.create({
     cardSubtitle: {
         fontSize: 13,
         color: '#6B7280',
+    },
+    titleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingRight: 8,
+    },
+    cachedBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#ECFDF5',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#A7F3D0',
+    },
+    cachedText: {
+        fontSize: 10,
+        fontWeight: '600',
+        color: '#059669',
+        marginLeft: 4,
     },
     loadingContainer: {
         flex: 1,

@@ -59,13 +59,22 @@ export default function StudyTopicsScreen({ onBack }) {
         setError(null);
 
         const resp = await fetchTopicsWithPDF(chapterId);
-        const list = Array.isArray(resp?.data?.topics)
-          ? resp.data.topics
-          : [];
 
+        // Handle both cached (direct data) and non-cached (response.data) formats
+        let list = [];
+        if (Array.isArray(resp?.data?.topics)) {
+          list = resp.data.topics;
+        } else if (Array.isArray(resp?.topics)) {
+          list = resp.topics;
+        } else if (Array.isArray(resp)) {
+          list = resp;
+        }
+
+        console.log('Study Topics loaded:', list.length, 'topics');
         setTopics(list);
         if (!list.length) setError("No study materials found.");
       } catch (e) {
+        console.error('Error loading study topics:', e);
         setError("Unable to load topics. Please try again later.");
       } finally {
         setLoading(false);
@@ -116,12 +125,12 @@ export default function StudyTopicsScreen({ onBack }) {
     });
   };
 
-   if (loading) return (
-     <View style={{paddingTop: "60%" }}>
-     <RunningLoader />
-     </View>
-   );
-   
+  if (loading) return (
+    <View style={{ paddingTop: "60%" }}>
+      <RunningLoader />
+    </View>
+  );
+
   if (error) {
     return (
       <View style={styles.center}>

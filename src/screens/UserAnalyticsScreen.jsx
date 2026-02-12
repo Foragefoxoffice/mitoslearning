@@ -13,6 +13,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Swiper from "react-native-swiper";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import Icon from "react-native-vector-icons/Ionicons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { fetchResultByUser } from "../utils/api";
 import WeeklyPerformanceCard from "../components/analytics/WeeklyPerformanceCard";
@@ -20,6 +21,8 @@ import WeeklyAccuracyCard from "../components/analytics/WeeklyAccuracyCard";
 import SubjectAccuracyCard from "../components/analytics/SubjectAccuracyCard";
 import SubjectTabsRN from "../components/analytics/SubjectTabsRN";
 import RunningLoader from "../components/RunningLoader";
+import ImprovementPlanPopup from "../components/ImprovementPlanPopup";
+import AnalyticsPlanPopup from "../components/AnalyticsPlanPopup";
 
 import { COLORS, FONTS, SPACING, LAYOUT, SHADOWS } from "../constants/theme";
 
@@ -40,14 +43,44 @@ export default function UserAnalyticsScreen() {
   const [weekly, setWeekly] = useState([]);
   const [monthly, setMonthly] = useState(null);
   const [subjectWeekly, setSubjectWeekly] = useState(null);
+  const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
 
   // Month selector state
   const [availableMonths, setAvailableMonths] = useState([]);
   const [selectedMonth, setSelectedMonth] = useState(null);
   const [showMonthPicker, setShowMonthPicker] = useState(false);
+  const [showImprovementPopup, setShowImprovementPopup] = useState(false);
 
   const carouselRef = useRef(null);
   const navigation = useNavigation();
+
+  // Check if improvement popup should be shown (first time only)
+  useEffect(() => {
+    const checkPopupStatus = async () => {
+      try {
+        const hasSeenPopup = await AsyncStorage.getItem('analyticsPlanPopupSeen');
+        if (!hasSeenPopup && results.length > 0) {
+          // Show popup after a short delay to let the screen render
+          setTimeout(() => {
+            setShowImprovementPopup(true);
+          }, 500);
+        }
+      } catch (error) {
+        console.error('Error checking popup status:', error);
+      }
+    };
+    checkPopupStatus();
+  }, [results]);
+
+  const handleCloseImprovementPopup = async () => {
+    try {
+      await AsyncStorage.setItem('analyticsPlanPopupSeen', 'true');
+      setShowImprovementPopup(false);
+    } catch (error) {
+      console.error('Error saving popup status:', error);
+      setShowImprovementPopup(false);
+    }
+  };
 
   // ✅ Refresh data when screen comes into focus
   useFocusEffect(
@@ -346,18 +379,79 @@ export default function UserAnalyticsScreen() {
     );
   }
 
-  if (!results.length) {
+  // Dummy data for empty state
+  const renderEmptyState = () => {
+    const dummyWeekly = [
+      { weekLabel: "Week 1", totalQuestions: 45, correct: 35, wrong: 10, accuracy: 78 },
+      { weekLabel: "Week 2", totalQuestions: 60, correct: 50, wrong: 10, accuracy: 83 },
+    ];
+    const dummySubjectWeekly = [
+      {
+        weekLabel: "Week 1",
+        subjects: {
+          Physics: { accuracy: 75, attempted: 20 },
+          Chemistry: { accuracy: 80, attempted: 20 },
+          Biology: { accuracy: 85, attempted: 20 },
+        },
+      },
+    ];
+
     return (
-      <View style={[styles.center, { padding: SPACING.lg, backgroundColor: COLORS.background }]}>
-        <Text style={{ fontSize: FONTS.sizes.lg, fontWeight: FONTS.weights.bold, color: COLORS.primary, marginBottom: 8 }}>
-          No results yet
-        </Text>
-        <Text style={{ color: COLORS.text.secondary, textAlign: "center" }}>
-          Take a test to see your analytics.
-        </Text>
-        
+      <View style={{ flex: 1, backgroundColor: COLORS.background }}>
+        <ScrollView scrollEnabled={false} style={{ opacity: 0.3 }}>
+          {/* Header */}
+          <View style={{ padding: SPACING.md, paddingTop: SPACING.sm, textAlign: "center" }}>
+            <Text style={{ fontSize: FONTS.sizes.xl, fontWeight: FONTS.weights.bold, color: COLORS.primary, textAlign: "center", marginBottom: 4 }}>
+              Mark Booster
+            </Text>
+            <Text style={{ color: COLORS.text.secondary, textAlign: 'center' }}>Your Personalized Improvement Plan</Text>
+          </View>
+
+          {/* Dummy Month Selector */}
+          <View style={styles.monthSelectorContainer}>
+            <View style={styles.monthSelector}>
+              <View style={styles.monthSelectorContent}>
+                <Icon name="calendar" size={20} color={COLORS.primary} />
+                <Text style={styles.monthSelectorText}>September 2024</Text>
+              </View>
+              <Icon name="chevron-down" size={20} color={COLORS.primary} />
+            </View>
+          </View>
+
+          {/* Dummy Weekly Analysis */}
+          <View style={{ height: 620, marginBottom: 20 }}>
+            <View style={{ flex: 1, alignItems: "center" }}>
+              <WeeklyPerformanceCard data={dummyWeekly[1]} width={SCREEN_WIDTH - 32} />
+            </View>
+          </View>
+
+          {/* Dummy Subject Analysis */}
+          <View style={{ paddingHorizontal: SPACING.md }}>
+            <SubjectAccuracyCard weeks={dummySubjectWeekly} cardStyle={{ marginBottom: 20 }} />
+          </View>
+
+        </ScrollView>
+
+        {/* Locked Overlay */}
+        <View style={[StyleSheet.absoluteFill, styles.blurOverlay]}>
+          <View style={styles.blurContent}>
+            <Icon name="lock-closed" size={40} color="#fff" />
+            <Text style={styles.blurTitle}>Analytics Locked</Text>
+            <Text style={styles.blurText}>Take at least one test to unlock your detailed performance analytics.</Text>
+            <TouchableOpacity
+              style={styles.takeTestBtn}
+              onPress={() => navigation.navigate("Home", { tab: "test" })}
+            >
+              <Text style={styles.takeTestBtnText}>Take Test Now</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </View>
     );
+  };
+
+  if (!results.length) {
+    return renderEmptyState();
   }
 
   return (
@@ -365,10 +459,12 @@ export default function UserAnalyticsScreen() {
       {/* Header */}
       <View style={{ padding: SPACING.md, paddingTop: SPACING.sm, textAlign: "center" }}>
         <Text style={{ fontSize: FONTS.sizes.xl, fontWeight: FONTS.weights.bold, color: COLORS.primary, textAlign: "center", marginBottom: 4 }}>
-          Your Performance
+          Mark Booster
         </Text>
-        <Text style={{ color: COLORS.text.secondary, textAlign: 'center' }}>Weekly & Monthly analytics</Text>
+        <Text style={{ color: COLORS.text.secondary, textAlign: 'center' }}>Your Personalized Improvement Plan</Text>
       </View>
+
+
 
       {/* Month Selector */}
       {availableMonths.length > 0 && (
@@ -441,6 +537,16 @@ export default function UserAnalyticsScreen() {
         </TouchableOpacity>
       </Modal>
 
+      {/* Wrong Answer Analysis (Chapter & Type) */}
+      <View style={{ paddingHorizontal: SPACING.md, paddingBottom: 28 }}>
+        <SubjectTabsRN results={results} selectedMonth={selectedMonth} />
+      </View>
+
+      <View style={{ paddingHorizontal: SPACING.md, paddingBottom: 22 }}>
+        <Text style={{ fontSize: FONTS.sizes.xl, fontWeight: FONTS.weights.bold, color: COLORS.primary, textAlign: "center", marginBottom: 4 }}>Monthly and Weekly Analytics</Text>
+        <Text style={{ color: COLORS.text.secondary, textAlign: 'center' }}>Get deep insights on your Preparation</Text>
+      </View>
+
       {/* Weekly Analysis Carousel */}
       <View style={{ height: 620, marginBottom: 20 }}>
         <Swiper
@@ -458,6 +564,7 @@ export default function UserAnalyticsScreen() {
           ))}
         </Swiper>
       </View>
+
 
 
       {/* Weekly Accuracy Trend */}
@@ -481,11 +588,13 @@ export default function UserAnalyticsScreen() {
         </View>
       )}
 
-      {/* Wrong Answer Analysis (Chapter & Type) */}
-      <View style={{ paddingHorizontal: SPACING.md, paddingBottom: 28 }}>
-        <SubjectTabsRN results={results} selectedMonth={selectedMonth} />
-      </View>
-      <View style={{ height: 60 }} />
+      <View style={{ height: 60 + insets.bottom }} />
+
+      {/* Analytics Plan Popup - Shows only on first visit to unlocked analytics */}
+      <AnalyticsPlanPopup
+        visible={showImprovementPopup}
+        onClose={handleCloseImprovementPopup}
+      />
     </ScrollView>
   );
 }
@@ -575,8 +684,51 @@ const styles = StyleSheet.create({
     color: COLORS.text.secondary,
     flex: 1,
   },
-  monthItemTextSelected: {
-    color: COLORS.primary,
-    fontWeight: FONTS.weights.bold,
+  color: COLORS.primary,
+  fontWeight: FONTS.weights.bold,
+  // Blur Overlay Styles
+  blurOverlay: {
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 10,
+    marginTop: -200
+  },
+  blurContent: {
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    padding: 24,
+    borderRadius: 20,
+    alignItems: 'center',
+    width: '80%',
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 10,
+  },
+  blurTitle: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '700',
+    marginTop: 12,
+  },
+  blurText: {
+    color: '#D1D5DB',
+    textAlign: 'center',
+    marginTop: 8,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  takeTestBtn: {
+    backgroundColor: '#3B82F6',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+    marginTop: 15,
+  },
+  takeTestBtnText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 14,
   },
 });

@@ -5,13 +5,127 @@ import {
     StyleSheet,
     TouchableOpacity,
     Modal,
+    ActivityIndicator,
+    Alert,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
+import { useSubscription } from '../contexts/SubscriptionContext';
+import { startFreeTrial } from '../utils/api';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Icon from 'react-native-vector-icons/Ionicons';
+import TrialActivatedModal from './TrialActivatedModal'; // Import new modal
+
+const modalFeatures = [
+    { icon: 'rocket', text: 'Mark Booster to Improve weak chapters and weak concepts', color: '#F59E0B' },
+    { icon: 'analytics', text: 'Personalized weekly and monthly performance analytics', color: '#8B5CF6' },
+    { icon: 'book', text: '36000+ NCERT Line by line questions and 35 year PYQs', color: '#3B82F6' },
+    { icon: 'extension-puzzle', text: 'Unlimited custom chapter test and Full NEET Test', color: '#10B981' },
+    { icon: 'help-circle', text: '10+ Question Types for every NCERT line', color: '#EF4444' },
+];
 
 const PremiumModal = ({ visible, onClose }) => {
     const navigation = useNavigation();
+    const { subscriptionStatus, hasUsedTrial, checkStatus, isTrialActive, getDaysRemaining } = useSubscription();
+    const [startingTrial, setStartingTrial] = React.useState(false);
+    const insets = useSafeAreaInsets();
 
+    // Show trial promotion only for REGISTERED users who haven't used trial
+    const showTrialPromotion = subscriptionStatus === 'REGISTERED' && !hasUsedTrial;
+    const isTrial = isTrialActive;
+    const daysLeft = getDaysRemaining();
+
+    const renderFeatures = () => (
+        modalFeatures.map((feature, index) => (
+            <View key={index} style={styles.benefitItem}>
+                <View style={[styles.benefitIconContainer, { backgroundColor: feature.color + '20' }]}>
+                    <Icon name={feature.icon} size={20} color={feature.color} />
+                </View>
+                <Text style={styles.benefitText}>{feature.text}</Text>
+            </View>
+        ))
+    );
+
+    const handleStartTrial = async () => {
+        try {
+            setStartingTrial(true);
+            await startFreeTrial();
+            await checkStatus();
+            Alert.alert('Success', '🎉 Your 10-day free trial has been activated!');
+            onClose();
+        } catch (e) {
+            Alert.alert('Trial Activation Failed', e.response?.data?.message || e.message);
+        } finally {
+            setStartingTrial(false);
+        }
+    };
+
+    const handleViewPlans = () => {
+        onClose();
+        navigation.navigate('Subscription');
+    };
+
+    // TRIAL PROMOTION MODAL - For users who haven't used trial
+    if (showTrialPromotion) {
+        return (
+            <Modal
+                visible={visible}
+                transparent
+                animationType="slide"
+                onRequestClose={onClose}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContent}>
+                        <LinearGradient
+                            colors={['#10B981', '#059669']}
+                            style={styles.modalHeader}
+                        >
+                            <Text style={styles.modalTitle}>🎁 Start Your Free Trial</Text>
+                            <Text style={styles.modalSubtitle}>
+                                <Text style={{ fontWeight: 'bold', fontSize: 18, paddingBottom: 5 }}>No payment details required.</Text>{"\n"} {"\n"}
+                                Get 10 days of Full Premium Access for free!
+                            </Text>
+                        </LinearGradient>
+
+                        <View style={[styles.modalBody, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+                            {renderFeatures()}
+
+                            <TouchableOpacity
+                                style={[styles.modalTrialButton, startingTrial && { opacity: 0.6 }]}
+                                onPress={handleStartTrial}
+                                disabled={startingTrial}
+                            >
+                                <LinearGradient
+                                    colors={['#10B981', '#059669']}
+                                    style={styles.modalTrialButtonGradient}
+                                >
+                                    {startingTrial ? (
+                                        <ActivityIndicator color="#fff" />
+                                    ) : (
+                                        <>
+                                            <Text style={styles.modalTrialButtonEmoji}>🎁</Text>
+                                            <Text style={styles.modalTrialButtonText}>
+                                                Start Free Trial
+                                            </Text>
+                                        </>
+                                    )}
+                                </LinearGradient>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={styles.modalCancelButton}
+                                onPress={onClose}
+                            >
+                                <Text style={styles.modalCancelButtonText}>Maybe Later</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
+        );
+    }
+
+    // PREMIUM UPGRADE MODAL - For users who have used trial
     return (
         <Modal
             visible={visible}
@@ -22,43 +136,25 @@ const PremiumModal = ({ visible, onClose }) => {
             <View style={styles.modalOverlay}>
                 <View style={styles.modalContent}>
                     <LinearGradient
-                        colors={['#667eea', '#764ba2']}
+                        colors={isTrial ? ['#F59E0B', '#D97706'] : ['#667eea', '#764ba2']}
                         style={styles.modalHeader}
                     >
-                        <Text style={styles.modalTitle}>🚀 Upgrade to Premium</Text>
+                        <Text style={styles.modalTitle}>
+                            {isTrial ? 'Free Trial Active ⚡️' : '🚀 Upgrade to Premium'}
+                        </Text>
                         <Text style={styles.modalSubtitle}>
-                            Get unlimited access to all features
+                            {isTrial
+                                ? `You have ${daysLeft} days remaining in your trial`
+                                : 'Get unlimited access to all features'}
                         </Text>
                     </LinearGradient>
 
-                    <View style={styles.modalBody}>
-                        <View style={styles.benefitItem}>
-                            <Text style={styles.benefitIcon}>✓</Text>
-                            <Text style={styles.benefitText}>36,000+ NCERT Line by Line Based Questions</Text>
-                        </View>
-                        <View style={styles.benefitItem}>
-                            <Text style={styles.benefitIcon}>✓</Text>
-                            <Text style={styles.benefitText}>Personalised Weak Area Analytics</Text>
-                        </View>
-                        <View style={styles.benefitItem}>
-                            <Text style={styles.benefitIcon}>✓</Text>
-                            <Text style={styles.benefitText}>Unlimited Custom & Full Tests</Text>
-                        </View>
-                        <View style={styles.benefitItem}>
-                            <Text style={styles.benefitIcon}>✓</Text>
-                            <Text style={styles.benefitText}>Mark Booster and 34+ Years NEET PYQs</Text>
-                        </View>
-                        <View style={styles.benefitItem}>
-                            <Text style={styles.benefitIcon}>✓</Text>
-                            <Text style={styles.benefitText}>10+ Question Types for every NCERT line</Text>
-                        </View>
+                    <View style={[styles.modalBody, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+                        {renderFeatures()}
 
                         <TouchableOpacity
                             style={styles.modalUpgradeButton}
-                            onPress={() => {
-                                onClose();
-                                navigation.navigate('Subscription');
-                            }}
+                            onPress={handleViewPlans}
                         >
                             <LinearGradient
                                 colors={['#667eea', '#764ba2']}
@@ -109,6 +205,7 @@ const styles = StyleSheet.create({
         fontSize: 16,
         color: '#fff',
         opacity: 0.9,
+        textAlign: 'center',
     },
     modalBody: {
         padding: 30,
@@ -118,17 +215,39 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginBottom: 15,
     },
-    benefitIcon: {
-        fontSize: 20,
-        color: '#4caf50',
-        fontWeight: 'bold',
-        marginRight: 15,
-        width: 30,
+    benefitIconContainer: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 12,
     },
     benefitText: {
-        fontSize: 16,
+        fontSize: 15,
         color: '#333',
         flex: 1,
+        fontWeight: '500',
+    },
+    modalTrialButton: {
+        marginTop: 20,
+        borderRadius: 12,
+        overflow: 'hidden',
+    },
+    modalTrialButtonGradient: {
+        paddingVertical: 16,
+        alignItems: 'center',
+        flexDirection: 'row',
+        justifyContent: 'center',
+    },
+    modalTrialButtonEmoji: {
+        fontSize: 20,
+        marginRight: 8,
+    },
+    modalTrialButtonText: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        color: '#fff',
     },
     modalUpgradeButton: {
         marginTop: 20,

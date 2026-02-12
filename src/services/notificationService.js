@@ -64,15 +64,18 @@ export async function requestPermission() {
 /** 🔥 Register FCM + send token to backend */
 export async function registerPushToken() {
     try {
+        // Check if Firebase messaging is available
+        if (!messaging || typeof messaging !== 'function') {
+            console.log('⚠️ Firebase messaging not available - skipping push notifications');
+            return false;
+        }
+
         const granted = await requestPermission();
 
         if (!granted) {
             console.log("❌ User did NOT grant notification permission");
-            Alert.alert(
-                "Notifications Disabled",
-                "Please enable notifications in Settings to receive important updates about your NEET preparation.",
-                [{ text: "OK" }]
-            );
+            // Don't show alert - just log it
+            console.log("ℹ️ Notifications disabled - user can enable later in settings");
             return false;
         }
 
@@ -146,7 +149,17 @@ export async function registerPushToken() {
         console.log("✅ Notification handlers registered");
         return true;
     } catch (error) {
+        // Handle specific Firebase errors gracefully
+        if (error.code === 'messaging/unknown' ||
+            error.message?.includes('SERVICE_NOT_AVAILABLE') ||
+            error.message?.includes('messaging/unknown')) {
+            console.log('⚠️ Firebase Cloud Messaging service not available - continuing without push notifications');
+            console.log('ℹ️ This is normal in development or if Firebase is not configured');
+            return false;
+        }
+
         console.error('❌ Error in registerPushToken:', error);
+        console.log('⚠️ Push notifications disabled - app will continue to work normally');
         return false;
     }
 }

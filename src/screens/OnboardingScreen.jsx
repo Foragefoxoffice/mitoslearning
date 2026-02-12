@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { View, Text, Image, TouchableOpacity, FlatList, Dimensions, StyleSheet } from 'react-native';
+import { View, Text, Image, TouchableOpacity, FlatList, Dimensions, StyleSheet, ScrollView } from 'react-native';
 
-const { width } = Dimensions.get('window');
+const { width, height: screenHeight } = Dimensions.get('window');
 
 const slides = [
   {
@@ -47,63 +47,35 @@ export default function OnboardingScreen({ navigation }) {
 
   const renderItem = ({ item }) => (
     <View style={[styles.slide, { width }]}>
-      {/* Logo at top */}
-      <View style={styles.logoContainer}>
-        <Image
-          source={require('../assets/logo.png')}
-          style={styles.logo}
-          resizeMode="contain"
-        />
-      </View>
-
-      {/* Illustration */}
-      <Image source={item.image} style={styles.image} resizeMode="contain" />
-
-      {/* Title and Subtitle */}
-      <View style={styles.textContainer}>
-        <Text style={styles.title}>{item.title}</Text>
-        <Text style={styles.subtitle}>{item.subtitle}</Text>
-      </View>
-
-      {/* Dots Indicator */}
-      <View style={styles.dotsContainer}>
-        {slides.map((_, i) => (
-          <View
-            key={i}
-            style={[
-              styles.dot,
-              {
-                width: i === currentIndex ? 24 : 8,
-                backgroundColor: i === currentIndex ? '#35095E' : '#D1D5DB'
-              },
-            ]}
+      <ScrollView
+        contentContainerStyle={styles.slideContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
+        {/* Logo at top */}
+        <View style={styles.logoContainer}>
+          <Image
+            source={require('../assets/logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
           />
-        ))}
-      </View>
+        </View>
 
-      {/* Buttons */}
-      <View style={styles.buttonContainer}>
-        <TouchableOpacity
-          style={styles.skipButton}
-          onPress={handleSkip}
-        >
-          <Text style={styles.skipText}>Skip</Text>
-        </TouchableOpacity>
+        {/* Illustration */}
+        <Image source={item.image} style={styles.image} resizeMode="contain" />
 
-        <TouchableOpacity
-          style={styles.nextButton}
-          onPress={handleNext}
-        >
-          <Text style={styles.nextText}>
-            {currentIndex === slides.length - 1 ? 'Get Started' : 'Next'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+        {/* Title and Subtitle */}
+        <View style={styles.textContainer}>
+          <Text style={styles.title}>{item.title}</Text>
+          <Text style={styles.subtitle}>{item.subtitle}</Text>
+        </View>
+      </ScrollView>
     </View>
   );
 
   return (
     <View style={styles.container}>
+      {/* Swipeable slide content */}
       <FlatList
         ref={flatListRef}
         data={slides}
@@ -113,7 +85,46 @@ export default function OnboardingScreen({ navigation }) {
         onScroll={handleScroll}
         renderItem={renderItem}
         keyExtractor={(item) => item.id}
+        style={styles.flatList}
       />
+
+      {/* Fixed bottom section - always visible */}
+      <View style={styles.bottomSection}>
+        {/* Dots Indicator */}
+        <View style={styles.dotsContainer}>
+          {slides.map((_, i) => (
+            <View
+              key={i}
+              style={[
+                styles.dot,
+                {
+                  width: i === currentIndex ? 24 : 8,
+                  backgroundColor: i === currentIndex ? '#35095E' : '#D1D5DB'
+                },
+              ]}
+            />
+          ))}
+        </View>
+
+        {/* Buttons */}
+        <View style={styles.buttonContainer}>
+          <TouchableOpacity
+            style={styles.skipButton}
+            onPress={handleSkip}
+          >
+            <Text style={styles.skipText}>Skip</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.nextButton}
+            onPress={handleNext}
+          >
+            <Text style={styles.nextText}>
+              {currentIndex === slides.length - 1 ? 'Get Started' : 'Next'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
     </View>
   );
 }
@@ -123,59 +134,74 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
+  flatList: {
+    flex: 1,
+  },
   slide: {
     flex: 1,
+  },
+  slideContent: {
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 40,
+    paddingTop: 40,
     paddingHorizontal: 20,
+    paddingBottom: 10,
+    flexGrow: 1,
   },
   logoContainer: {
-    marginTop: 20,
+    marginTop: 10,
     marginBottom: 10,
   },
   logo: {
-    width: 120,
-    height: 120,
+    width: 140,
+    height: 140,
   },
   image: {
-    height: 280,
+    height: screenHeight * 0.3,
     width: '100%',
-    marginVertical: 20,
+    marginVertical: 15,
   },
   textContainer: {
     alignItems: 'center',
     paddingHorizontal: 20,
   },
   title: {
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '800',
     color: '#35095E',
     textAlign: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: 15,
     color: '#6B7280',
     textAlign: 'center',
-    lineHeight: 24,
+    lineHeight: 22,
+  },
+  bottomSection: {
+    paddingBottom: 30,
+    paddingTop: 10,
+    backgroundColor: '#FFFFFF',
   },
   dotsContainer: {
     flexDirection: 'row',
-    marginVertical: 20,
+    justifyContent: 'center',
+    marginBottom: 20,
     gap: 6,
+    position: 'relative',
+    bottom: 120,
   },
   dot: {
     height: 8,
     borderRadius: 4,
-    transition: 'width 0.3s',
   },
   buttonContainer: {
     flexDirection: 'row',
     width: '100%',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 20,
+    position: 'absolute',
+    bottom: 100,
   },
   skipButton: {
     paddingVertical: 14,

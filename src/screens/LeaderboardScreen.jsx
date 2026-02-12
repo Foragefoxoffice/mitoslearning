@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { View, ScrollView, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fetchLeaderBoard } from "../utils/api";
 import LeaderboardRow from "../components/leaderboard/LeaderboardRow";
 import TopThreePodium from "../components/leaderboard/TopThreePodium";
@@ -23,6 +24,7 @@ export default function LeaderboardScreen({ navigation }) {
   const [list, setList] = useState([]);
   const [currentUserId, setCurrentUserId] = useState(null);
   const [visibleCount, setVisibleCount] = useState(10);
+  const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
 
   useEffect(() => {
     (async () => {
@@ -81,14 +83,63 @@ export default function LeaderboardScreen({ navigation }) {
         {/* Current User Rank (if not in top 3) */}
         {currentUserRank && currentUserRank.rank > 3 && (
           <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Icon name="person" size={18} color={COLORS.indigo} />
-              <Text style={styles.sectionTitle}>Your Rank</Text>
+            <Text style={styles.sectionTitle}>Your Rank</Text>
+
+            <View style={styles.userRankCard}>
+              <View style={styles.userRankRow}>
+                {/* Rank Circle */}
+                <View style={styles.rankCircle}>
+                  <Text style={styles.rankNumber}>{currentUserRank.rank}</Text>
+                </View>
+
+                {/* YOU Badge */}
+                <View style={styles.youBadge}>
+                  <Text style={styles.youText}>YOU</Text>
+                </View>
+
+                {/* Name */}
+                <Text style={styles.userName} numberOfLines={1}>
+                  {currentUserRank.name || "User"}
+                </Text>
+
+                {/* Points */}
+                <View style={styles.pointsBadge}>
+                  <Text style={styles.pointsValue}>{currentUserRank.totalScore}</Text>
+                  <Text style={styles.pointsLabel}>pts</Text>
+                </View>
+              </View>
+
+              <Text style={styles.rankSubtitle}>
+                Improve accuracy to climb faster
+              </Text>
+
+              <TouchableOpacity
+                style={styles.improveRankBtn}
+                onPress={() => navigation.navigate('UserAnalytics')}
+              >
+                <Text style={styles.improveRankBtnText}>See How to Improve Rank</Text>
+                <Icon name="chevron-forward" size={16} color="#fff" />
+              </TouchableOpacity>
             </View>
-            <LeaderboardRow
-              item={currentUserRank}
-              isCurrentUser={true}
-            />
+          </View>
+        )}
+
+        {/* Not Ranked - Info Card */}
+        {!currentUserRank && (
+          <View style={styles.section}>
+            <View style={[styles.userRankCard, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <Icon name="information-circle" size={28} color="#2563EB" />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 16, fontWeight: "700", color: "#1E40AF" }}>
+                    You are not ranked yet
+                  </Text>
+                  <Text style={{ fontSize: 13, color: "#1E3A8A", marginTop: 4 }}>
+                    Please attend a test to see your rank.
+                  </Text>
+                </View>
+              </View>
+            </View>
           </View>
         )}
 
@@ -120,7 +171,7 @@ export default function LeaderboardScreen({ navigation }) {
           </TouchableOpacity>
         )}
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 100 + insets.bottom }} />
       </ScrollView>
     </View>
   );
@@ -214,5 +265,89 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontWeight: "700",
     fontSize: 16,
+  },
+  userRankCard: {
+    marginTop: 12,
+    backgroundColor: "#FFF8E1", // Light amber/yellow background
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: "#FFB300", // Darker amber border
+    padding: 16,
+  },
+  userRankRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  rankCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: "#546E7A",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 8,
+    backgroundColor: "#fff",
+  },
+  rankNumber: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#37474F",
+  },
+  youBadge: {
+    backgroundColor: "#FFB300",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginRight: 10,
+  },
+  youText: {
+    color: "#fff",
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  userName: {
+    flex: 1,
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#263238",
+  },
+  pointsBadge: {
+    backgroundColor: "#E3F2FD",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  pointsValue: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#0288D1",
+  },
+  pointsLabel: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: "#0288D1",
+  },
+  rankSubtitle: {
+    fontSize: 13,
+    color: "#546E7A",
+    marginBottom: 16,
+    paddingLeft: 4,
+  },
+  improveRankBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FFB300",
+    paddingVertical: 12,
+    borderRadius: 25,
+    gap: 6,
+  },
+  improveRankBtnText: {
+    color: "#fff",
+    fontWeight: "700",
+    fontSize: 14,
   },
 });

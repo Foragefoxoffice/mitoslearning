@@ -12,6 +12,7 @@ import {
   SafeAreaView,
   StyleSheet,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import MathJax from "react-native-mathjax";
 import ImageViewing from "react-native-image-viewing";
 import Icon from "react-native-vector-icons/Ionicons";
@@ -30,6 +31,7 @@ export default function FavoriteQuestionsScreen({ navigation }) {
   const [expandedId, setExpandedId] = useState(null);
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
+  const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
 
   const [currentPage, setCurrentPage] = useState(1);
   const QUESTIONS_PER_PAGE = 5;
@@ -252,7 +254,7 @@ export default function FavoriteQuestionsScreen({ navigation }) {
         </View>
 
       )}
-      <View style={{ height: 80 }} />
+      <View style={{ height: 80 + insets.bottom }} />
     </SafeAreaView>
   );
 }

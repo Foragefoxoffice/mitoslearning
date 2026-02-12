@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, View, StatusBar, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import SystemNavigationBar from "react-native-system-navigation-bar";
 
 import OnboardingScreen from "./src/screens/OnboardingScreen";
 import WelcomeScreen from "./src/screens/WelcomeScreen";
@@ -39,12 +41,17 @@ import FreeMaterialsSubjectScreen from "./src/screens/FreeMaterialsSubjectScreen
 import FreeMaterialsChapterScreen from "./src/screens/FreeMaterialsChapterScreen";
 import FreeMaterialsListScreen from "./src/screens/FreeMaterialsListScreen";
 import PDFViewerScreen from "./src/screens/PDFViewerScreen";
+import NoApiScreen from "./src/screens/NoApiScreen";
 
 import messaging from "@react-native-firebase/messaging";
 import { registerPushToken } from "./src/services/notificationService";
 
 import UpdateChecker from "./src/utils/UpdateChecker";
 import UpdateModal from "./src/components/UpdateModal";
+import SystemSafeWrapper from "./src/components/SystemSafeWrapper";
+import { navigationRef } from "./src/navigation/RootNavigation";
+import RatingPopup from "./src/components/RatingPopup";
+import { preloadCache } from "./src/utils/cachePreloader";
 
 const Stack = createNativeStackNavigator();
 const MainStack = createNativeStackNavigator();
@@ -147,6 +154,17 @@ export default function App() {
     latestVersion: '',
   });
 
+  useEffect(() => {
+    if (Platform.OS === "android") {
+      // ✅ Make bottom system navigation WHITE (gesture + buttons)
+      SystemNavigationBar.setNavigationColor("#ffffff", false);
+
+      // ✅ Dark icons (back / home / recent)
+      SystemNavigationBar.setBarMode("dark");
+    }
+  }, []);
+
+
   // Check for mandatory updates on app launch
   useEffect(() => {
     const checkUpdate = async () => {
@@ -160,10 +178,13 @@ export default function App() {
     const checkAuthAndOnboarding = async () => {
       try {
         const token = await AsyncStorage.getItem("token");
+        console.log(token)
         const hasOnboarded = await AsyncStorage.getItem("hasOnboarded");
 
         if (token) {
           setInitialRoute("MainApp");
+          // ✅ Preload cache in background after login
+          preloadCache().catch(err => console.error('Cache preload error:', err));
         } else if (hasOnboarded) {
           setInitialRoute("Welcome");
         } else {
@@ -222,6 +243,7 @@ export default function App() {
           backgroundColor: "#fff",
         }}
       >
+        <StatusBar barStyle="dark-content" backgroundColor="#fff" />
         <ActivityIndicator size="large" color="#2563eb" />
       </View>
     );
@@ -233,31 +255,39 @@ export default function App() {
         <PaymentProvider>
           <PracticeProvider>
             <TestProvider>
-              <NavigationContainer>
-                <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={initialRoute}>
-                  <Stack.Screen name="Onboarding" component={OnboardingScreen} />
-                  <Stack.Screen name="Welcome" component={WelcomeScreen} />
-                  <Stack.Screen name="Login" component={LoginScreen} />
-                  <Stack.Screen name="OtpScreen" component={OtpScreen} />
-                  <Stack.Screen name="RegistrationScreen" component={RegistrationScreen} />
-                  {/* ✅ Subscription Screen (Root Level) */}
-                  <Stack.Screen
-                    name="Subscription"
-                    component={SubscriptionScreen}
-                    options={{ headerShown: false }}
-                  />
+              <SafeAreaProvider>
+                <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+                <NavigationContainer ref={navigationRef}>
+                  <SystemSafeWrapper>
+                    <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={initialRoute}>
+                      <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+                      <Stack.Screen name="Welcome" component={WelcomeScreen} />
+                      <Stack.Screen name="Login" component={LoginScreen} />
+                      <Stack.Screen name="OtpScreen" component={OtpScreen} />
+                      <Stack.Screen name="RegistrationScreen" component={RegistrationScreen} />
+                      <Stack.Screen name="NoApi" component={NoApiScreen} />
+                      {/* ✅ Subscription Screen (Root Level) */}
 
-                  {/* ✅ All authenticated screens here */}
-                  <Stack.Screen name="MainApp">
-                    {() => (
-                      <SubscriptionGuard>
-                        <MainAppStack />
-                      </SubscriptionGuard>
-                    )}
-                  </Stack.Screen>
-                </Stack.Navigator>
-              </NavigationContainer>
+                      <Stack.Screen
+                        name="Subscription"
+                        component={SubscriptionScreen}
+                        options={{ headerShown: false }}
+                      />
 
+                      {/* ✅ All authenticated screens here */}
+                      <Stack.Screen name="MainApp">
+                        {() => (
+                          <SubscriptionGuard>
+                            <SystemSafeWrapper>
+                              <MainAppStack />
+                            </SystemSafeWrapper>
+                          </SubscriptionGuard>
+                        )}
+                      </Stack.Screen>
+                    </Stack.Navigator>
+                  </SystemSafeWrapper>
+                </NavigationContainer>
+              </SafeAreaProvider>
               {/* Mandatory Update Modal - Blocks app until user updates */}
               <UpdateModal
                 visible={updateInfo.needsUpdate}
@@ -265,6 +295,8 @@ export default function App() {
                 latestVersion={updateInfo.latestVersion}
                 onUpdate={() => UpdateChecker.openPlayStore()}
               />
+              {/* Rating Popup - Shows after 5 app opens */}
+              <RatingPopup />
             </TestProvider>
           </PracticeProvider>
         </PaymentProvider>

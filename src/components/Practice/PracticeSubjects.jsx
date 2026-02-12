@@ -187,7 +187,7 @@ export default function PracticeSubjects() {
                 <Text
                   style={[styles.buttonText, { color: style.textColor || "#000" }]}
                 >
-                  Attempt by Chapter
+                  Practice Chapter Wise
                 </Text>
               )}
             </TouchableOpacity>

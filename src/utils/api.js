@@ -3,6 +3,9 @@ import axios from "axios";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Buffer } from "buffer";
 import { navigationRef } from "../navigation/RootNavigation";
+import { API_BASE_URL } from "../config";
+import { getCache, setCache, isCacheValid, CACHE_CONFIG } from "./cache";
+export { isCacheValid };
 
 /** =======================
  *  POLYFILLS
@@ -18,7 +21,7 @@ if (typeof global.btoa !== "function") {
  *  AXIOS INSTANCE + CONFIG
  *  ======================= */
 const API = axios.create({
-  baseURL: "https://mitoslearning.in/api",
+  baseURL: API_BASE_URL,
 });
 const REFRESH_URL = "/auth/refresh";
 
@@ -43,19 +46,21 @@ const storage = {
 };
 
 /** =======================
- *  SIMPLE IN-MEMORY CACHE
+ *  PERSISTENT CACHE WITH ASYNCSTORAGE
  *  ======================= */
-const apiCache = new Map();
-const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
-
-const fetchWithCache = async (key, fetcher) => {
-  const cached = apiCache.get(key);
-  if (cached && (Date.now() - cached.timestamp < CACHE_TTL)) {
-    // console.log(`🚀 Serving ${key} from cache`);
-    return cached.data;
+const fetchWithCache = async (key, fetcher, ttl = CACHE_CONFIG.DEFAULT) => {
+  // Try to get from cache first
+  const cached = await getCache(key);
+  if (cached !== null) {
+    return cached;
   }
+
+  // Cache miss - fetch from API
   const data = await fetcher();
-  apiCache.set(key, { data, timestamp: Date.now() });
+
+  // Store in cache for next time
+  await setCache(key, data, ttl);
+
   return data;
 };
 
@@ -122,6 +127,13 @@ export async function setTokens(accessToken, refreshToken, extra = {}) {
 }
 
 export async function logout() {
+  // Clear FCM token from backend before clearing auth
+  try {
+    await API.post("/users/clear-fcm-token");
+  } catch (e) {
+    // Ignore - token/network may already be invalid
+  }
+
   clearRefreshTimer();
   await storage.set("token", "");
   await storage.set("refreshToken", "");
@@ -177,15 +189,35 @@ API.interceptors.request.use(
     if (t) config.headers.Authorization = `Bearer ${t}`;
     return config;
   },
-  (error) => Promise.reject(error)
+  (error) => {
+    // Handle request errors (e.g. network irrelevant)
+    return Promise.reject(error);
+  }
 );
 
 API.interceptors.response.use(
   (res) => res,
   async (error) => {
     const { config, response } = error;
+
+    // ✅ Handle Network Errors (No response received)
+    if (!response && error.code === "ERR_NETWORK") {
+      if (navigationRef.isReady()) {
+        navigationRef.navigate("NoApi");
+      }
+      return Promise.reject(error);
+    }
+
     if (!response) return Promise.reject(error);
     if (config.__isRetry) return Promise.reject(error);
+
+    // ✅ Handle 502/504 Server Errors (prevent crash)
+    if (response.status >= 500) {
+      if (navigationRef.isReady()) {
+        navigationRef.navigate("NoApi");
+      }
+      return Promise.reject(error);
+    }
 
     if (response.status === 401 || response.status === 403) {
       try {
@@ -304,35 +336,43 @@ export const isLoggedIn = async () => !!(await storage.get("token"));
  *  API CALLS
  *  ======================= */
 // Subjects / Portions
-// Subjects / Portions
 export const fetchSubjects = () =>
-  fetchWithCache("subjects", async () => (await API.get("/subjects")).data);
+  fetchWithCache("subjects", async () => (await API.get("/subjects")).data, CACHE_CONFIG.SUBJECTS);
 
 export const fetchPortions = () =>
-  fetchWithCache("portions", async () => (await API.get("/portions")).data);
-export const fetchSubjectsByPortions = async (portionId) =>
-  (await API.get(`/subjects/subject/${portionId}`)).data;
+  fetchWithCache("portions", async () => (await API.get("/portions")).data, CACHE_CONFIG.PORTIONS);
+export const fetchSubjectsByPortions = (portionId) =>
+  fetchWithCache(`subjects_portion_${portionId}`, async () => (await API.get(`/subjects/subject/${portionId}`)).data, CACHE_CONFIG.SUBJECTS);
 
 // Chapters / Topics
 export const fetchChaptersBySubject = (subjectId) =>
-  fetchWithCache(`chapters_${subjectId}`, async () => (await API.get(`/chapters/chapter/${subjectId}`)).data);
-export const fetchChapter = async (chapterId) =>
-  (await API.get(`/chapters/chapter/${chapterId}`)).data;
-export const fetchChapterTopics = async (chapterId) =>
-  (await API.get(`/topics/chapter/${chapterId}`)).data;
+  fetchWithCache(`chapters_${subjectId}`, async () => (await API.get(`/chapters/chapter/${subjectId}`)).data, CACHE_CONFIG.CHAPTERS);
+export const fetchChaptersBySubjectWithCounts = (subjectId) =>
+  fetchWithCache(`chapters_counts_${subjectId}`, async () => (await API.get(`/chapters/chapters-with-counts/${subjectId}`)).data, CACHE_CONFIG.CHAPTERS);
+export const fetchChapter = (chapterId) =>
+  fetchWithCache(`chapter_${chapterId}`, async () => (await API.get(`/chapters/chapter/${chapterId}`)).data, CACHE_CONFIG.CHAPTERS);
+export const fetchChapterTopics = (chapterId) =>
+  fetchWithCache(`chapter_topics_${chapterId}`, async () => (await API.get(`/topics/chapter/${chapterId}`)).data, CACHE_CONFIG.TOPICS);
 export const fetchTopicsWithPDF = (chapterId) =>
-  API.get(`/pdf/chapters/${chapterId}/topics-with-topic-pdfs`);
-export const fetchTopics = (chapterId) => API.get(`/topics/topic/${chapterId}`);
-export const fetchQuestionType = () => API.get("/question-types");
+  fetchWithCache(`topics_with_pdf_${chapterId}`, async () => (await API.get(`/pdf/chapters/${chapterId}/topics-with-topic-pdfs`)).data, CACHE_CONFIG.TOPICS);
+export const fetchTopics = (chapterId) =>
+  fetchWithCache(`topics_${chapterId}`, async () => (await API.get(`/topics/topic/${chapterId}`)).data, CACHE_CONFIG.TOPICS);
+export const fetchTopicsByChapterWithCounts = (chapterId) =>
+  fetchWithCache(`topics_counts_${chapterId}`, async () => (await API.get(`/topics/by-chapter-with-counts/${chapterId}`)).data, CACHE_CONFIG.TOPICS);
+export const fetchQuestionType = () =>
+  fetchWithCache("question_types", async () => (await API.get("/question-types")).data, CACHE_CONFIG.QUESTION_TYPES);
+export const fetchQuestionTypesByChapterWithCounts = (chapterId) =>
+  fetchWithCache(`question_types_chapter_${chapterId}`, async () => (await API.get(`/question-types/by-chapter/${chapterId}`)).data, CACHE_CONFIG.QUESTION_TYPES);
 
-// Questions
+// Questions - DO NOT CACHE (too large, 20,000+ items would overflow storage)
 export const fetchQuestionBychapter = (chapterId) =>
   API.get(`/questions/chapter/${chapterId}`);
 export const fetchQuestionByTopic = (topicId) =>
   API.get(`/questions/topic/${topicId}`);
 export const fetchQuestionByType = (typeId) =>
   API.get(`/questions/topic/${typeId}`);
-export const fetchQuestion = (topicId) => API.get(`/questions?topicId=${topicId}`);
+export const fetchQuestion = (topicId) =>
+  API.get(`/questions?topicId=${topicId}`);
 
 export const fetchQuestions = (topics) => {
   const topicIds = topics.join(",");
@@ -359,8 +399,9 @@ export const getQuestionsBySubjectAndChapterId = (subjectId, chapterId) =>
     `/questions/by-subject-and-chapter-id?subjectId=${subjectId}&chapterId=${chapterId}`
   );
 
-// Full test
-export const fetchFullTestQuestion = () => API.get(`/questions/fulltest`);
+// Full test - DO NOT CACHE (too large, would overflow storage)
+export const fetchFullTestQuestion = () =>
+  API.get(`/questions/fulltest`);
 export const fetchFullTestByPortion = (portionId) =>
   API.get(`/questions/portion/${portionId}`);
 export const fetchFullTestBySubject = (portionId, subjectId) =>
@@ -455,29 +496,24 @@ export const fetchTopicPdfs = async (topicId) => {
 // Get all free materials by subject
 // Get all free materials by subject
 export const fetchFreeMaterialsBySubject = async (subjectId) => {
-  return fetchWithCache(`free_materials_subject_${subjectId}`, async () => {
-    try {
-      const { data } = await API.get(`/freematerials/subject/${subjectId}`);
-      return data;
-    } catch (error) {
-      console.error("Error fetching free materials by subject:", error);
-      throw error;
-    }
-  });
+  try {
+    const { data } = await API.get(`/freematerials/subject/${subjectId}`);
+    return data;
+  } catch (error) {
+    console.error("Error fetching free materials by subject:", error);
+    throw error;
+  }
 };
 
 // Get all free materials by chapter
-// Get all free materials by chapter
 export const fetchFreeMaterialsByChapter = async (chapterId) => {
-  return fetchWithCache(`free_materials_chapter_${chapterId}`, async () => {
-    try {
-      const { data } = await API.get(`/freematerials/chapter/${chapterId}`);
-      return data;
-    } catch (error) {
-      console.error("Error fetching free materials by chapter:", error);
-      throw error;
-    }
-  });
+  try {
+    const { data } = await API.get(`/freematerials/chapter/${chapterId}`);
+    return data;
+  } catch (error) {
+    console.error("Error fetching free materials by chapter:", error);
+    throw error;
+  }
 };
 
 /** =======================
@@ -492,6 +528,16 @@ export const saveFcmToken = async (fcmToken) => {
   } catch (error) {
     console.error("Error saving FCM token:", error);
     throw error;
+  }
+};
+
+// Clear FCM token on logout
+export const clearFcmToken = async () => {
+  try {
+    const { data } = await API.post("/users/clear-fcm-token");
+    return data;
+  } catch (error) {
+    console.error("Error clearing FCM token:", error);
   }
 };
 
@@ -601,6 +647,17 @@ export const startFreeTrial = async () => {
   }
 };
 
+// ⭐ Get active NEET plans (dynamic from database)
+export const getActivePlans = async (platform = 'ANDROID') => {
+  try {
+    const { data } = await API.get(`/subscription/plans?platform=${platform}`);
+    return data;
+  } catch (error) {
+    console.error("Error fetching active plans:", error);
+    throw error;
+  }
+};
+
 // ⭐ Validate subscription status
 export const validateSubscription = async () => {
   try {
@@ -664,6 +721,7 @@ export const uploadProfileImage = async (userId, imageUri) => {
 };
 
 // Banners
-export const fetchBanners = async () => (await API.get("/banners")).data;
+export const fetchBanners = async () =>
+  (await API.get("/banners")).data;
 
 export default API;

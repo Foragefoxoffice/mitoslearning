@@ -13,6 +13,7 @@ import {
   StyleSheet,
   SafeAreaView,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { Dropdown } from 'react-native-element-dropdown';
 import { useNavigation } from '@react-navigation/native';
@@ -42,6 +43,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export default function TestScreen() {
   const navigation = useNavigation();
   const { testData } = useContext(TestContext);
+  const insets = useSafeAreaInsets();
+
+  // Adaptive bottom spacing for navigation bar
+  const bottomSpacing = insets.bottom > 0 ? insets.bottom + 5 : 25;
 
   const [loading, setLoading] = useState(true);
   const [questions, setQuestions] = useState([]);
@@ -87,6 +92,12 @@ export default function TestScreen() {
   // ✅ Software Back Button (Header) - Intercept navigation
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (e) => {
+
+      // ✅ Allow free exit after submission
+      if (viewAnswersMode || showResults) {
+        return;
+      }
+
       e.preventDefault();
 
       Alert.alert(
@@ -104,7 +115,8 @@ export default function TestScreen() {
     });
 
     return unsubscribe;
-  }, [navigation]);
+  }, [navigation, viewAnswersMode, showResults]);
+
 
   useEffect(() => {
     const loadQuestions = async () => {
@@ -138,10 +150,11 @@ export default function TestScreen() {
             res = [];
         }
 
-        const data = Array.isArray(res?.data)
-          ? res.data
-          : Array.isArray(res)
-            ? res
+        // Handle both cached (direct data) and non-cached (res.data) responses
+        const data = Array.isArray(res)
+          ? res
+          : Array.isArray(res?.data)
+            ? res.data
             : [];
 
         /* ✅ FORMAT QUESTIONS with rawSubject + cleanSubject */
@@ -525,7 +538,9 @@ export default function TestScreen() {
         resultsByChapter,
         resultsByType,
       });
+      setViewAnswersMode(true);   // 🔒 Lock test
       setShowResults(true);
+
     } catch (error) {
       console.error('Result upload error:', error);
       Alert.alert('Error', 'Failed to save results.');
@@ -579,53 +594,55 @@ export default function TestScreen() {
   /* --------------------------- RESULTS --------------------------- */
   if (showResults) {
     return (
-      <TestResults
-        calculateScore={() =>
-          filteredQuestions.reduce(
-            (acc, q) =>
-              acc +
-              (userAnswers[q.id]
-                ? userAnswers[q.id] === q.correctOption
-                  ? 4
-                  : -1
-                : 0),
-            0,
-          )
-        }
-        totalMarks={filteredQuestions.length * 4}
-        totalTime={filteredQuestions.length * 60}
-        timeLeft={timeLeft}
-        formatTime={formatTime}
-        userAnswers={userAnswers}
-        questions={filteredQuestions}
-        calculateCorrectAnswers={() =>
-          filteredQuestions.filter(q => userAnswers[q.id] === q.correctOption)
-            .length
-        }
-        calculateWrongAnswers={() =>
-          filteredQuestions.filter(
-            q => userAnswers[q.id] && userAnswers[q.id] !== q.correctOption,
-          ).length
-        }
-        calculateAccuracy={() => {
-          const attempted = Object.keys(userAnswers).length;
-          const correct = filteredQuestions.filter(
-            q => userAnswers[q.id] === q.correctOption,
-          ).length;
-          return attempted === 0 ? 0 : Math.round((correct / attempted) * 100);
-        }}
-        resultsBySubject={finalResults.resultsBySubject}
-        resultsByType={finalResults.resultsByType}
-        onShowAnswers={() => {
-          setShowFinishConfirm(false);
-          setShowResults(false);
-          setViewAnswersMode(true);
-          setCurrentIndex(0); // Start from first question
-        }}
-        onGoBack={() => navigation.goBack()}
-      />
+      <View style={{ flex: 1 }}>
+        <TestResults
+          calculateScore={() =>
+            filteredQuestions.reduce(
+              (acc, q) =>
+                acc +
+                (userAnswers[q.id]
+                  ? userAnswers[q.id] === q.correctOption
+                    ? 4
+                    : -1
+                  : 0),
+              0,
+            )
+          }
+          totalMarks={filteredQuestions.length * 4}
+          totalTime={filteredQuestions.length * 60}
+          timeLeft={timeLeft}
+          formatTime={formatTime}
+          userAnswers={userAnswers}
+          questions={filteredQuestions}
+          calculateCorrectAnswers={() =>
+            filteredQuestions.filter(q => userAnswers[q.id] === q.correctOption)
+              .length
+          }
+          calculateWrongAnswers={() =>
+            filteredQuestions.filter(
+              q => userAnswers[q.id] && userAnswers[q.id] !== q.correctOption,
+            ).length
+          }
+          calculateAccuracy={() => {
+            const attempted = Object.keys(userAnswers).length;
+            const correct = filteredQuestions.filter(
+              q => userAnswers[q.id] === q.correctOption,
+            ).length;
+            return attempted === 0 ? 0 : Math.round((correct / attempted) * 100);
+          }}
+          resultsBySubject={finalResults.resultsBySubject}
+          resultsByType={finalResults.resultsByType}
+          onShowAnswers={() => {
+            setShowResults(false);
+            setViewAnswersMode(true);
+            setCurrentIndex(0);
+          }}
+          onGoBack={() => navigation.goBack()}
+        />
+      </View>
     );
   }
+
 
   /* --------------------------- MAIN TEST SCREEN --------------------------- */
   return (
@@ -715,20 +732,22 @@ export default function TestScreen() {
         />
       </ScrollView>
 
-      <View style={styles.nav_con}>
-        <TestNavigation
-          currentQuestionIndex={currentIndex}
-          filteredQuestions={filteredQuestions}
-          handlePrevious={handlePrevious}
-          handleNext={handleNext}
-          toggleMarkAsReview={toggleMark}
-          markedQuestions={marked}
-          question={current}
-          viewAnswersMode={viewAnswersMode}
-          hasNextSubject={hasNextSubject()} // ✅ Pass this prop
-          onFinish={() => !viewAnswersMode && setShowFinishConfirm(true)}
-          isFinish={!activeSubject && currentIndex === filteredQuestions.length - 1}
-        />
+      <View style={[styles.nav_con, styles.nav_con_bg, { paddingBottom: bottomSpacing }]}>
+        <View style={styles.nav_con_bar}>
+          <TestNavigation
+            currentQuestionIndex={currentIndex}
+            filteredQuestions={filteredQuestions}
+            handlePrevious={handlePrevious}
+            handleNext={handleNext}
+            toggleMarkAsReview={toggleMark}
+            markedQuestions={marked}
+            question={current}
+            viewAnswersMode={viewAnswersMode}
+            hasNextSubject={hasNextSubject()} // ✅ Pass this prop
+            onFinish={() => !viewAnswersMode && setShowFinishConfirm(true)}
+            isFinish={!activeSubject && currentIndex === filteredQuestions.length - 1}
+          />
+        </View>
       </View>
 
       {/* ✅ Navigation modal */}
@@ -863,33 +882,52 @@ export default function TestScreen() {
       )}
 
       {/* ✅ Submit confirm modal */}
-      <Modal visible={showFinishConfirm} transparent animationType="fade">
+      <Modal visible={showFinishConfirm && !viewAnswersMode} transparent animationType="fade">
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalBox, { height: '20%' }]}>
-            <Text style={styles.modalTitle}>Submit Test</Text>
+          <View style={[styles.modalBox, { width: '85%', maxHeight: undefined, padding: 24, paddingBottom: 24 }]}>
+            <Text style={{
+              fontSize: 20,
+              fontWeight: '700',
+              textAlign: 'center',
+              marginBottom: 12,
+              color: '#000'
+            }}>Submit Test</Text>
 
-            <Text style={{ textAlign: 'center', marginBottom: 14, color: '#000' }}>
+            <Text style={{
+              textAlign: 'center',
+              marginBottom: 24,
+              fontSize: 15,
+              color: '#4B5563',
+              lineHeight: 22
+            }}>
               Are you sure you want to submit the test?
             </Text>
 
-            <View
-              style={{ flexDirection: 'row', justifyContent: 'space-between' }}
-            >
+            <View style={{ flexDirection: 'row', gap: 12 }}>
               <TouchableOpacity
                 onPress={() => setShowFinishConfirm(false)}
-                style={[styles.navBtn, { flex: 0.48, color: '#000' }]}
+                style={{
+                  flex: 1,
+                  backgroundColor: '#E5E7EB',
+                  paddingVertical: 14,
+                  borderRadius: 12,
+                  alignItems: 'center'
+                }}
               >
-                <Text style={{ fontWeight: '700' }}>Cancel</Text>
+                <Text style={{ fontWeight: '700', color: '#374151', fontSize: 16 }}>Cancel</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 onPress={handleFinish}
-                style={[
-                  styles.navBtn,
-                  { backgroundColor: '#22C55E', flex: 0.48 },
-                ]}
+                style={{
+                  flex: 1,
+                  backgroundColor: '#22C55E',
+                  paddingVertical: 14,
+                  borderRadius: 12,
+                  alignItems: 'center'
+                }}
               >
-                <Text style={{ color: '#fff', fontWeight: '700' }}>Submit</Text>
+                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>Submit</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -963,7 +1001,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
 
-  content: { padding: 12, paddingBottom: 80 },
+  content: { padding: 12, paddingBottom: 120 },
 
   modalOverlay: {
     flex: 1,
@@ -1043,6 +1081,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 0,
     width: '100%',
-    backgroundColor: '#693f86',
+  },
+  nav_con_bg: {
+    backgroundColor: '#693f86', // ✅ Matched with nav bar color
+  },
+  nav_con_bar: {
+    backgroundColor: '#693f86', // Purple navigation bar
   },
 });
