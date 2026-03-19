@@ -8,9 +8,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import HomeScreen from "../screens/HomeScreen";
 import UserAnalyticsScreen from "../screens/UserAnalyticsScreen";
 import LeaderboardScreen from "../screens/LeaderboardScreen";
-import UserSettingsScreen from "../screens/UserSettingsScreen";
-import FavoriteQuestionsScreen from "../screens/FavoriteQuestionsScreen";
 import FreeMaterialsSubjectScreen from "../screens/FreeMaterialsSubjectScreen";
+import MyTestsScreen from "../screens/MyTestsScreen";
+import ErrorBookScreen from "../screens/ErrorBookScreen";
 
 const Tab = createBottomTabNavigator();
 
@@ -19,8 +19,9 @@ const TAB_ROUTES = [
   { name: "Home", icon: "home", component: HomeScreen },
   { name: "Materials", icon: "book", component: FreeMaterialsSubjectScreen },
   { name: "Analytics", icon: "bar-chart", component: UserAnalyticsScreen },
+  { name: "MyTests", icon: "clipboard", component: MyTestsScreen },
+  { name: "ErrorBook", icon: "alert-circle", component: ErrorBookScreen },
   { name: "Leaderboard", icon: "trophy", component: LeaderboardScreen },
-  { name: "FavoriteQuestions", icon: "heart", component: FavoriteQuestionsScreen },
 ];
 
 export default function BottomTabs() {

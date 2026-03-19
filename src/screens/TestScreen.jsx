@@ -42,8 +42,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function TestScreen() {
   const navigation = useNavigation();
-  const { testData } = useContext(TestContext);
+  const { testData, savedTestData, setSavedTestData } = useContext(TestContext);
   const insets = useSafeAreaInsets();
+  const [testNameForSave, setTestNameForSave] = useState(null);
 
   // Adaptive bottom spacing for navigation bar
   const bottomSpacing = insets.bottom > 0 ? insets.bottom + 5 : 25;
@@ -123,10 +124,73 @@ export default function TestScreen() {
       try {
         setLoading(true);
 
+        // ── Replay / View-Answers mode (from My Tests) ──────────────────────
+        if (savedTestData?.questions?.length > 0) {
+          const {
+            questions: savedQs,
+            mode,
+            userAnswers: savedAnswers,
+            testName,
+            resultsBySubject,
+            resultsByType,
+          } = savedTestData;
+          setSavedTestData(null); // clear context immediately
+
+          setTestNameForSave(testName || 'custom-test');
+          setQuestions(savedQs);
+
+          const subjectList = [...new Set(savedQs.map(q => q.subject))].sort((a, b) => {
+            const order = ['Physics', 'Chemistry', 'Biology'];
+            const ia = order.indexOf(a), ib = order.indexOf(b);
+            if (ia !== -1 && ib !== -1) return ia - ib;
+            if (ia !== -1) return -1;
+            if (ib !== -1) return 1;
+            return a.localeCompare(b);
+          });
+          setSubjects(subjectList);
+          setActiveSubject(null);
+          setTimeLeft(savedQs.length * 60);
+
+          const parseTimeToSeconds = (str) => {
+            if (!str) return 0;
+            const parts = str.split(':').map(Number);
+            if (parts.length === 2) return parts[0] * 60 + parts[1];
+            return 0;
+          };
+
+          if (mode === 'view-answers') {
+            setUserAnswers(savedAnswers || {});
+            setViewAnswersMode(true);
+            setShowResults(true); // ✅ Show summary screen first
+            setFinalResults({
+              resultsBySubject: resultsBySubject || {},
+              resultsByType: resultsByType || {},
+              resultsByChapter: {},
+            });
+            const visitedMap = {};
+            savedQs.forEach(q => { visitedMap[q.id] = true; });
+            setVisited(visitedMap);
+            
+            const totalSec = savedQs.length * 60;
+            const takenSec = parseTimeToSeconds(savedTestData.timeTaken);
+            setTimeLeft(Math.max(0, totalSec - takenSec));
+          } else {
+            // reattempt — fresh start with same questions
+            if (savedQs[0]?.id) setVisited({ [savedQs[0].id]: true });
+            setTimeLeft(savedQs.length * 60);
+          }
+
+          setLoading(false);
+          return;
+        }
+        // ────────────────────────────────────────────────────────────────────
+
         if (!testData) {
           Alert.alert('Error', 'Test configuration missing.');
           return;
         }
+
+        setTestNameForSave(testData.testname);
 
         let res;
         switch (testData.testname) {
@@ -517,6 +581,12 @@ export default function TestScreen() {
         }
       });
 
+      const responses = filteredQuestions.map(q => ({
+        ...q, // Include full question data
+        userOption: userAnswers[q.id] || null,
+        isCorrect: userAnswers[q.id] === q.correctOption,
+      }));
+
       const resultData = {
         score: calculateScore(),
         totalMarks: filteredQuestions.length * 4,
@@ -529,10 +599,38 @@ export default function TestScreen() {
         resultsBySubject,
         resultsByChapter,
         resultsByType,
+        responses,
       };
 
       await submitTestResult(resultData);
       console.log('✅ Test results submitted:', resultData);
+
+      // Save to AsyncStorage for My Tests history
+      const testRecord = {
+        id: Date.now(),
+        date: new Date().toISOString(),
+        testName: testNameForSave || testData?.testname || 'custom-test',
+        questions: filteredQuestions,
+        userAnswers,
+        score: resultData.score,
+        totalMarks: resultData.totalMarks,
+        correct: resultData.correct,
+        wrong: resultData.wrong,
+        unanswered: resultData.unanswered,
+        accuracy: resultData.accuracy,
+        timeTaken: resultData.totalTimeTaken,
+        resultsBySubject,
+        resultsByType,
+      };
+      try {
+        const existing = await AsyncStorage.getItem('myTests');
+        const tests = existing ? JSON.parse(existing) : [];
+        tests.unshift(testRecord);
+        await AsyncStorage.setItem('myTests', JSON.stringify(tests.slice(0, 20)));
+      } catch (storageErr) {
+        console.error('Failed to save test history:', storageErr);
+      }
+
       setFinalResults({
         resultsBySubject,
         resultsByChapter,

@@ -213,6 +213,13 @@ export default function AppHeader({ onNotificationPress }) {
           )}
 
           <TouchableOpacity
+            onPress={() => navigation.navigate('FavoriteQuestions')}
+            style={styles.bellContainer}
+          >
+            <Icon name="heart-outline" size={24} color="#000" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
             onPress={handleNotificationPress}
             style={styles.bellContainer}
           >

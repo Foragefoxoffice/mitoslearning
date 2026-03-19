@@ -152,6 +152,47 @@ export default function TestSetupScreen() {
           Evaluate your NEET readiness with structured tests
         </Text>
       </View>
+
+      {/* Test Series Entry */}
+      <TouchableOpacity
+        style={styles.testSeriesCard}
+        onPress={() => navigation.navigate('TestSeriesPackages')}
+        activeOpacity={0.85}
+      >
+        <View style={styles.testSeriesLeft}>
+          <View style={styles.testSeriesIcon}>
+            <Icon name="document-text" size={22} color="#693f86" />
+          </View>
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={styles.testSeriesTitle}>Test Series</Text>
+              <View style={styles.testSeriesBadge}>
+                <Text style={styles.testSeriesBadgeText}>NEW</Text>
+              </View>
+            </View>
+            <Text style={styles.testSeriesSub}>Full 180Q NEET mock tests with analysis</Text>
+          </View>
+        </View>
+        <Icon name="chevron-forward" size={20} color="#693f86" />
+      </TouchableOpacity>
+
+      {/* Error Book Entry */}
+      <TouchableOpacity
+        style={styles.errorBookCard}
+        onPress={() => navigation.navigate('ErrorBook')}
+        activeOpacity={0.85}
+      >
+        <View style={styles.errorBookLeft}>
+          <View style={styles.errorBookIcon}>
+            <Icon name="book" size={22} color="#EF4444" />
+          </View>
+          <View>
+            <Text style={styles.errorBookTitle}>Error Book</Text>
+            <Text style={styles.errorBookSub}>Practice your wrong answers by chapter & topic</Text>
+          </View>
+        </View>
+        <Icon name="chevron-forward" size={20} color="#EF4444" />
+      </TouchableOpacity>
       {/* Card 1: 11th Custom Chapter Test */}
       {portions.find(p => p.name.toLowerCase().includes('11')) && (
         <View style={[styles.card, { backgroundColor: '#B57170' }]}>
@@ -433,5 +474,95 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#1e3a8a',
     fontWeight: '500',
+  },
+  testSeriesCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F5F3FF',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1.5,
+    borderColor: '#DDD6FE',
+    shadowColor: '#693f86',
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  testSeriesLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  testSeriesIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: '#EDE9FE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  testSeriesTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#4C1D95',
+  },
+  testSeriesBadge: {
+    backgroundColor: '#693f86',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  testSeriesBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#fff',
+    letterSpacing: 0.5,
+  },
+  testSeriesSub: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2,
+  },
+  errorBookCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFF5F5',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1.5,
+    borderColor: '#FECACA',
+    shadowColor: '#EF4444',
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  errorBookLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  errorBookIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  errorBookTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#B91C1C',
+  },
+  errorBookSub: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2,
   },
 });

@@ -31,6 +31,7 @@ import NewsListScreen from "./src/screens/NewsListScreen";
 import NewsDetailScreen from "./src/screens/NewsDetailScreen";
 
 import FavoriteQuestionsScreen from "./src/screens/FavoriteQuestionsScreen";
+import MyTestsScreen from "./src/screens/MyTestsScreen";
 import { PracticeProvider } from "./src/contexts/PracticeContext";
 import { TestProvider } from "./src/contexts/TestContext";
 import { PaymentProvider } from "./src/contexts/PaymentContext";
@@ -42,6 +43,12 @@ import FreeMaterialsChapterScreen from "./src/screens/FreeMaterialsChapterScreen
 import FreeMaterialsListScreen from "./src/screens/FreeMaterialsListScreen";
 import PDFViewerScreen from "./src/screens/PDFViewerScreen";
 import NoApiScreen from "./src/screens/NoApiScreen";
+import ErrorBookScreen from "./src/screens/ErrorBookScreen";
+import TestSeriesPackagesScreen from "./src/screens/TestSeriesPackagesScreen";
+import TestSeriesTestsScreen from "./src/screens/TestSeriesTestsScreen";
+import TestSeriesTestScreen from "./src/screens/TestSeriesTestScreen";
+import TestSeriesPaymentScreen from "./src/screens/TestSeriesPaymentScreen";
+import TestSeriesResultDetailScreen from "./src/screens/TestSeriesResultDetailScreen";
 
 import messaging from "@react-native-firebase/messaging";
 import { registerPushToken } from "./src/services/notificationService";
@@ -86,6 +93,13 @@ function MainAppStack() {
       <MainStack.Screen name="NewsList" component={NewsListScreen} />
       <MainStack.Screen name="NewsDetail" component={NewsDetailScreen} />
       <MainStack.Screen name="FavoriteQuestions" component={FavoriteQuestionsScreen} />
+      <MainStack.Screen name="MyTests" component={MyTestsScreen} />
+      <MainStack.Screen name="ErrorBook" component={ErrorBookScreen} />
+      <MainStack.Screen name="TestSeriesPackages" component={TestSeriesPackagesScreen} />
+      <MainStack.Screen name="TestSeriesTests" component={TestSeriesTestsScreen} />
+      <MainStack.Screen name="TestSeriesTest" component={TestSeriesTestScreen} />
+      <MainStack.Screen name="TestSeriesPayment" component={TestSeriesPaymentScreen} />
+      <MainStack.Screen name="TestSeriesResultDetail" component={TestSeriesResultDetailScreen} />
 
       <MainStack.Screen name="PracticeChapters" component={PracticeChapters} />
       <MainStack.Screen name="StudyChapters" component={StudyChaptersScreen} />

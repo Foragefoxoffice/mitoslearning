@@ -430,6 +430,19 @@ export const fetchResultByUser = (userId) => API.get(`/tests/${userId}`);
 export const fetchLeaderBoard = async () =>
   (await API.get(`/tests/leaders`)).data;
 
+export const getUserTests = async () => {
+  try {
+    const userId = await storage.get('userId');
+    if (!userId) return [];
+    const { data } = await API.get(`/tests/${userId}`);
+    const list = Array.isArray(data) ? data : (data?.tests || data?.data || []);
+    return list;
+  } catch (err) {
+    console.error('Error fetching user tests from DB:', err.response?.data || err.message);
+    return [];
+  }
+};
+
 // Favorites
 export const checkFavoriteStatus = async (userId) =>
   (await API.get(`/fav-questions/${userId}`)).data;
@@ -721,7 +734,64 @@ export const uploadProfileImage = async (userId, imageUri) => {
 };
 
 // Banners
-export const fetchBanners = async () =>
-  (await API.get("/banners")).data;
+export const fetchErrorBook = async () => {
+  try {
+    const userId = await storage.get('userId');
+    if (!userId) return [];
+    const { data } = await API.get(`/error-book/${userId}`);
+    return data;
+  } catch (err) {
+    console.error('Error fetching error book:', err);
+    return [];
+  }
+};
+
+// ─────────────────────────────────────────────
+// TEST SERIES
+// ─────────────────────────────────────────────
+export const fetchTestSeriesPackages = async () => {
+  const { data } = await API.get('/test-series/user/packages');
+  return data;
+};
+
+export const fetchTestSeriesTests = async (packageId) => {
+  const { data } = await API.get(`/test-series/user/packages/${packageId}/tests`);
+  return data;
+};
+
+export const fetchTestSeriesPlay = async (testId) => {
+  const { data } = await API.get(`/test-series/user/tests/${testId}/play`);
+  return data;
+};
+
+export const createTestSeriesOrder = async (packageId) => {
+  const { data } = await API.post('/test-series/payment/create-order', { packageId });
+  return data;
+};
+
+export const verifyTestSeriesPayment = async (payload) => {
+  const { data } = await API.post('/test-series/payment/verify', payload);
+  return data;
+};
+
+export const fetchMyTSPurchases = async () => {
+  const { data } = await API.get('/test-series/payment/my-purchases');
+  return data;
+};
+
+export const fetchBundlePrice = async () => {
+  const { data } = await API.get('/test-series/bundle/price');
+  return data;
+};
+
+export const createBundleOrder = async () => {
+  const { data } = await API.post('/test-series/bundle/payment/create-order');
+  return data;
+};
+
+export const verifyBundlePayment = async (payload) => {
+  const { data } = await API.post('/test-series/bundle/payment/verify', payload);
+  return data;
+};
 
 export default API;
