@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
     },
     lockTitle: {
         fontSize: 24,
-        fontWeight: 'bold',
+        fontFamily: 'Poppins-Bold',
         color: '#1a1a1a',
         marginBottom: 10,
     },
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     },
     upgradeButtonText: {
         fontSize: 18,
-        fontWeight: 'bold',
+        fontFamily: 'Poppins-Bold',
         color: '#fff',
     },
     blurredContent: {
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
     },
     modalTitle: {
         fontSize: 28,
-        fontWeight: 'bold',
+        fontFamily: 'Poppins-Bold',
         color: '#fff',
         marginBottom: 8,
     },
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
     benefitIcon: {
         fontSize: 20,
         color: '#4caf50',
-        fontWeight: 'bold',
+        fontFamily: 'Poppins-Bold',
         marginRight: 15,
         width: 30,
     },
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
     },
     modalUpgradeButtonText: {
         fontSize: 18,
-        fontWeight: 'bold',
+        fontFamily: 'Poppins-Bold',
         color: '#fff',
     },
     modalCancelButton: {

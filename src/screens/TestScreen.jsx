@@ -37,6 +37,7 @@ import {
   checkFavoriteStatus,
   addFavoriteQuestion,
   removeFavoriteQuestion,
+  removeFromErrorBook,
 } from '../utils/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -78,6 +79,8 @@ export default function TestScreen() {
 
   const [timeLeft, setTimeLeft] = useState(0);
   const timerRef = useRef(null);
+  const [isErrorPractice, setIsErrorPractice] = useState(false);
+  const loadedFromSavedRef = useRef(false);
   const scrollViewRef = useRef(null); // ✅ Ref for ScrollView
 
   // ✅ Load logged-in user ID
@@ -124,6 +127,9 @@ export default function TestScreen() {
       try {
         setLoading(true);
 
+        // ── Already loaded from savedTestData on a previous run — skip ──────
+        if (loadedFromSavedRef.current) return;
+
         // ── Replay / View-Answers mode (from My Tests) ──────────────────────
         if (savedTestData?.questions?.length > 0) {
           const {
@@ -135,6 +141,7 @@ export default function TestScreen() {
             resultsByType,
           } = savedTestData;
           setSavedTestData(null); // clear context immediately
+          loadedFromSavedRef.current = true;
 
           setTestNameForSave(testName || 'custom-test');
           setQuestions(savedQs);
@@ -158,10 +165,13 @@ export default function TestScreen() {
             return 0;
           };
 
+          if (testName === 'error-practice' && mode === 'reattempt') {
+            setIsErrorPractice(true);
+          }
+
           if (mode === 'view-answers') {
             setUserAnswers(savedAnswers || {});
             setViewAnswersMode(true);
-            setShowResults(true); // ✅ Show summary screen first
             setFinalResults({
               resultsBySubject: resultsBySubject || {},
               resultsByType: resultsByType || {},
@@ -312,12 +322,18 @@ export default function TestScreen() {
 
   /* --------------------------- TIMER --------------------------- */
   useEffect(() => {
+    // Always clear any existing timer before starting a new one
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
     if (!filteredQuestions.length || showResults || viewAnswersMode) return;
 
     timerRef.current = setInterval(() => {
       setTimeLeft(prev => {
         if (prev <= 1) {
           clearInterval(timerRef.current);
+          timerRef.current = null;
           handleFinish();
           return 0;
         }
@@ -325,7 +341,12 @@ export default function TestScreen() {
       });
     }, 1000);
 
-    return () => clearInterval(timerRef.current);
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
   }, [filteredQuestions, showResults, viewAnswersMode]);
 
   // ✅ Freeze timer when entering view answers mode
@@ -602,33 +623,94 @@ export default function TestScreen() {
         responses,
       };
 
-      await submitTestResult(resultData);
-      console.log('✅ Test results submitted:', resultData);
+      // Skip submitting to main DB for error practice (question IDs may not exist in main table)
+      if (!isErrorPractice) {
+        await submitTestResult(resultData);
+        console.log('✅ Test results submitted:', resultData);
+      }
 
-      // Save to AsyncStorage for My Tests history
-      const testRecord = {
-        id: Date.now(),
-        date: new Date().toISOString(),
-        testName: testNameForSave || testData?.testname || 'custom-test',
-        questions: filteredQuestions,
-        userAnswers,
-        score: resultData.score,
-        totalMarks: resultData.totalMarks,
-        correct: resultData.correct,
-        wrong: resultData.wrong,
-        unanswered: resultData.unanswered,
-        accuracy: resultData.accuracy,
-        timeTaken: resultData.totalTimeTaken,
-        resultsBySubject,
-        resultsByType,
-      };
-      try {
-        const existing = await AsyncStorage.getItem('myTests');
-        const tests = existing ? JSON.parse(existing) : [];
-        tests.unshift(testRecord);
-        await AsyncStorage.setItem('myTests', JSON.stringify(tests.slice(0, 20)));
-      } catch (storageErr) {
-        console.error('Failed to save test history:', storageErr);
+      // Save to AsyncStorage for My Tests history (skip for error practice)
+      if (!isErrorPractice) {
+        // Slim responses: only {id, userOption, isCorrect} — no full question data
+        const slimResponses = responses.map(r => ({
+          id: r.id,
+          userOption: r.userOption,
+          isCorrect: r.isCorrect,
+        }));
+
+        const testRecord = {
+          id: Date.now(),
+          date: new Date().toISOString(),
+          testName: testNameForSave || testData?.testname || 'custom-test',
+          score: resultData.score,
+          totalMarks: resultData.totalMarks,
+          correct: resultData.correct,
+          wrong: resultData.wrong,
+          unanswered: resultData.unanswered,
+          accuracy: resultData.accuracy,
+          timeTaken: resultData.totalTimeTaken,
+          resultsBySubject,
+          resultsByType,
+          responses: slimResponses,
+        };
+        try {
+          let tests = [];
+          try {
+            const existing = await AsyncStorage.getItem('myTests');
+            tests = existing ? JSON.parse(existing) : [];
+          } catch {
+            // Existing data too large (old records had full question arrays) — clear and start fresh
+            await AsyncStorage.removeItem('myTests').catch(() => {});
+          }
+          tests.unshift(testRecord);
+          await AsyncStorage.setItem('myTests', JSON.stringify(tests.slice(0, 20)));
+        } catch (storageErr) {
+          console.error('Failed to save test history:', storageErr);
+        }
+      }
+
+      // Remove correctly answered questions from error book (error practice mode)
+      if (isErrorPractice) {
+        const correctlyAnswered = filteredQuestions.filter(
+          q => userAnswers[q.id] === q.correctOption
+        );
+
+        // Remove DB questions via API (fire and forget)
+        const dbQuestions = correctlyAnswered.filter(q => !q._isTS);
+        for (const q of dbQuestions) {
+          removeFromErrorBook(q.id).catch(() => {});
+        }
+
+        // Remove TS questions from AsyncStorage per-test keys
+        const tsQuestions = correctlyAnswered.filter(q => q._isTS);
+        if (tsQuestions.length > 0) {
+          try {
+            const allKeys = await AsyncStorage.getAllKeys();
+            const tsKeys = allKeys.filter(k => k.startsWith('ts_result_'));
+            if (tsKeys.length > 0) {
+              const pairs = await AsyncStorage.multiGet(tsKeys);
+              const correctIds = new Set(tsQuestions.map(q => String(q.id)));
+              const updates = [];
+              for (const [key, val] of pairs) {
+                if (!val) continue;
+                const result = JSON.parse(val);
+                if (!result.userAnswers) continue;
+                let changed = false;
+                for (const qid of correctIds) {
+                  const q = result.questions?.find(q => String(q.id) === qid);
+                  if (q && result.userAnswers[qid]) {
+                    result.userAnswers[qid] = q.correctOption;
+                    changed = true;
+                  }
+                }
+                if (changed) updates.push([key, JSON.stringify(result)]);
+              }
+              if (updates.length > 0) await AsyncStorage.multiSet(updates);
+            }
+          } catch (e) {
+            console.error('Failed to update ts_results for error book cleanup:', e);
+          }
+        }
       }
 
       setFinalResults({
@@ -985,7 +1067,7 @@ export default function TestScreen() {
           <View style={[styles.modalBox, { width: '85%', maxHeight: undefined, padding: 24, paddingBottom: 24 }]}>
             <Text style={{
               fontSize: 20,
-              fontWeight: '700',
+              fontFamily: 'Poppins-Bold',
               textAlign: 'center',
               marginBottom: 12,
               color: '#000'
@@ -1012,7 +1094,7 @@ export default function TestScreen() {
                   alignItems: 'center'
                 }}
               >
-                <Text style={{ fontWeight: '700', color: '#374151', fontSize: 16 }}>Cancel</Text>
+                <Text style={{ fontFamily: 'Poppins-Bold', color: '#374151', fontSize: 16 }}>Cancel</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1025,7 +1107,7 @@ export default function TestScreen() {
                   alignItems: 'center'
                 }}
               >
-                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>Submit</Text>
+                <Text style={{ color: '#fff', fontFamily: 'Poppins-Bold', fontSize: 16 }}>Submit</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1063,13 +1145,13 @@ const styles = StyleSheet.create({
   placeholderStyle: {
     fontSize: 14,
     color: '#000',          // BLACK placeholder
-    fontWeight: '600',
+    fontFamily: 'Poppins-SemiBold',
   },
 
   selectedTextStyle: {
     fontSize: 14,
     color: '#000',          // BLACK selected text
-    fontWeight: '600',
+    fontFamily: 'Poppins-SemiBold',
   },
 
   itemTextStyle: {
@@ -1121,7 +1203,7 @@ const styles = StyleSheet.create({
 
   modalTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     marginBottom: 12,
     textAlign: 'center',
     color: '#000',
@@ -1147,7 +1229,7 @@ const styles = StyleSheet.create({
   legendText: {
     fontSize: 12,
     color: '#374151',
-    fontWeight: '600',
+    fontFamily: 'Poppins-SemiBold',
   },
 
   navGrid: {
@@ -1165,7 +1247,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     margin: 6,
   },
-  navCircleText: { fontSize: 16, color: '#fff', fontWeight: '700' },
+  navCircleText: { fontSize: 16, color: '#fff', fontFamily: 'Poppins-Bold' },
 
   navBtn: {
     backgroundColor: '#E5E7EB',

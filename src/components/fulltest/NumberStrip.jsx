@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
 
   },
   numberText: {
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#111",
   },
   activeText: {

@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: 24,
-        fontWeight: 'bold',
+        fontFamily: 'Poppins-Bold',
         color: '#1F2937',
         marginBottom: 12,
         textAlign: 'center',
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
     buttonText: {
         color: '#fff',
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
     },
 });
 

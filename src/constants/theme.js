@@ -50,6 +50,14 @@ export const FONTS = {
         semibold: "600",
         bold: "700",
     },
+    family: {
+        regular: 'Poppins-SemiBold',
+        medium: 'Poppins-Medium',
+        semibold: 'Poppins-SemiBold',
+        bold: 'Poppins-Bold',
+        extrabold: 'Poppins-ExtraBold',
+        italic: 'Poppins-Italic',
+    },
 };
 
 export const SPACING = {
@@ -92,3 +100,6 @@ export const LAYOUT = {
         pill: 9999,
     },
 };
+
+// Height of the floating bottom tab bar (used to calculate scroll padding)
+export const TAB_BAR_HEIGHT = 65;

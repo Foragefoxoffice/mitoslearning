@@ -22,7 +22,7 @@ export default function TestInstructions({ onStart }) {
 
 
                         <TouchableOpacity style={instyles.startBtn} onPress={onStart}>
-                            <Text style={{ color: '#fff', fontWeight: '700' }}>Start Test</Text>
+                            <Text style={{ color: '#fff', fontFamily: 'Poppins-Bold' }}>Start Test</Text>
                         </TouchableOpacity>
 
 
@@ -40,7 +40,7 @@ export default function TestInstructions({ onStart }) {
 const instyles = StyleSheet.create({
     backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center' },
     box: { width: '92%', maxHeight: '90%', backgroundColor: '#f5faff', borderRadius: 12, overflow: 'hidden' },
-    heading: { backgroundColor: '#007ACC', color: '#fff', textAlign: 'center', padding: 12, fontSize: 20, fontWeight: '700', borderRadius: 8 },
+    heading: { backgroundColor: '#007ACC', color: '#fff', textAlign: 'center', padding: 12, fontSize: 20, fontFamily: 'Poppins-Bold', borderRadius: 8 },
     li: { fontSize: 15, marginBottom: 10, color: '#111' },
     startBtn: { marginTop: 16, backgroundColor: '#31CA31', padding: 12, borderRadius: 30, alignItems: 'center' },
     backBtn: { marginTop: 8, padding: 10, alignItems: 'center' }

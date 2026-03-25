@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: FONTS.sizes.xl,
-        fontWeight: '800', // Extra bold
+        fontFamily: 'Poppins-ExtraBold', // Extra bold
         color: '#1F2937', // Dark gray
         marginBottom: SPACING.md,
         textAlign: 'center',
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     featureText: {
         fontSize: FONTS.sizes.md,
         color: '#374151',
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
     },
     primaryButton: {
         backgroundColor: '#2563EB', // Bright Blue
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     primaryButtonText: {
         color: '#fff',
         fontSize: 16,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
     },
     secondaryButton: {
         backgroundColor: '#F3F4F6',
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
     secondaryButtonText: {
         color: '#4B5563',
         fontSize: 16,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
     },
 });
 

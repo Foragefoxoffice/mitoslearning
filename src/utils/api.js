@@ -22,6 +22,7 @@ if (typeof global.btoa !== "function") {
  *  ======================= */
 const API = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 15000, // 15s — prevents ANR from hanging requests
 });
 const REFRESH_URL = "/auth/refresh";
 
@@ -373,6 +374,11 @@ export const fetchQuestionByType = (typeId) =>
   API.get(`/questions/topic/${typeId}`);
 export const fetchQuestion = (topicId) =>
   API.get(`/questions?topicId=${topicId}`);
+
+export const fetchQuestionsByIds = async (ids) => {
+  const { data } = await API.post('/questions/by-ids', { ids });
+  return data;
+};
 
 export const fetchQuestions = (topics) => {
   const topicIds = topics.join(",");
@@ -734,8 +740,19 @@ export const uploadProfileImage = async (userId, imageUri) => {
 };
 
 // Banners
+export const fetchBanners = async (section = 'HOME') => {
+  try {
+    const { data } = await API.get(`/banners?section=${section}`);
+    return data;
+  } catch (err) {
+    console.error("Error fetching banners:", err);
+    throw err;
+  }
+};
+
 export const fetchErrorBook = async () => {
   try {
+
     const userId = await storage.get('userId');
     if (!userId) return [];
     const { data } = await API.get(`/error-book/${userId}`);
@@ -743,6 +760,16 @@ export const fetchErrorBook = async () => {
   } catch (err) {
     console.error('Error fetching error book:', err);
     return [];
+  }
+};
+
+export const removeFromErrorBook = async (questionId) => {
+  try {
+    const userId = await storage.get('userId');
+    if (!userId) return;
+    await API.delete(`/error-book/${userId}/question/${questionId}`);
+  } catch (err) {
+    console.error('Error removing from error book:', err);
   }
 };
 
@@ -764,8 +791,8 @@ export const fetchTestSeriesPlay = async (testId) => {
   return data;
 };
 
-export const createTestSeriesOrder = async (packageId) => {
-  const { data } = await API.post('/test-series/payment/create-order', { packageId });
+export const createTestSeriesOrder = async (packageId, purchaseType = 'ETEST') => {
+  const { data } = await API.post('/test-series/payment/create-order', { packageId, purchaseType });
   return data;
 };
 
@@ -784,13 +811,38 @@ export const fetchBundlePrice = async () => {
   return data;
 };
 
-export const createBundleOrder = async () => {
-  const { data } = await API.post('/test-series/bundle/payment/create-order');
+export const createBundleOrder = async (purchaseType = 'ETEST') => {
+  const { data } = await API.post('/test-series/bundle/payment/create-order', { purchaseType });
   return data;
 };
 
 export const verifyBundlePayment = async (payload) => {
   const { data } = await API.post('/test-series/bundle/payment/verify', payload);
+  return data;
+};
+
+export const getMyTestRanks = async () => {
+  const { data } = await API.get('/test-series/results/ranks');
+  return data; // { [testId]: { rank, total } }
+};
+
+export const saveTestResult = async (payload) => {
+  const { data } = await API.post('/test-series/results', payload);
+  return data;
+};
+
+export const getTestResult = async (testId) => {
+  const { data } = await API.get(`/test-series/results/${testId}`);
+  return data;
+};
+
+export const getUserTestResults = async () => {
+  const { data } = await API.get('/test-series/results');
+  return data;
+};
+
+export const updateReattemptAnswers = async (testId, userAnswers) => {
+  const { data } = await API.patch(`/test-series/results/${testId}/reattempt`, { userAnswers });
   return data;
 };
 

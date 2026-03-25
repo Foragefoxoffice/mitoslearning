@@ -82,7 +82,7 @@ const PremiumModal = ({ visible, onClose }) => {
                         >
                             <Text style={styles.modalTitle}>🎁 Start Your Free Trial</Text>
                             <Text style={styles.modalSubtitle}>
-                                <Text style={{ fontWeight: 'bold', fontSize: 18, paddingBottom: 5 }}>No payment details required.</Text>{"\n"} {"\n"}
+                                <Text style={{ fontFamily: 'Poppins-Bold', fontSize: 18, paddingBottom: 5 }}>No payment details required.</Text>{"\n"} {"\n"}
                                 Get 10 days of Full Premium Access for free!
                             </Text>
                         </LinearGradient>
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
     },
     modalTitle: {
         fontSize: 28,
-        fontWeight: 'bold',
+        fontFamily: 'Poppins-Bold',
         color: '#fff',
         marginBottom: 8,
     },
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
         fontSize: 15,
         color: '#333',
         flex: 1,
-        fontWeight: '500',
+        fontFamily: 'Poppins-Medium',
     },
     modalTrialButton: {
         marginTop: 20,
@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
     },
     modalTrialButtonText: {
         fontSize: 18,
-        fontWeight: 'bold',
+        fontFamily: 'Poppins-Bold',
         color: '#fff',
     },
     modalUpgradeButton: {
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     },
     modalUpgradeButtonText: {
         fontSize: 18,
-        fontWeight: 'bold',
+        fontFamily: 'Poppins-Bold',
         color: '#fff',
     },
     modalCancelButton: {

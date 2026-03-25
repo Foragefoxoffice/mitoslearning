@@ -170,7 +170,7 @@ export default function WhatsappOtpScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 24, justifyContent: "center" },
-  title: { fontSize: 28, fontWeight: "700", textAlign: "center", marginBottom: 30 },
+  title: { fontSize: 28, fontFamily: 'Poppins-Bold', textAlign: "center", marginBottom: 30 },
   input: {
     borderWidth: 1, borderColor: "#ccc", padding: 15,
     borderRadius: 10, marginBottom: 15, fontSize: 16
@@ -182,9 +182,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 10,
   },
-  btnText: { color: "#fff", fontSize: 18, fontWeight: "600" },
+  btnText: { color: "#fff", fontSize: 18, fontFamily: 'Poppins-SemiBold' },
   error: { color: "red", textAlign: "center", marginTop: 10 },
-  label: { fontSize: 18, marginVertical: 10, fontWeight: "600" },
+  label: { fontSize: 18, marginVertical: 10, fontFamily: 'Poppins-SemiBold' },
   classRow: { flexDirection: "row", justifyContent: "space-between" },
   classBtn: {
     flex: 1,
@@ -200,5 +200,5 @@ const styles = StyleSheet.create({
     borderColor: "green",
   },
   classText: { fontSize: 14, color: "#000" },
-  classTextActive: { color: "#fff", fontWeight: "700" },
+  classTextActive: { color: "#fff", fontFamily: 'Poppins-Bold' },
 });

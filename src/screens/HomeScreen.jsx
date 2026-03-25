@@ -1,142 +1,232 @@
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
-  Animated,
+  ScrollView,
+  ActivityIndicator,
 } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
-
-import BannerCarousel from "../components/BannerCarousel";
-import { COLORS, FONTS, SPACING, SHADOWS, LAYOUT } from "../constants/theme";
-import { useSubscription } from "../contexts/SubscriptionContext";
+import LinearGradient from "react-native-linear-gradient";
 import Icon from "react-native-vector-icons/Ionicons";
-
-import PracticeScreen from "./tabs/PracticeScreen";
-import TestScreen from "./tabs/TestScreen";
-import StudyScreen from "./tabs/StudyScreen";
-
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
+import { usePractice } from "../contexts/PracticeContext";
+import BannerCarousel from "../components/BannerCarousel";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { COLORS, FONTS, SPACING, SHADOWS, LAYOUT, TAB_BAR_HEIGHT } from "../constants/theme";
 import ScorePredictorPopup from "../components/ScorePredictorPopup";
 import ImprovementPlanPopup from "../components/ImprovementPlanPopup";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+const FEATURES = [
+  { id: "practice",     title: "Practice",       subtitle: "Chapter-wise",     iconName: "flash",         iconBg: ["#d1fae5","#6ee7b7"], iconColor: "#059669", accentColor: "#059669", screen: "PracticeHome" },
+  { id: "test",         title: "Test",            subtitle: "Custom sets",      iconName: "clipboard",     iconBg: ["#fef3c7","#fde68a"], iconColor: "#D97706", accentColor: "#D97706", screen: "TestHome" },
+  { id: "errorbook",    title: "Error Book",      subtitle: "Wrong answers",    iconName: "book",          iconBg: ["#fee2e2","#fca5a5"], iconColor: "#DC2626", accentColor: "#DC2626", screen: "ErrorBook" },
+  { id: "prevtests",    title: "Prev Tests",      subtitle: "Past results",     iconName: "time",          iconBg: ["#fce7f3","#f9a8d4"], iconColor: "#DB2777", accentColor: "#DB2777", screen: "MyTests" },
+  { id: "leaderboard",  title: "Leaderboard",     subtitle: "Your rank",        iconName: "trophy",        iconBg: ["#ede9fe","#c4b5fd"], iconColor: "#7C3AED", accentColor: "#7C3AED", screen: "Leaderboard" },
+  { id: "studymaterial",title: "Study Material",  subtitle: "Notes & PDFs",     iconName: "layers",        iconBg: ["#cffafe","#67e8f9"], iconColor: "#0891B2", accentColor: "#0891B2", screen: "StudyHome" },
+  { id: "freematerial", title: "Free Material",   subtitle: "Open resources",   iconName: "gift",          iconBg: ["#d1fae5","#6ee7b7"], iconColor: "#059669", accentColor: "#059669", screen: "FreeMaterialsSubject" },
+  { id: "favquestions", title: "Favourites",      subtitle: "Saved questions",  iconName: "heart",         iconBg: ["#fee2e2","#fca5a5"], iconColor: "#DC2626", accentColor: "#DC2626", screen: "FavoriteQuestions" },
+];
+
+function FeatureCard({ item, onPress }) {
+  return (
+    <TouchableOpacity style={styles.featureCard} onPress={onPress} activeOpacity={0.82}>
+      <View style={[styles.featureAccentBar, { backgroundColor: item.accentColor }]} />
+      <LinearGradient colors={item.iconBg} style={styles.featureIconWrap}>
+        <Icon name={item.iconName} size={20} color={item.iconColor} />
+      </LinearGradient>
+      <Text style={styles.featureCardTitle}>{item.title}</Text>
+      <Text style={styles.featureCardSub}>{item.subtitle}</Text>
+      <View style={[styles.featureArrow, { backgroundColor: item.accentColor + "18" }]}>
+        <Icon name="chevron-forward" size={12} color={item.accentColor} />
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 export default function HomeScreen({ route, navigation }) {
-  const [activeTab, setActiveTab] = useState("test");
-  const { subscriptionStatus, getDaysRemaining, isTrialActive, isTrialExpired } = useSubscription();
-  const daysRemaining = getDaysRemaining();
-
-  const scrollY = useRef(new Animated.Value(0)).current;
+  const insets = useSafeAreaInsets();
+  const { updatePracticeData } = usePractice();
   const [showImprovementPlan, setShowImprovementPlan] = useState(false);
+  const [showScorePredictor, setShowScorePredictor] = useState(false);
+  const [scoreData, setScoreData] = useState(null);
+  const [practiceResume, setPracticeResume] = useState(null);
 
-  // Show ImprovementPlanPopup for new users or if not dismissed
-  useEffect(() => {
-    const checkImprovementPlan = async () => {
-      try {
-        const hasShown = await AsyncStorage.getItem("analyticsImprovementPopupShown");
-        if (hasShown !== "true") {
-          // Longer delay to ensure everything is loaded
-          setTimeout(() => {
-            setShowImprovementPlan(true);
-          }, 2000);
-        }
-      } catch (error) {
-        console.log("Error checking improvement plan status:", error);
-      }
-    };
-    checkImprovementPlan();
-  }, []);
-
-  // Also check on focus if it hasn't been shown yet
   useFocusEffect(
     useCallback(() => {
-      if (!showImprovementPlan) {
-        AsyncStorage.getItem("analyticsImprovementPopupShown").then(val => {
-          if (val !== "true") {
-            setShowImprovementPlan(true);
-          }
-        });
-      }
-    }, [showImprovementPlan])
+      AsyncStorage.getItem("analyticsImprovementPopupShown").then((val) => {
+        if (val !== "true") setTimeout(() => setShowImprovementPlan(true), 2000);
+      });
+      AsyncStorage.getItem("practice_session_resume").then((val) => {
+        if (val) { try { setPracticeResume(JSON.parse(val)); } catch { setPracticeResume(null); } }
+        else setPracticeResume(null);
+      });
+    }, [])
   );
 
-  useEffect(() => {
-    if (route?.params?.tab) {
-      setActiveTab(route.params.tab);
-      // clear params so it doesn't stick
-      navigation.setParams({ tab: undefined });
-    }
-  }, [route?.params?.tab]);
-
-  const renderContent = () => {
-    switch (activeTab) {
-      case "practice":
-        return <PracticeScreen />;
-      case "test":
-        return <TestScreen />;
-      case "study":
-        return <StudyScreen />;
-      default:
-        return <PracticeScreen />;
-    }
+  const handleResumePractice = () => {
+    if (!practiceResume) return;
+    updatePracticeData(practiceResume.practiceData);
+    navigation.navigate("Practice", { resumeData: practiceResume });
   };
-
-
 
   return (
     <View style={styles.container}>
-      <Animated.ScrollView
-        contentContainerStyle={styles.scrollContent}
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 8 }}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        stickyHeaderIndices={[1]} // ✅ Index 1 is the Tabs View
         nestedScrollEnabled={true}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: true }
-        )}
       >
-        {/* Index 0: Banner Area */}
-        <View style={styles.bannerWrapper}>
+        {/* Banner */}
+        <BannerCarousel />
 
-          <BannerCarousel />
-        </View>
-
-        {/* Index 1: Sticky Tabs */}
-        <View style={styles.stickyTabs}>
-          <View style={styles.tabContainer}>
-            {["test", "practice", "study"].map((tab) => (
-              <TouchableOpacity
-                key={tab}
-                style={[
-                  styles.tabButton,
-                  activeTab === tab && styles.activeTabButton,
-                ]}
-                onPress={() => setActiveTab(tab)}
-              >
-                <Text
-                  style={[
-                    styles.tabText,
-                    activeTab === tab && styles.activeTabText,
-                  ]}
-                >
-                  {tab === "practice"
-                    ? "Practice"
-                    : tab === "test"
-                      ? "Test"
-                      : "Study Material"}
-                </Text>
+        {/* Continue Learning */}
+        {practiceResume && (() => {
+          const total = practiceResume.totalQuestions || 1;
+          const answered = practiceResume.answeredCount || 0;
+          const percent = Math.round((answered / total) * 100);
+          const left = total - answered;
+          const label = practiceResume.practiceData?.topicName || "Practice Session";
+          return (
+            <View style={{ ...styles.section, marginTop: 0 }}>
+              <Text style={styles.sectionTitle}>Continue Learning</Text>
+              <TouchableOpacity style={styles.resumeCard} onPress={handleResumePractice} activeOpacity={0.85}>
+                <LinearGradient colors={["#eff6ff", "#dbeafe"]} style={styles.resumeGradient}>
+                  <View style={styles.resumeIconWrap}>
+                    <Icon name="flash" size={22} color={COLORS.primary} />
+                  </View>
+                  <View style={styles.resumeInfo}>
+                    <Text style={styles.resumeLabel}>RESUME WHERE YOU LEFT OFF</Text>
+                    <Text style={styles.resumeTitle} numberOfLines={1}>{label}</Text>
+                    <View style={styles.progressBg}>
+                      <View style={[styles.progressFill, { width: `${percent}%` }]} />
+                    </View>
+                    <Text style={styles.resumeMeta}>{percent}% complete · {left} questions left</Text>
+                  </View>
+                  <Icon name="chevron-forward" size={18} color={COLORS.primary} />
+                </LinearGradient>
               </TouchableOpacity>
+            </View>
+          );
+        })()}
+
+        {/* All Features */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>All Features</Text>
+
+          {/* Test Series */}
+          <TouchableOpacity
+            onPress={() => navigation.navigate("TestSeriesPackages")}
+            activeOpacity={0.88}
+            style={styles.testSeriesCard}
+          >
+            <LinearGradient
+              colors={["#1e3a8a", "#2563eb", "#6366f1"]}
+              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+              style={styles.testSeriesGrad}
+            >
+              <View style={styles.tsCircle1} />
+              <View style={styles.tsCircle2} />
+              <View style={styles.testSeriesRow}>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.tsBadge}>
+                    <Icon name="star" size={10} color="#fbbf24" />
+                    <Text style={styles.tsBadgeText}>NEWLY LAUNCHED</Text>
+                  </View>
+                  <Text style={styles.tsTitle}>Test Series</Text>
+                  <Text style={styles.tsSub}>Full 180Q NEET mock tests with analysis</Text>
+                </View>
+                <View style={styles.tsArrow}>
+                  <Icon name="chevron-forward" size={18} color="#fff" />
+                </View>
+              </View>
+            </LinearGradient>
+          </TouchableOpacity>
+
+          {/* Mark Booster */}
+          <TouchableOpacity
+            onPress={() => navigation.navigate("UserAnalytics")}
+            activeOpacity={0.88}
+            style={styles.markBoosterCard}
+          >
+            <View style={[styles.featureAccentBar, { backgroundColor: "#7C3AED" }]} />
+            <View style={styles.markBoosterRow}>
+              <LinearGradient colors={["#ede9fe", "#ddd6fe"]} style={styles.markBoosterIcon}>
+                <Icon name="rocket" size={20} color="#7C3AED" />
+              </LinearGradient>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.markBoosterTitle}>Mark Booster</Text>
+                <Text style={styles.markBoosterSub}>AI-powered weak area focus</Text>
+              </View>
+              <View style={[styles.featureArrow, { backgroundColor: "#7C3AED18" }]}>
+                <Icon name="chevron-forward" size={14} color="#7C3AED" />
+              </View>
+            </View>
+          </TouchableOpacity>
+
+          {/* Feature Grid — 2 columns */}
+          <View style={styles.grid}>
+            {FEATURES.map((item) => (
+              <FeatureCard
+                key={item.id}
+                item={item}
+                onPress={() => navigation.navigate(item.screen)}
+              />
             ))}
           </View>
         </View>
 
-        {/* Index 2: Content */}
-        <View style={styles.contentContainer}>{renderContent()}</View>
-      </Animated.ScrollView>
+        {/* Score Predictor */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Score Predictor</Text>
+          <TouchableOpacity onPress={() => setShowScorePredictor(true)} activeOpacity={0.88}>
+            <LinearGradient
+              colors={["#312e81", "#4c1d95", "#5b21b6"]}
+              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+              style={styles.scoreCard}
+            >
+              <View style={styles.scoreCircle1} />
+              <View style={styles.scoreCircle2} />
+              <View style={styles.scoreRow}>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.scoreBadge}>
+                    <Icon name="golf" size={11} color="#fbbf24" />
+                    <Text style={styles.scoreBadgeText}>NEET PREDICTED SCORE</Text>
+                  </View>
+                  <View style={styles.scoreNumRow}>
+                    {scoreData
+                      ? <><Text style={styles.scoreNum}>{scoreData.total}</Text><Text style={styles.scoreMax}> / 720</Text></>
+                      : <ActivityIndicator color="#fff" size="small" style={{ marginVertical: 10 }} />
+                    }
+                  </View>
+                  <Text style={styles.scoreNote}>Based on your recent test performance ✨</Text>
+                  <View style={styles.fullReportBtn}>
+                    <Text style={styles.fullReportText}>Full Report</Text>
+                    <Icon name="chevron-forward" size={13} color="#fff" />
+                  </View>
+                </View>
+                <View style={styles.scoreStats}>
+                  <View style={styles.scoreStatBox}>
+                    <Text style={styles.scoreStatVal}>{scoreData ? `${scoreData.meanAcc}%` : "—"}</Text>
+                    <Text style={styles.scoreStatLabel}>Accuracy</Text>
+                  </View>
+                  <View style={styles.scoreStatBox}>
+                    <Icon name="stats-chart" size={20} color="#fff" />
+                    <Text style={styles.scoreStatLabel}>Details</Text>
+                  </View>
+                </View>
+              </View>
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
 
-      <ScorePredictorPopup />
-
+      <ScorePredictorPopup
+        visible={showScorePredictor}
+        onClose={() => setShowScorePredictor(false)}
+        onScoresLoaded={(data) => setScoreData(data)}
+      />
       <ImprovementPlanPopup
         visible={showImprovementPlan}
         onClose={() => setShowImprovementPlan(false)}
@@ -146,75 +236,171 @@ export default function HomeScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
+  container: { flex: 1, backgroundColor: COLORS.background },
 
-  scrollContent: {
-    paddingBottom: 40,
-  },
-
-  bannerWrapper: {
-    backgroundColor: COLORS.background,
-    // No absolute positioning needed
-  },
-
-  stickyTabs: {
-    backgroundColor: COLORS.background,
-    // No 'position: sticky' needed for RN
-    zIndex: 10,
-    paddingBottom: 5, // slight padding for aesthetic when stuck
-  },
-
-  tabContainer: {
-    flexDirection: "row",
-    marginHorizontal: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderRadius: LAYOUT.borderRadius.pill,
-    padding: SPACING.xs,
-    ...SHADOWS.sm,
-    marginTop: SPACING.sm,
-  },
-
-  tabButton: {
-    flex: 1,
-    alignItems: "center",
-    paddingVertical: SPACING.sm,
-    borderRadius: LAYOUT.borderRadius.pill,
-  },
-
-  activeTabButton: {
-    backgroundColor: COLORS.primary,
-  },
-
-  tabText: {
-    fontSize: FONTS.sizes.sm,
-    fontWeight: FONTS.weights.semibold,
+  section: { paddingHorizontal: 16, marginTop: 8 },
+  sectionTitle: {
+    fontFamily: 'Poppins-Bold',
+    fontSize: 20,
     color: COLORS.text.primary,
+    marginBottom: 12,
   },
 
-  activeTabText: {
-    color: COLORS.text.light,
+  // ── Resume card ─────────────────────────────────────────────
+  resumeCard: { borderRadius: 16, overflow: 'hidden', ...SHADOWS.sm },
+  resumeGradient: {
+    flexDirection: 'row', alignItems: 'center',
+    padding: 14, gap: 12,
+  },
+  resumeIconWrap: {
+    width: 44, height: 44, borderRadius: 12,
+    backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center',
+    ...SHADOWS.sm,
+  },
+  resumeInfo: { flex: 1 },
+  resumeLabel: {
+    fontFamily: 'Poppins-Bold',
+    fontSize: 9, color: COLORS.primary, letterSpacing: 0.8, marginBottom: 2,
+  },
+  resumeTitle: {
+    fontFamily: 'Poppins-Bold',
+    fontSize: 15, color: COLORS.text.primary, marginBottom: 6,
+  },
+  progressBg: { height: 5, backgroundColor: '#bfdbfe', borderRadius: 3, marginBottom: 5 },
+  progressFill: { height: 5, backgroundColor: COLORS.primary, borderRadius: 3 },
+  resumeMeta: { fontFamily: 'Poppins-Regular', fontSize: 11, color: '#4B5563' },
+
+  // ── Test Series card ────────────────────────────────────────
+  testSeriesCard: { borderRadius: 18, overflow: 'hidden', marginBottom: 10, ...SHADOWS.sm },
+  testSeriesGrad: { padding: 20, position: 'relative', overflow: 'hidden' },
+  tsCircle1: {
+    position: 'absolute', width: 140, height: 140, borderRadius: 70,
+    backgroundColor: 'rgba(255,255,255,0.07)', right: -30, top: -40,
+  },
+  tsCircle2: {
+    position: 'absolute', width: 90, height: 90, borderRadius: 45,
+    backgroundColor: 'rgba(255,255,255,0.05)', right: 70, bottom: -25,
+  },
+  testSeriesRow: { flexDirection: 'row', alignItems: 'center' },
+  tsBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    paddingHorizontal: 9, paddingVertical: 4,
+    borderRadius: 20, alignSelf: 'flex-start', marginBottom: 8,
+  },
+  tsBadgeText: { fontFamily: 'Poppins-Bold', fontSize: 9, color: '#fff', letterSpacing: 0.6 },
+  tsTitle: { fontFamily: 'Poppins-Bold', fontSize: 26, color: '#fff', marginBottom: 4 },
+  tsSub: { fontFamily: 'Poppins-Regular', fontSize: 13, color: 'rgba(255,255,255,0.82)' },
+  tsArrow: {
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center',
   },
 
-  contentContainer: {
-    padding: SPACING.md,
+  // ── Mark Booster card ───────────────────────────────────────
+  markBoosterCard: {
+    backgroundColor: '#fff', borderRadius: 16,
+    padding: 14, marginBottom: 12, overflow: 'hidden', ...SHADOWS.sm,
+  },
+  markBoosterRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
+  markBoosterIcon: {
+    width: 44, height: 44, borderRadius: 12,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  markBoosterTitle: { fontFamily: 'Poppins-Bold', fontSize: 15, color: COLORS.text.primary },
+  markBoosterSub: { fontFamily: 'Poppins-Regular', fontSize: 12, color: COLORS.text.secondary, marginTop: 1 },
+
+  // ── Feature Grid ────────────────────────────────────────────
+  grid: {
+    flexDirection: 'row', flexWrap: 'wrap',
+    gap: 10,
+  },
+  featureCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 14,
+    paddingTop: 16,
+    overflow: 'hidden',
+    flex: 1,
+    minWidth: '45%',
+    ...SHADOWS.sm,
+  },
+  featureAccentBar: {
+    position: 'absolute', top: 0, left: 0, right: 0,
+    height: 3, borderTopLeftRadius: 16, borderTopRightRadius: 16,
+  },
+  featureIconWrap: {
+    width: 42, height: 42, borderRadius: 11,
+    alignItems: 'center', justifyContent: 'center',
+    marginBottom: 10,
+  },
+  featureCardTitle: {
+    fontFamily: 'Poppins-Bold',
+    fontSize: 13, color: COLORS.text.primary, marginBottom: 2,
+  },
+  featureCardSub: {
+    fontFamily: 'Poppins-Regular',
+    fontSize: 11, color: COLORS.text.secondary, marginBottom: 10,
+  },
+  featureArrow: {
+    width: 26, height: 26, borderRadius: 13,
+    alignItems: 'center', justifyContent: 'center',
+    alignSelf: 'flex-end',
   },
 
-  trialBanner: {
-    backgroundColor: COLORS.warning,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 8,
+  // ── Score Predictor ─────────────────────────────────────────
+  scoreCard: {
+    borderRadius: 18, padding: 20,
+    overflow: 'hidden', position: 'relative', ...SHADOWS.sm,
   },
-
-  trialBannerText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 13,
+  scoreCircle1: {
+    position: 'absolute', width: 170, height: 170, borderRadius: 85,
+    backgroundColor: 'rgba(255,255,255,0.05)', right: -40, top: -40,
+  },
+  scoreCircle2: {
+    position: 'absolute', width: 110, height: 110, borderRadius: 55,
+    backgroundColor: 'rgba(255,255,255,0.04)', right: 80, bottom: -30,
+  },
+  scoreRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  scoreBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 },
+  scoreBadgeText: {
+    fontFamily: 'Poppins-Bold',
+    fontSize: 10, color: '#fbbf24', letterSpacing: 0.5,
+  },
+  scoreNumRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 6 },
+  scoreNum: {
+    fontFamily: 'Poppins-Bold',
+    fontSize: 52, color: '#fff', lineHeight: 58,
+  },
+  scoreMax: {
+    fontFamily: 'Poppins-Medium',
+    fontSize: 18, color: 'rgba(255,255,255,0.6)',
+  },
+  scoreNote: {
+    fontFamily: 'Poppins-Regular',
+    fontSize: 12, color: 'rgba(255,255,255,0.6)', marginBottom: 14,
+  },
+  fullReportBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 14, paddingVertical: 8,
+    borderRadius: 20, alignSelf: 'flex-start',
+  },
+  fullReportText: {
+    fontFamily: 'Poppins-SemiBold',
+    fontSize: 13, color: '#fff',
+  },
+  scoreStats: { gap: 8, marginLeft: 12 },
+  scoreStatBox: {
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderRadius: 12, padding: 12,
+    alignItems: 'center', minWidth: 72,
+  },
+  scoreStatVal: {
+    fontFamily: 'Poppins-Bold',
+    fontSize: 17, color: '#fff',
+  },
+  scoreStatLabel: {
+    fontFamily: 'Poppins-Regular',
+    fontSize: 10, color: 'rgba(255,255,255,0.7)', marginTop: 2,
   },
 });

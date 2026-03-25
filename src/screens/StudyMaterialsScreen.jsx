@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 8,
   },
-  btnBackText: { color: "#fff", fontWeight: "600" },
+  btnBackText: { color: "#fff", fontFamily: 'Poppins-SemiBold' },
 
   header: {
     flexDirection: "row",
@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: 10,
     fontSize: 18,
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
     color: "#007acc",
   },
 
@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
 
-  practiceBtnText: { color: "#fff", fontWeight: "600" },
+  practiceBtnText: { color: "#fff", fontFamily: 'Poppins-SemiBold' },
 
   bottomBar: {
     flexDirection: "row",
@@ -303,6 +303,6 @@ const styles = StyleSheet.create({
   pageIndicator: {
     color: "#fff",
     fontSize: 16,
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
   },
 });

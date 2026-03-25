@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     color: "#35095E",
     marginBottom: 8,
     textAlign: "center",
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
   },
   toggleText: {
     fontSize: 14,
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
     color: "#35095E",
   },
   toggleTextActive: {
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
   },
   countryCode: {
     fontSize: 16,
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
     color: "#35095E",
     marginRight: 8,
   },
@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
   buttonText: {
     color: "#fff",
     fontSize: 18,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
   },
   infoText: {
     textAlign: "center",

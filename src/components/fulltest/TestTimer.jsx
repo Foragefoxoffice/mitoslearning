@@ -16,7 +16,7 @@ const styles = StyleSheet.create({
   },
   timer: {
     color: "#EF4444",
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     marginBottom: 6,
     fontSize: 16,
   },

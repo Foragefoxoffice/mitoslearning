@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
   topBg: { height: "30%", justifyContent: "center", alignItems: "center" },
-  topTitle: { color: "#fff", fontSize: 26, fontWeight: "700" },
+  topTitle: { color: "#fff", fontSize: 26, fontFamily: 'Poppins-Bold' },
   card: {
     backgroundColor: "#fff",
     borderTopLeftRadius: 60,
@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 14,
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
     color: "#374151",
     marginBottom: 6,
     marginLeft: 2,
@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F3F4F6",
     color: "#9CA3AF",
   },
-  subTitle: { fontSize: 16, fontWeight: "600", marginVertical: 10, color: "#374151" },
+  subTitle: { fontSize: 16, fontFamily: 'Poppins-SemiBold', marginVertical: 10, color: "#374151" },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -305,14 +305,14 @@ const styles = StyleSheet.create({
     borderColor: "#402F8F",
   },
   classText: { color: "#333", fontSize: 14 },
-  classTextActive: { color: "#fff", fontWeight: "700" },
+  classTextActive: { color: "#fff", fontFamily: 'Poppins-Bold' },
   btn: {
     backgroundColor: "#402F8F",
     padding: 16,
     borderRadius: 12,
     alignItems: "center",
   },
-  btnText: { color: "#fff", fontSize: 18, fontWeight: "700" },
+  btnText: { color: "#fff", fontSize: 18, fontFamily: 'Poppins-Bold' },
   error: {
     color: "red",
     textAlign: "center",

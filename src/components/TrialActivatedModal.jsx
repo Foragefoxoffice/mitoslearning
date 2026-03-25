@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: 26,
-        fontWeight: '800',
+        fontFamily: 'Poppins-ExtraBold',
         color: '#1F2937',
         marginBottom: 12,
         textAlign: 'center',
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
         lineHeight: 20,
     },
     bold: {
-        fontWeight: 'bold',
+        fontFamily: 'Poppins-Bold',
         color: '#059669',
     },
     button: {
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     buttonText: {
         color: '#fff',
         fontSize: 18,
-        fontWeight: 'bold',
+        fontFamily: 'Poppins-Bold',
     },
 });
 

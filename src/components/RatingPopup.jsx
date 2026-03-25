@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: FONTS.sizes.xl,
-        fontWeight: FONTS.weights.bold,
+        fontFamily: 'Poppins-Bold',
         color: COLORS.text.primary,
         marginBottom: SPACING.sm,
         textAlign: 'center',
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     primaryButtonText: {
         color: '#fff',
         fontSize: FONTS.sizes.md,
-        fontWeight: FONTS.weights.bold,
+        fontFamily: 'Poppins-Bold',
     },
     secondaryButton: {
         backgroundColor: COLORS.background,
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
     secondaryButtonText: {
         color: COLORS.text.primary,
         fontSize: FONTS.sizes.md,
-        fontWeight: FONTS.weights.semibold,
+        fontFamily: 'Poppins-SemiBold',
         textAlign: 'center',
     },
     textButton: {
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
     textButtonText: {
         color: COLORS.text.secondary,
         fontSize: FONTS.sizes.sm,
-        fontWeight: FONTS.weights.medium,
+        fontFamily: 'Poppins-Medium',
     },
 });
 

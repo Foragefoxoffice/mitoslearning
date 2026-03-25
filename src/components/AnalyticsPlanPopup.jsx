@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: 22,
-        fontWeight: '800',
+        fontFamily: 'Poppins-ExtraBold',
         color: '#1F2937',
         textAlign: 'center',
         marginBottom: 10,
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     featureText: {
         fontSize: 16,
         color: '#374151',
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
     },
     footerText: {
         fontSize: 14,
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     buttonText: {
         color: '#fff',
         fontSize: 18,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
     },
 });
 

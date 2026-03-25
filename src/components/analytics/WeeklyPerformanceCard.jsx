@@ -125,7 +125,7 @@ const Pill = ({ color, label, value }) => (
   <View style={[styles.pill, { shadowColor: color }]}>
     <View style={{ width: 18, height: 18, borderRadius: 18, backgroundColor: color }} />
     <View style={{ marginLeft: 8 }}>
-      <Text style={{ fontSize: 16, fontWeight: "800", color: "#111827" }}>{value}</Text>
+      <Text style={{ fontSize: 16, fontFamily: 'Poppins-ExtraBold', color: "#111827" }}>{value}</Text>
       <Text style={{ fontSize: 12, color: "#6b7280" }}>{label}</Text>
     </View>
   </View>
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     marginBottom: 12,
   },
-  monthText: { fontSize: 16, fontWeight: "800", color: "#111827" },
+  monthText: { fontSize: 16, fontFamily: 'Poppins-ExtraBold', color: "#111827" },
   subText: { fontSize: 12, color: "#6b7280", marginTop: 2 },
 
   kpiRow: {
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
   },
-  kpiValue: { fontSize: 16, fontWeight: "800", color: "#0f172a" },
+  kpiValue: { fontSize: 16, fontFamily: 'Poppins-ExtraBold', color: "#0f172a" },
   kpiLabel: { fontSize: 12, color: "#6b7280", marginTop: 2 },
 
   block: {
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: "center",
   },
-  blockHeaderText: { color: "#fff", fontWeight: "800", fontSize: 16 },
+  blockHeaderText: { color: "#fff", fontFamily: 'Poppins-ExtraBold', fontSize: 16 },
 
   legendRow: {
     flexDirection: "row",

@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#015C9A",
     textAlign: "center",
     marginBottom: 5,
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: "#fff",
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     fontSize: 16,
   },
   error: {
@@ -206,14 +206,14 @@ const styles = StyleSheet.create({
   },
   footer: { marginTop: 25, flexDirection: "row", justifyContent: "center" },
   footerText: { color: "#6b7280" },
-  footerLink: { color: "#2563eb", fontWeight: "700" },
+  footerLink: { color: "#2563eb", fontFamily: 'Poppins-Bold' },
   socialContainer: {
     marginTop: 30,
     alignItems: "center",
   },
   socialTitle: {
     color: "#2563eb",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
     marginBottom: 10,
   },
   iconRow: {

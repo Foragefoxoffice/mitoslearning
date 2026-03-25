@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
   topTitle: {
     color: "#fff",
     fontSize: 26,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     marginBottom: 8,
   },
   topSubText: {
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   phoneNumber: {
     color: "#fff",
     fontSize: 17,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     marginTop: 4,
   },
   card: {
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 22,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#35095E",
     marginBottom: 24,
     textAlign: "center",
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     textAlign: "center",
     fontSize: 24,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#35095E",
     backgroundColor: "#F9FAFB",
   },
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
   buttonText: {
     color: "#fff",
     fontSize: 18,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
   },
   resendContainer: {
     flexDirection: "row",
@@ -342,6 +342,6 @@ const styles = StyleSheet.create({
   resendLink: {
     color: "#35095E",
     fontSize: 14,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
   },
 });

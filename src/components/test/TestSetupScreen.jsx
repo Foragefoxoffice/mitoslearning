@@ -6,9 +6,10 @@ import {
   ActivityIndicator,
   Image,
   StyleSheet,
-  Alert,
+  ScrollView,
 } from "react-native";
 import Icon from "react-native-vector-icons/Ionicons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fetchPortions, fetchSubjectsByPortions } from "../../utils/api";
 import { TestContext } from "../../contexts/TestContext"; // ✅ Import context
 import { useSubscription } from "../../contexts/SubscriptionContext"; // ✅ Import subscription context
@@ -18,6 +19,7 @@ import PremiumModal from "../PremiumModal";
 
 export default function TestSetupScreen() {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const { setTestData } = useContext(TestContext); // ✅ Use global context
   const { isPremium, isTrialExpired, subscriptionStatus } = useSubscription(); // ✅ Get premium status, trial expiry, and subscription status
   const [portions, setPortions] = useState([]);
@@ -131,8 +133,13 @@ export default function TestSetupScreen() {
 
   /* ----------------------------- UI Rendering ----------------------------- */
   if (loading) return (
-    <View style={{ paddingTop: "60%" }}>
-      <RunningLoader />
+    <View style={styles.scrollView}>
+      <View style={[styles.pageHeader, { paddingTop: insets.top + 8 }]}>
+        <Text style={styles.pageTitle}>Test</Text>
+      </View>
+      <View style={{ flex: 1, justifyContent: "center" }}>
+        <RunningLoader />
+      </View>
     </View>
   );
 
@@ -144,7 +151,12 @@ export default function TestSetupScreen() {
     );
 
   return (
-    <View style={styles.container}>
+    <View style={styles.scrollView}>
+
+      <ScrollView
+        contentContainerStyle={[styles.container, { paddingBottom: insets.bottom + 20 }]}
+        showsVerticalScrollIndicator={false}
+      >
       {/* Notification Banner */}
       <View style={styles.notificationBanner}>
         <Icon name="information-circle" size={20} color="#2563eb" />
@@ -153,46 +165,6 @@ export default function TestSetupScreen() {
         </Text>
       </View>
 
-      {/* Test Series Entry */}
-      <TouchableOpacity
-        style={styles.testSeriesCard}
-        onPress={() => navigation.navigate('TestSeriesPackages')}
-        activeOpacity={0.85}
-      >
-        <View style={styles.testSeriesLeft}>
-          <View style={styles.testSeriesIcon}>
-            <Icon name="document-text" size={22} color="#693f86" />
-          </View>
-          <View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={styles.testSeriesTitle}>Test Series</Text>
-              <View style={styles.testSeriesBadge}>
-                <Text style={styles.testSeriesBadgeText}>NEW</Text>
-              </View>
-            </View>
-            <Text style={styles.testSeriesSub}>Full 180Q NEET mock tests with analysis</Text>
-          </View>
-        </View>
-        <Icon name="chevron-forward" size={20} color="#693f86" />
-      </TouchableOpacity>
-
-      {/* Error Book Entry */}
-      <TouchableOpacity
-        style={styles.errorBookCard}
-        onPress={() => navigation.navigate('ErrorBook')}
-        activeOpacity={0.85}
-      >
-        <View style={styles.errorBookLeft}>
-          <View style={styles.errorBookIcon}>
-            <Icon name="book" size={22} color="#EF4444" />
-          </View>
-          <View>
-            <Text style={styles.errorBookTitle}>Error Book</Text>
-            <Text style={styles.errorBookSub}>Practice your wrong answers by chapter & topic</Text>
-          </View>
-        </View>
-        <Icon name="chevron-forward" size={20} color="#EF4444" />
-      </TouchableOpacity>
       {/* Card 1: 11th Custom Chapter Test */}
       {portions.find(p => p.name.toLowerCase().includes('11')) && (
         <View style={[styles.card, { backgroundColor: '#B57170' }]}>
@@ -224,7 +196,7 @@ export default function TestSetupScreen() {
             </View>
           </TouchableOpacity>
           <View style={styles.recommendedText}>
-            <Text style={{ fontSize: 13, color: '#92400E', textAlign: 'center', lineHeight: 18 }}>💡 Recommended to identify weak chapters for <Text style={{ fontWeight: 'bold' }}>Mark Booster</Text></Text>
+            <Text style={{ fontSize: 13, color: '#92400E', textAlign: 'center', lineHeight: 18 }}>💡 Recommended to identify weak chapters for <Text style={{ fontFamily: 'Poppins-Bold' }}>Mark Booster</Text></Text>
           </View>
         </View>
       )}
@@ -261,7 +233,7 @@ export default function TestSetupScreen() {
 
           </TouchableOpacity>
           <View style={styles.recommendedText}>
-            <Text style={{ fontSize: 13, color: '#92400E', textAlign: 'center', lineHeight: 18 }}>💡 Recommended to identify weak chapters for <Text style={{ fontWeight: 'bold' }}>Mark Booster</Text></Text>
+            <Text style={{ fontSize: 13, color: '#92400E', textAlign: 'center', lineHeight: 18 }}>💡 Recommended to identify weak chapters for <Text style={{ fontFamily: 'Poppins-Bold' }}>Mark Booster</Text></Text>
           </View>
         </View>
       )}
@@ -340,7 +312,7 @@ export default function TestSetupScreen() {
             )}
           </TouchableOpacity>
           <View style={styles.recommendedText}>
-            <Text style={{ fontSize: 13, color: '#92400E', textAlign: 'center', lineHeight: 18 }}>💡 Best for complete score analysis and<Text style={{ fontWeight: 'bold' }}> Rank Prediction</Text></Text>
+            <Text style={{ fontSize: 13, color: '#92400E', textAlign: 'center', lineHeight: 18 }}>💡 Best for complete score analysis and<Text style={{ fontFamily: 'Poppins-Bold' }}> Rank Prediction</Text></Text>
           </View>
         </View>
       </View>
@@ -350,14 +322,42 @@ export default function TestSetupScreen() {
         visible={showPremiumModal}
         onClose={() => setShowPremiumModal(false)}
       />
+
+      <View style={{marginBottom: 60}}></View>
+        
+      </ScrollView>
     </View>
   );
 }
 
 /* ----------------------------- Styles ----------------------------- */
 const styles = StyleSheet.create({
+  scrollView: {
+    flex: 1,
+    backgroundColor: "#F1F8FF",
+    
+  },
+  pageHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    backgroundColor: "#F1F8FF",
+    borderBottomWidth: 1,
+    borderBottomColor: "#e5e7eb",
+  },
+  backBtn: {
+    marginRight: 12,
+    padding: 2,
+  },
+  pageTitle: {
+    fontSize: 18,
+    fontFamily: 'Poppins-Bold',
+    color: "#1F2937",
+  },
   container: {
-    paddingBottom: 60,
+    paddingHorizontal: 16,
+    paddingTop: 16,
     backgroundColor: "#F1F8FF",
   },
   header: {
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 18,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#1E3A8A",
   },
   iconBtn: {
@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 20,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#fff",
   },
   cardSub: {
@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   btnText: {
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     fontSize: 14,
   },
   fullButton: {
@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
   },
   fullButtonText: {
     color: "#00A86B",
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     fontSize: 15,
   },
   recommendedText: {
@@ -473,7 +473,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: '#1e3a8a',
-    fontWeight: '500',
+    fontFamily: 'Poppins-Medium',
   },
   testSeriesCard: {
     flexDirection: 'row',
@@ -506,7 +506,7 @@ const styles = StyleSheet.create({
   },
   testSeriesTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     color: '#4C1D95',
   },
   testSeriesBadge: {
@@ -517,7 +517,7 @@ const styles = StyleSheet.create({
   },
   testSeriesBadgeText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontFamily: 'Poppins-ExtraBold',
     color: '#fff',
     letterSpacing: 0.5,
   },
@@ -557,7 +557,7 @@ const styles = StyleSheet.create({
   },
   errorBookTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     color: '#B91C1C',
   },
   errorBookSub: {

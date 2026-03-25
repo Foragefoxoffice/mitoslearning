@@ -12,6 +12,7 @@ import {
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchSubjects } from '../utils/api';
+import { TAB_BAR_HEIGHT } from '../constants/theme';
 import AppHeader from '../navigation/AppHeader';
 import RunningLoader from "../components/RunningLoader";
 
@@ -68,7 +69,12 @@ const FreeMaterialsSubjectScreen = ({ navigation }) => {
 
 
             <View style={[styles.contentContainer, { paddingTop: insets.top + 10 }]}>
-                <Text style={styles.pageTitle}>Free DPP Materials</Text>
+                <View style={styles.titleRow}>
+                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+                        <Icon name="arrow-back" size={22} color="#111827" />
+                    </TouchableOpacity>
+                    <Text style={styles.pageTitle}>Free DPP Materials</Text>
+                </View>
                 <Text style={styles.pageSubtitle}>Select a subject to start learning</Text>
 
                 {loading ? (
@@ -80,7 +86,7 @@ const FreeMaterialsSubjectScreen = ({ navigation }) => {
                         data={subjects}
                         renderItem={renderItem}
                         keyExtractor={(item) => item.id.toString()}
-                        contentContainerStyle={[styles.listContent, { paddingBottom: 20 + insets.bottom }]}
+                        contentContainerStyle={[styles.listContent, { paddingBottom: TAB_BAR_HEIGHT + insets.bottom }]}
                         showsVerticalScrollIndicator={false}
                         refreshControl={
                             <RefreshControl refreshing={loading} onRefresh={loadSubjects} colors={['#2563EB']} />
@@ -119,18 +125,24 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         fontSize: 18,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         color: '#111827',
     },
     contentContainer: {
         flex: 1,
         paddingHorizontal: 20,
     },
+    titleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        marginBottom: 4,
+    },
+    backBtn: { padding: 4 },
     pageTitle: {
         fontSize: 24,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         color: '#111827',
-        marginBottom: 4,
     },
     pageSubtitle: {
         fontSize: 14,
@@ -167,7 +179,7 @@ const styles = StyleSheet.create({
     },
     cardTitle: {
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
         color: '#1F2937',
         marginBottom: 4,
     },
@@ -191,7 +203,7 @@ const styles = StyleSheet.create({
         marginTop: 12,
         fontSize: 16,
         color: '#9CA3AF',
-        fontWeight: '500',
+        fontFamily: 'Poppins-Medium',
     },
 });
 

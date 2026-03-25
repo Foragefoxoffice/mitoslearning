@@ -284,23 +284,14 @@ export const SubscriptionProvider = ({ children }) => {
             }
         };
 
-        const interval = setInterval(checkTokenChange, 1000);
-        return () => clearInterval(interval);
+        // Use AppState instead of polling every 1s — avoids ANR from continuous AsyncStorage reads
+        const appStateSub = AppState.addEventListener('change', (nextState) => {
+            if (nextState === 'active') {
+                checkTokenChange();
+            }
+        });
+        return () => appStateSub.remove();
     }, [currentUserId]);
-
-    // ❌ DISABLED: Refresh status when app becomes active (causes unwanted refreshes)
-    // useEffect(() => {
-    //     const subscription = AppState.addEventListener('change', (nextAppState) => {
-    //         if (nextAppState === 'active') {
-    //             console.log("📱 App became active - refreshing user status");
-    //             checkStatus();
-    //         }
-    //     });
-
-    //     return () => {
-    //         subscription?.remove();
-    //     };
-    // }, []);
 
     /* ======================================================
        START FREE TRIAL

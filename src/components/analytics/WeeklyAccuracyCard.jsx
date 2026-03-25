@@ -76,12 +76,12 @@ export default function WeeklyAccuracyCard({ monthLabel, weeks = [], cardStyle }
             },
             propsForLabels: {
               fontSize: 10,
-              fontWeight: "600",
+              fontFamily: 'Poppins-SemiBold',
             },
             propsForVerticalLabels: {
               rotation: 45,
               fontSize: 9,
-              fontWeight: "600",
+              fontFamily: 'Poppins-SemiBold',
             },
           }}
 
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: "#fff",
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     fontSize: 16,
   },
   avgBadge: {
@@ -157,13 +157,13 @@ const styles = StyleSheet.create({
   avgLabel: {
     color: "#fff",
     fontSize: 11,
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
     opacity: 0.9,
   },
   avgValue: {
     color: "#fff",
     fontSize: 14,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
   },
   chartContainer: {
     paddingTop: 10,

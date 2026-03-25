@@ -224,16 +224,16 @@ export default function PracticeTopics({ navigation }) {
       {/* 📘 Info Box */}
       <View style={styles.infoBox}>
         <View style={styles.infoIcon}>
-          <Text style={{ color: "#fff", fontWeight: "bold" }}>i</Text>
+          <Text style={{ color: "#fff", fontFamily: 'Poppins-Bold' }}>i</Text>
         </View>
         <Text style={styles.infoText}>
-          <Text style={{ fontWeight: "700" }}>Key Info:</Text> NEET repeats concepts in different
+          <Text style={{ fontFamily: 'Poppins-Bold' }}>Key Info:</Text> NEET repeats concepts in different
           question formats - practice all to avoid surprises.
         </Text>
       </View>
 
       {/* Topics List */}
-      <ScrollView contentContainerStyle={styles.topicList}>
+      <ScrollView contentContainerStyle={[styles.topicList, { paddingBottom: insets.bottom + 20 }]}>
         {/* Full Chapter Option */}
         <TouchableOpacity style={styles.topicRow} onPress={handleFullChapter}>
           <View
@@ -355,7 +355,7 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   infoText: { flex: 1, color: "#4C1D95", fontSize: 14 },
-  headerTitle: { fontSize: 18, fontWeight: "700", color: "#111827" },
+  headerTitle: { fontSize: 18, fontFamily: 'Poppins-Bold', color: "#111827" },
   iconBtn: {
     padding: 8,
     backgroundColor: "#E0E7FF",
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   searchInput: { flex: 1, marginLeft: 8, color: "#111827" },
-  topicList: { paddingBottom: 100 },
+  topicList: {},
   topicRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -417,7 +417,7 @@ const styles = StyleSheet.create({
   },
   premiumText: {
     fontSize: 11,
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
     color: "#EF4444",
   },
   practiceBtn: {
@@ -430,7 +430,7 @@ const styles = StyleSheet.create({
     left: 20,
     right: 20,
   },
-  practiceBtnText: { color: "#fff", fontWeight: "700", fontSize: 16 },
+  practiceBtnText: { color: "#fff", fontFamily: 'Poppins-Bold', fontSize: 16 },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
   },
   sectionHeaderText: {
     fontSize: 14,
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
     color: "#6B7280",
     textTransform: "uppercase",
     letterSpacing: 0.5,

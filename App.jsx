@@ -1,5 +1,12 @@
-import React, { useEffect, useState } from "react";
-import { ActivityIndicator, View, StatusBar, Platform } from "react-native";
+import React, { useEffect, useState, Component } from "react";
+import { ActivityIndicator, View, StatusBar, Platform, Text, TextInput, TouchableOpacity } from "react-native";
+
+// ─── Apply Poppins globally to all Text and TextInput ───────────────────────
+Text.defaultProps = Text.defaultProps || {};
+Text.defaultProps.style = { fontFamily: 'Poppins-SemiBold' };
+TextInput.defaultProps = TextInput.defaultProps || {};
+TextInput.defaultProps.style = { fontFamily: 'Poppins-SemiBold' };
+// ─────────────────────────────────────────────────────────────────────────────
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
@@ -14,6 +21,9 @@ import RegistrationScreen from "./src/screens/CompleteRegistrationScreen";
 import BottomTabs from "./src/navigation/BottomTabs";
 import AppHeader from "./src/navigation/AppHeader";
 import HomeScreen from "./src/screens/HomeScreen";
+import PracticeHomeScreen from "./src/screens/PracticeHomeScreen";
+import StudyHomeScreen from "./src/screens/StudyHomeScreen";
+import TestHomeScreen from "./src/screens/TestHomeScreen";
 
 import PracticeTopics from "./src/components/Practice/PracticeTopics";
 import PracticeQuestionTypes from "./src/components/Practice/PracticeQuestionTypes";
@@ -49,6 +59,7 @@ import TestSeriesTestsScreen from "./src/screens/TestSeriesTestsScreen";
 import TestSeriesTestScreen from "./src/screens/TestSeriesTestScreen";
 import TestSeriesPaymentScreen from "./src/screens/TestSeriesPaymentScreen";
 import TestSeriesResultDetailScreen from "./src/screens/TestSeriesResultDetailScreen";
+import TestSeriesReattemptScreen from "./src/screens/TestSeriesReattemptScreen";
 
 import messaging from "@react-native-firebase/messaging";
 import { registerPushToken } from "./src/services/notificationService";
@@ -87,6 +98,7 @@ function MainAppStack() {
       <MainStack.Screen name="TestSubjectsScreen" component={TestSubjectsScreen} />
       <MainStack.Screen name="TestScreen" component={TestScreen} />
       <MainStack.Screen name="StudyMaterials" component={StudyMaterialsScreen} />
+      <MainStack.Screen name="StudyHome" component={StudyHomeScreen} />
       <MainStack.Screen name="UserAnalytics" component={UserAnalyticsScreen} />
       <MainStack.Screen name="UserSettings" component={UserSettingsScreen} />
       <MainStack.Screen name="Leaderboard" component={LeaderboardScreen} />
@@ -100,6 +112,7 @@ function MainAppStack() {
       <MainStack.Screen name="TestSeriesTest" component={TestSeriesTestScreen} />
       <MainStack.Screen name="TestSeriesPayment" component={TestSeriesPaymentScreen} />
       <MainStack.Screen name="TestSeriesResultDetail" component={TestSeriesResultDetailScreen} />
+      <MainStack.Screen name="TestSeriesReattempt" component={TestSeriesReattemptScreen} />
 
       <MainStack.Screen name="PracticeChapters" component={PracticeChapters} />
       <MainStack.Screen name="StudyChapters" component={StudyChaptersScreen} />
@@ -160,7 +173,40 @@ function SubscriptionGuard({ children }) {
   return children;
 }
 
-export default function App() {
+/* ─── Error Boundary — catches render crashes before they kill the app ─────── */
+class ErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error, info) {
+    console.error('[ErrorBoundary] Caught error:', error, info);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#fff' }}>
+          <Text style={{ fontSize: 18, fontWeight: '700', color: '#111', marginBottom: 8 }}>Something went wrong</Text>
+          <Text style={{ fontSize: 13, color: '#666', textAlign: 'center', marginBottom: 24 }}>
+            {this.state.error?.message || 'An unexpected error occurred.'}
+          </Text>
+          <TouchableOpacity
+            onPress={() => this.setState({ hasError: false, error: null })}
+            style={{ backgroundColor: '#512878', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 }}
+          >
+            <Text style={{ color: '#fff', fontWeight: '700' }}>Try Again</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function AppRoot() {
   const [initialRoute, setInitialRoute] = useState(null);
   const [updateInfo, setUpdateInfo] = useState({
     needsUpdate: false,
@@ -316,5 +362,13 @@ export default function App() {
         </PaymentProvider>
       </SubscriptionProvider>
     </NotificationProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AppRoot />
+    </ErrorBoundary>
   );
 }

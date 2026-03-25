@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         fontSize: 18,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         color: '#111827',
     },
     headerSubtitle: {
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     },
     cardTitle: {
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
         color: '#1F2937',
         marginBottom: 4,
     },
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
         marginTop: 12,
         fontSize: 16,
         color: '#9CA3AF',
-        fontWeight: '500',
+        fontFamily: 'Poppins-Medium',
     },
 });
 

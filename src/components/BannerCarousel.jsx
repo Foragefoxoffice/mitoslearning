@@ -18,7 +18,7 @@ import { IMAGE_BASE_URL } from '../config';
 
 const { width } = Dimensions.get("window");
 
-export default function BannerCarousel() {
+export default function BannerCarousel({ section = 'HOME' }) {
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentHeight, setCurrentHeight] = useState(200);
@@ -29,8 +29,8 @@ export default function BannerCarousel() {
   useEffect(() => {
     const loadBanners = async () => {
       try {
-        const data = await fetchBanners();
-        
+        const data = await fetchBanners(section);
+
         console.log("Banner Data:", data);
         if (Array.isArray(data)) {
           const active = data.filter((b) => {
@@ -38,7 +38,6 @@ export default function BannerCarousel() {
             if (b.platform !== 'MOBILE_APP') return false;
             if (b.targetUser === 'ALL') return true;
 
-            // Handle active trial and trial expired targets
             if (b.targetUser === 'ACTIVE_TRIAL') return isTrialActive;
             if (b.targetUser === 'TRIAL_EXPIRED') return isTrialExpired;
 
@@ -54,57 +53,37 @@ export default function BannerCarousel() {
             return b.targetUser === myStatus;
           });
 
-          // Priority: Lower number = Higher priority (1 shows before 2)
           const sorted = active.sort((a, b) => a.priority - b.priority);
 
-          // Track which banners have valid images
-          const validBannerIndices = new Set();
+          const DEFAULT_HEIGHT = 200;
           let loadedCount = 0;
 
-          // Pre-calculate heights for all sorted banners
           sorted.forEach((banner, index) => {
             const imgUrl = `${IMAGE_BASE_URL}${banner.imageUrl}`;
             Image.getSize(
               imgUrl,
               (w, h) => {
-                // Success - image exists and is valid
-                const screenWidth = width - 32; // minus padding
-                const aspectRatio = h / w;
-                const calculatedHeight = screenWidth * aspectRatio;
-
-                validBannerIndices.add(index);
+                const screenWidth = width - 32;
+                const calculatedHeight = screenWidth * (h / w);
                 loadedCount++;
 
                 setBannerHeights(prev => {
                   const newHeights = { ...prev, [index]: calculatedHeight };
-                  // Set initial height if it's the first valid banner
-                  if (validBannerIndices.size === 1) {
-                    setCurrentHeight(calculatedHeight);
-                  }
+                  if (index === 0) setCurrentHeight(calculatedHeight);
                   return newHeights;
                 });
 
-                // After all banners processed, filter out invalid ones
-                if (loadedCount === sorted.length) {
-                  const validBanners = sorted.filter((_, idx) => validBannerIndices.has(idx));
-                  setBanners(validBanners);
-                }
+                if (loadedCount === sorted.length) setBanners(sorted);
               },
-              (err) => {
-                // Error - image missing or invalid (404, etc.)
-                console.warn(`⚠️ Skipping banner ${banner.id} (${banner.title}): Image not found`);
+              () => {
                 loadedCount++;
-
-                // After all banners processed, filter out invalid ones
-                if (loadedCount === sorted.length) {
-                  const validBanners = sorted.filter((_, idx) => validBannerIndices.has(idx));
-                  setBanners(validBanners);
-                }
+                setBannerHeights(prev => ({ ...prev, [index]: DEFAULT_HEIGHT }));
+                if (index === 0) setCurrentHeight(DEFAULT_HEIGHT);
+                if (loadedCount === sorted.length) setBanners(sorted);
               }
             );
           });
 
-          // If no banners to process, set empty array immediately
           if (sorted.length === 0) {
             setBanners([]);
           }
@@ -119,7 +98,7 @@ export default function BannerCarousel() {
     if (subscriptionStatus !== 'loading') {
       loadBanners();
     }
-  }, [subscriptionStatus, isTrialActive, isTrialExpired]);
+  }, [subscriptionStatus, isTrialActive, isTrialExpired, section]);
 
   const handleIndexChanged = (index) => {
     const height = bannerHeights[index];
@@ -128,29 +107,15 @@ export default function BannerCarousel() {
     }
   };
 
-  /**
-   * Handle banner press - supports both external URLs and in-app navigation
-   * @param {string} redirectUrl - URL or screen name to navigate to
-   * 
-   * Supported formats:
-   * - External URL: "https://example.com" or "http://example.com"
-   * - Screen name: "Subscription", "UserSettings", etc.
-   * - Screen with params: "NewsDetail?id=123"
-   */
   const handleBannerPress = (redirectUrl) => {
     if (!redirectUrl) return;
 
     try {
-      // Check if it's an external URL
       if (redirectUrl.startsWith('http://') || redirectUrl.startsWith('https://')) {
-        // Open external URL in browser
         Linking.openURL(redirectUrl);
       } else {
-        // Handle in-app navigation
-        // Parse screen name and parameters
         const [screenName, queryString] = redirectUrl.split('?');
 
-        // Parse query parameters if they exist
         let params = {};
         if (queryString) {
           queryString.split('&').forEach(param => {
@@ -159,18 +124,14 @@ export default function BannerCarousel() {
           });
         }
 
-        // Navigate to the screen
         if (Object.keys(params).length > 0) {
           navigation.navigate(screenName, params);
         } else {
           navigation.navigate(screenName);
         }
-
-        console.log(`✅ Banner navigation: ${screenName}`, params);
       }
     } catch (error) {
-      console.error('❌ Banner navigation error:', error);
-      console.error('Failed to navigate to:', redirectUrl);
+      console.error('Banner navigation error:', error);
     }
   };
 
@@ -189,7 +150,7 @@ export default function BannerCarousel() {
   return (
     <View style={[styles.container, { height: currentHeight + 30 }]}>
       <Swiper
-        key={banners.map(b => b.id).join('-')} // Force re-render on banner change
+        key={banners.map(b => b.id).join('-')}
         autoplay={true}
         autoplayTimeout={6}
         showsPagination
@@ -226,18 +187,20 @@ export default function BannerCarousel() {
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    marginVertical: 10,
-    overflow: 'hidden', // Ensure smooth transition
+    overflow: 'hidden',
+    paddingHorizontal: 16,
+    marginTop: 12,
   },
   slide: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    borderRadius: 14,
+    overflow: 'hidden',
   },
   bannerImage: {
     width: '100%',
-    borderRadius: 12,
+    borderRadius: 14,
   },
   loader: {
     alignItems: "center",

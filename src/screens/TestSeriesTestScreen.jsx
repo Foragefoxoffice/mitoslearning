@@ -23,7 +23,7 @@ import TestNavigation from '../components/fulltest/TestNavigation';
 import TestTimer from '../components/fulltest/TestTimer';
 import TestResults from '../components/fulltest/TestResults';
 
-import { fetchTestSeriesPlay } from '../utils/api';
+import { fetchTestSeriesPlay, saveTestResult } from '../utils/api';
 
 const PRIMARY = '#693f86';
 
@@ -151,12 +151,18 @@ export default function TestSeriesTestScreen() {
 
   /* --------------------------- TIMER --------------------------- */
   useEffect(() => {
+    // Always clear any existing timer before starting a new one
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
     if (!filteredQuestions.length || showResults || viewAnswersMode) return;
 
     timerRef.current = setInterval(() => {
       setTimeLeft(prev => {
         if (prev <= 1) {
           clearInterval(timerRef.current);
+          timerRef.current = null;
           handleFinish();
           return 0;
         }
@@ -164,7 +170,12 @@ export default function TestSeriesTestScreen() {
       });
     }, 1000);
 
-    return () => clearInterval(timerRef.current);
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
   }, [filteredQuestions, showResults, viewAnswersMode]);
 
   useEffect(() => {
@@ -330,42 +341,76 @@ export default function TestSeriesTestScreen() {
       });
 
       // Save to AsyncStorage
+      const score = calculateScore();
+      const totalMarks = filteredQuestions.length * 4;
+      const correct = calculateCorrect();
+      const wrong = calculateWrong();
+      const unanswered = filteredQuestions.length - Object.keys(userAnswers).length;
+      const accuracy = calculateAccuracy();
+      const timeTaken = formatTime(testDuration - timeLeft);
+
+      // myTests summary (no questions/userAnswers to keep size small)
       const testRecord = {
         id: Date.now(),
         testId,
         packageTitle: packageTitle || '',
         date: new Date().toISOString(),
         testName: `[Test Series] ${testName}`,
-        questions: filteredQuestions,
-        userAnswers,
-        score: calculateScore(),
-        totalMarks: filteredQuestions.length * 4,
-        correct: calculateCorrect(),
-        wrong: calculateWrong(),
-        unanswered: filteredQuestions.length - Object.keys(userAnswers).length,
-        accuracy: calculateAccuracy(),
-        timeTaken: formatTime(testDuration - timeLeft),
+        score,
+        totalMarks,
+        correct,
+        wrong,
+        unanswered,
+        accuracy,
+        timeTaken,
         resultsBySubject,
         resultsByType,
       };
 
       try {
-        const existing = await AsyncStorage.getItem('myTests');
-        const tests = existing ? JSON.parse(existing) : [];
+        let tests = [];
+        try {
+          const existing = await AsyncStorage.getItem('myTests');
+          tests = existing ? JSON.parse(existing) : [];
+        } catch {
+          // Existing data too large (old records had full question arrays) — clear and start fresh
+          await AsyncStorage.removeItem('myTests').catch(() => {});
+        }
         tests.unshift(testRecord);
         await AsyncStorage.setItem('myTests', JSON.stringify(tests.slice(0, 20)));
       } catch (storageErr) {
         console.error('Failed to save test history:', storageErr);
       }
 
-      // Save per-test result for Error Book / View Answers / Analytics
+      // Save per-test result in its own key (includes questions+answers for Error Book / View Answers)
+      const tsRecord = {
+        ...testRecord,
+        questions: filteredQuestions,
+        userAnswers,
+      };
       try {
-        const tsResultsRaw = await AsyncStorage.getItem('ts_results');
-        const tsResults = tsResultsRaw ? JSON.parse(tsResultsRaw) : {};
-        tsResults[String(testId)] = testRecord;
-        await AsyncStorage.setItem('ts_results', JSON.stringify(tsResults));
+        await AsyncStorage.setItem(`ts_result_${testId}`, JSON.stringify(tsRecord));
       } catch (storageErr) {
         console.error('Failed to save ts result:', storageErr);
+      }
+
+      // Save to DB (analytics, error book, view answers accessible from web too)
+      try {
+        await saveTestResult({
+          testId,
+          score,
+          totalMarks,
+          correct,
+          wrong,
+          unanswered,
+          accuracy,
+          timeTaken,
+          userAnswers,
+          resultsBySubject,
+          resultsByType,
+        });
+      } catch (dbErr) {
+        console.error('Failed to save result to DB:', dbErr);
       }
 
       setFinalResults({ resultsBySubject, resultsByChapter, resultsByType });
@@ -391,7 +436,7 @@ export default function TestSeriesTestScreen() {
     return (
       <SafeAreaView style={styles.center}>
         <Icon name="document-text-outline" size={56} color="#D1D5DB" />
-        <Text style={{ color: '#374151', fontSize: 16, marginTop: 16, fontWeight: '700' }}>
+        <Text style={{ color: '#374151', fontSize: 16, marginTop: 16, fontFamily: 'Poppins-Bold' }}>
           No questions found
         </Text>
         <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 12 }}>
@@ -616,7 +661,7 @@ export default function TestSeriesTestScreen() {
                 onPress={() => setShowNavigationModal(false)}
                 style={{ backgroundColor: PRIMARY, paddingVertical: 12, paddingHorizontal: 24, borderRadius: 8 }}
               >
-                <Text style={{ color: '#fff', fontWeight: '700' }}>Close</Text>
+                <Text style={{ color: '#fff', fontFamily: 'Poppins-Bold' }}>Close</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -627,7 +672,7 @@ export default function TestSeriesTestScreen() {
       <Modal visible={showFinishConfirm && !viewAnswersMode} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={[styles.modalBox, { width: '85%', maxHeight: undefined, padding: 24, paddingBottom: 24 }]}>
-            <Text style={{ fontSize: 20, fontWeight: '700', textAlign: 'center', marginBottom: 12, color: '#000' }}>
+            <Text style={{ fontSize: 20, fontFamily: 'Poppins-Bold', textAlign: 'center', marginBottom: 12, color: '#000' }}>
               Submit Test
             </Text>
             <Text style={{ textAlign: 'center', marginBottom: 24, fontSize: 15, color: '#4B5563', lineHeight: 22 }}>
@@ -638,13 +683,13 @@ export default function TestSeriesTestScreen() {
                 onPress={() => setShowFinishConfirm(false)}
                 style={{ flex: 1, backgroundColor: '#E5E7EB', paddingVertical: 14, borderRadius: 12, alignItems: 'center' }}
               >
-                <Text style={{ fontWeight: '700', color: '#374151', fontSize: 16 }}>Cancel</Text>
+                <Text style={{ fontFamily: 'Poppins-Bold', color: '#374151', fontSize: 16 }}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => { setShowFinishConfirm(false); handleFinish(); }}
                 style={{ flex: 1, backgroundColor: '#22C55E', paddingVertical: 14, borderRadius: 12, alignItems: 'center' }}
               >
-                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>Submit</Text>
+                <Text style={{ color: '#fff', fontFamily: 'Poppins-Bold', fontSize: 16 }}>Submit</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -664,8 +709,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, height: 40, backgroundColor: '#fff',
   },
   dropdownContainerBox: { borderRadius: 10, borderWidth: 1, borderColor: '#ccc' },
-  placeholderStyle: { fontSize: 14, color: '#000', fontWeight: '600' },
-  selectedTextStyle: { fontSize: 14, color: '#000', fontWeight: '600' },
+  placeholderStyle: { fontSize: 14, color: '#000', fontFamily: 'Poppins-SemiBold' },
+  selectedTextStyle: { fontSize: 14, color: '#000', fontFamily: 'Poppins-SemiBold' },
   itemTextStyle: { fontSize: 14, color: '#000' },
 
   actionRow: {
@@ -693,7 +738,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff', borderRadius: 12,
     padding: 12, paddingBottom: 0,
   },
-  modalTitle: { fontSize: 18, fontWeight: '700', marginBottom: 12, textAlign: 'center', color: '#000' },
+  modalTitle: { fontSize: 18, fontFamily: 'Poppins-Bold', marginBottom: 12, textAlign: 'center', color: '#000' },
 
   legendContainer: {
     flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center',
@@ -701,11 +746,11 @@ const styles = StyleSheet.create({
   },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendCircle: { width: 20, height: 20, borderRadius: 10 },
-  legendText: { fontSize: 12, color: '#374151', fontWeight: '600' },
+  legendText: { fontSize: 12, color: '#374151', fontFamily: 'Poppins-SemiBold' },
 
   navCircle: {
     width: 40, height: 40, borderRadius: 27,
     justifyContent: 'center', alignItems: 'center', margin: 6,
   },
-  navCircleText: { fontSize: 16, color: '#fff', fontWeight: '700' },
+  navCircleText: { fontSize: 16, color: '#fff', fontFamily: 'Poppins-Bold' },
 });

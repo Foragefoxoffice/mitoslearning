@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: FONTS.sizes.xl,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     color: COLORS.text.primary,
     marginBottom: SPACING.lg,
   },
@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: FONTS.sizes.lg,
-    fontWeight: FONTS.weights.semibold,
+    fontFamily: 'Poppins-SemiBold',
     color: COLORS.text.primary,
     marginBottom: SPACING.sm,
   },
@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
   badgeFree: { backgroundColor: COLORS.text.secondary + '20' },
   statusText: {
     fontSize: FONTS.sizes.md,
-    fontWeight: FONTS.weights.medium,
+    fontFamily: 'Poppins-Medium',
     color: COLORS.text.primary,
   },
   trialInfo: {
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   trialText: {
     marginLeft: SPACING.xs,
     color: COLORS.warning,
-    fontWeight: FONTS.weights.medium,
+    fontFamily: 'Poppins-Medium',
   },
   upgradeBtn: {
     backgroundColor: COLORS.primary,
@@ -128,6 +128,6 @@ const styles = StyleSheet.create({
   },
   upgradeBtnText: {
     color: COLORS.text.light,
-    fontWeight: FONTS.weights.semibold,
+    fontFamily: 'Poppins-SemiBold',
   },
 });

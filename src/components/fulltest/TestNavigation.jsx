@@ -96,7 +96,7 @@ const navstyles = StyleSheet.create({
     },
     btnTextCenter: {
         fontSize: 15,
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
         textAlign: 'center',
         color: '#000',
     }

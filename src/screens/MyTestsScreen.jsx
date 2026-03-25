@@ -15,8 +15,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TAB_BAR_HEIGHT } from '../constants/theme';
 import { TestContext } from '../contexts/TestContext';
-import { getUserTests } from '../utils/api';
+import { getUserTests, fetchQuestionsByIds } from '../utils/api';
 
 const { width } = Dimensions.get('window');
 
@@ -204,8 +205,14 @@ export default function MyTestsScreen() {
       const load = async () => {
         try {
           // Load local storage first for instant display
-          const raw = await AsyncStorage.getItem('myTests');
-          const localTests = raw ? JSON.parse(raw) : [];
+          let localTests = [];
+          try {
+            const raw = await AsyncStorage.getItem('myTests');
+            localTests = raw ? JSON.parse(raw) : [];
+          } catch {
+            // Old data too large (had full question arrays) — clear it
+            await AsyncStorage.removeItem('myTests').catch(() => {});
+          }
           setTests(localTests);
 
           // Fetch from backend and merge
@@ -247,8 +254,25 @@ export default function MyTestsScreen() {
 
             // Sort newest first
             merged.sort((a, b) => new Date(b.date) - new Date(a.date));
-            await AsyncStorage.setItem('myTests', JSON.stringify(merged.slice(0, 50)));
-            setTests(merged);
+            // Strip large fields before saving to avoid CursorWindow overflow
+            // Strip large fields; slim down responses to just {id, userOption, isCorrect}
+            const slim = merged.slice(0, 50).map(({ questions, userAnswers, responses, ...rest }) => {
+              let slimResponses = responses;
+              if (Array.isArray(responses) && responses.length > 0 && responses[0]?.questionText !== undefined) {
+                // Full question objects — slim to IDs only
+                slimResponses = responses.map(r => ({ id: r.id, userOption: r.userOption, isCorrect: r.isCorrect }));
+              } else if (typeof responses === 'string') {
+                try {
+                  const parsed = JSON.parse(responses);
+                  if (Array.isArray(parsed) && parsed.length > 0 && parsed[0]?.questionText !== undefined) {
+                    slimResponses = parsed.map(r => ({ id: r.id, userOption: r.userOption, isCorrect: r.isCorrect }));
+                  }
+                } catch { /* keep as-is */ }
+              }
+              return { ...rest, responses: slimResponses };
+            });
+            await AsyncStorage.setItem('myTests', JSON.stringify(slim));
+            setTests(merged); // keep full data in memory for this session
           }
         } catch (e) {
           console.error('Failed to load myTests:', e);
@@ -265,7 +289,55 @@ export default function MyTestsScreen() {
     setShowAction(true);
   };
 
-  const handleReattempt = () => {
+  // Shared: fetch + format questions from responses (for reattempt & view answers)
+  const fetchFormattedQuestions = async (test) => {
+    // Already formatted in memory
+    if (test.questions && test.questions.length > 0 && test.questions[0]?.options) {
+      return test.questions;
+    }
+    const rawResponses = test.responses
+      ? (typeof test.responses === 'string' ? JSON.parse(test.responses) : test.responses)
+      : [];
+    if (!rawResponses || rawResponses.length === 0) return null;
+
+    // Full question objects already in responses
+    if (rawResponses[0]?.questionText !== undefined) {
+      return rawResponses; // already full objects (legacy DB format)
+    }
+
+    const questionIds = rawResponses.map(r => r.id || r.questionId).filter(Boolean);
+    if (questionIds.length === 0) return null;
+
+    const rawFetched = await fetchQuestionsByIds(questionIds);
+    const idToQ = {};
+    rawFetched.forEach(q => { idToQ[q.id] = q; });
+    return questionIds.map(id => idToQ[id]).filter(Boolean).map((q, idx) => {
+      const rawSub = q.subject?.name ?? 'Unknown Subject';
+      const cleanSub = rawSub.replace(/^\d+(?:st|nd|rd|th)?\s*/i, '');
+      return {
+        id: q.id ?? `q-${idx}`,
+        question: q.question ?? '',
+        options: [q.optionA, q.optionB, q.optionC, q.optionD].filter(Boolean),
+        correctOption: q.correctOption ?? null,
+        hint: q.hint ?? null,
+        image: q.image ?? null,
+        hintImage: q.hintImage ?? null,
+        rawSubject: rawSub,
+        subject: cleanSub,
+        portionId: q.portionId ?? null,
+        portionName: q.portion?.name ?? 'Unknown Portion',
+        subjectId: q.subjectId ?? null,
+        chapterId: q.chapterId ?? null,
+        chapter: q.chapter?.name ?? 'Unknown Chapter',
+        topicId: q.topicId ?? null,
+        topic: q.topic?.name ?? 'Unknown Topic',
+        typeId: q.questionTypeId ?? null,
+        type: q.questionType?.name ?? 'General',
+      };
+    });
+  };
+
+  const handleReattempt = async () => {
     setShowAction(false);
     if (isTestSeries(selectedTest)) {
       navigation.navigate('TestSeriesTest', {
@@ -275,15 +347,17 @@ export default function MyTestsScreen() {
       });
       return;
     }
-    setSavedTestData({
-      mode: 'reattempt',
-      questions: selectedTest.questions,
-      testName: selectedTest.testName,
-    });
-    navigation.navigate('TestScreen');
+    try {
+      const questions = await fetchFormattedQuestions(selectedTest);
+      if (!questions) { Alert.alert('No Data', 'Question data is not available for this test.'); return; }
+      setSavedTestData({ mode: 'reattempt', questions, testName: selectedTest.testName });
+      navigation.navigate('TestScreen');
+    } catch (e) {
+      Alert.alert('Error', 'Failed to load question data.');
+    }
   };
 
-  const handleViewAnswers = () => {
+  const handleViewAnswers = async () => {
     setShowAction(false);
     if (isTestSeries(selectedTest)) {
       navigation.navigate('TestSeriesResultDetail', {
@@ -293,18 +367,37 @@ export default function MyTestsScreen() {
       });
       return;
     }
-    setSavedTestData({
-      mode: 'view-answers',
-      questions: selectedTest.questions,
-      userAnswers: selectedTest.userAnswers,
-      testName: selectedTest.testName,
-      resultsBySubject: selectedTest.resultsBySubject,
-      resultsByType: selectedTest.resultsByType,
-      score: selectedTest.score,
-      totalMarks: selectedTest.totalMarks,
-      timeTaken: selectedTest.timeTaken,
-    });
-    navigation.navigate('TestScreen');
+    try {
+      const questions = await fetchFormattedQuestions(selectedTest);
+      if (!questions) { Alert.alert('No Data', 'Question data is not available for this test.'); return; }
+
+      // Build userAnswers from responses
+      const rawResponses = selectedTest.responses
+        ? (typeof selectedTest.responses === 'string' ? JSON.parse(selectedTest.responses) : selectedTest.responses)
+        : [];
+      const userAnswers = selectedTest.userAnswers || {};
+      if (Object.keys(userAnswers).length === 0) {
+        rawResponses.forEach(r => {
+          const qid = r.id || r.questionId;
+          if (qid) userAnswers[qid] = r.userOption;
+        });
+      }
+
+      setSavedTestData({
+        mode: 'view-answers',
+        questions,
+        userAnswers,
+        testName: selectedTest.testName,
+        resultsBySubject: selectedTest.resultsBySubject,
+        resultsByType: selectedTest.resultsByType,
+        score: selectedTest.score,
+        totalMarks: selectedTest.totalMarks,
+        timeTaken: selectedTest.timeTaken,
+      });
+      navigation.navigate('TestScreen');
+    } catch (e) {
+      Alert.alert('Error', 'Failed to load question data.');
+    }
   };
 
   const handleAnalytics = () => {
@@ -386,9 +479,12 @@ export default function MyTestsScreen() {
     <SafeAreaView style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <Icon name="arrow-back" size={22} color="#111827" />
+        </TouchableOpacity>
         <Icon name="clipboard" size={22} color="#2563EB" />
         <Text style={styles.headerTitle}>My Tests</Text>
-        <View style={{ width: 22 }} />
+        <View style={{ flex: 1 }} />
       </View>
 
       {loading ? null : (
@@ -399,6 +495,7 @@ export default function MyTestsScreen() {
           ListEmptyComponent={renderEmpty}
           contentContainerStyle={[
             styles.listContent,
+            { paddingBottom: TAB_BAR_HEIGHT + insets.bottom },
             tests.length === 0 && styles.listContentEmpty,
           ]}
           showsVerticalScrollIndicator={false}
@@ -440,8 +537,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#F3F4F6',
   },
-  headerTitle: { fontSize: 20, fontWeight: '800', color: '#111827' },
-  listContent: { padding: 16, paddingBottom: 32 },
+  backBtn: { padding: 4, marginRight: 4 },
+  headerTitle: { fontSize: 20, fontFamily: 'Poppins-ExtraBold', color: '#111827' },
+  listContent: { padding: 16 },
   listContentEmpty: { flex: 1 },
 
   card: {
@@ -456,23 +554,23 @@ const styles = StyleSheet.create({
   },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
-  badgeText: { fontSize: 12, fontWeight: '700' },
+  badgeText: { fontSize: 12, fontFamily: 'Poppins-Bold' },
   scoreBox: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
-  scoreNum: { fontSize: 22, fontWeight: '800' },
-  scoreDenom: { fontSize: 13, color: '#9CA3AF', fontWeight: '600' },
+  scoreNum: { fontSize: 22, fontFamily: 'Poppins-ExtraBold' },
+  scoreDenom: { fontSize: 13, color: '#9CA3AF', fontFamily: 'Poppins-SemiBold' },
   dateText: { fontSize: 12, color: '#9CA3AF', marginBottom: 12 },
 
   statsRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
   statBox: { flex: 1, alignItems: 'center' },
-  statVal: { fontSize: 17, fontWeight: '800' },
-  statLbl: { fontSize: 10, color: '#6B7280', fontWeight: '600', marginTop: 2 },
+  statVal: { fontSize: 17, fontFamily: 'Poppins-ExtraBold' },
+  statLbl: { fontSize: 10, color: '#6B7280', fontFamily: 'Poppins-SemiBold', marginTop: 2 },
 
   cardFooter: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   footerText: { fontSize: 12, color: '#9CA3AF' },
   dot: { color: '#9CA3AF', fontSize: 12 },
 
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
-  emptyTitle: { fontSize: 18, fontWeight: '700', color: '#374151', marginTop: 16 },
+  emptyTitle: { fontSize: 18, fontFamily: 'Poppins-Bold', color: '#374151', marginTop: 16 },
   emptySub: { fontSize: 14, color: '#9CA3AF', marginTop: 6, textAlign: 'center' },
   startBtn: {
     marginTop: 24,
@@ -480,7 +578,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12, paddingHorizontal: 28,
     borderRadius: 12,
   },
-  startBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  startBtnText: { color: '#fff', fontFamily: 'Poppins-Bold', fontSize: 15 },
 });
 
 const actionStyles = StyleSheet.create({
@@ -501,7 +599,7 @@ const actionStyles = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: 20,
   },
-  label: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 4 },
+  label: { fontSize: 18, fontFamily: 'Poppins-Bold', color: '#111827', marginBottom: 4 },
   meta: { fontSize: 13, color: '#6B7280', marginBottom: 20 },
   btn: {
     flexDirection: 'row',
@@ -512,9 +610,9 @@ const actionStyles = StyleSheet.create({
     borderRadius: 14,
     marginBottom: 10,
   },
-  btnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  btnText: { color: '#fff', fontFamily: 'Poppins-Bold', fontSize: 15 },
   cancelBtn: { alignItems: 'center', paddingVertical: 12, marginTop: 4 },
-  cancelText: { color: '#6B7280', fontWeight: '600', fontSize: 15 },
+  cancelText: { color: '#6B7280', fontFamily: 'Poppins-SemiBold', fontSize: 15 },
 });
 
 const analyticsStyles = StyleSheet.create({
@@ -535,7 +633,7 @@ const analyticsStyles = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: 16,
   },
-  title: { fontSize: 20, fontWeight: '800', color: '#111827', textAlign: 'center', marginBottom: 4 },
+  title: { fontSize: 20, fontFamily: 'Poppins-ExtraBold', color: '#111827', textAlign: 'center', marginBottom: 4 },
   date: { fontSize: 12, color: '#9CA3AF', textAlign: 'center', marginBottom: 20 },
 
   statsRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
@@ -544,18 +642,18 @@ const analyticsStyles = StyleSheet.create({
     borderRadius: 14, padding: 14,
     alignItems: 'center', elevation: 2,
   },
-  statLabel: { fontSize: 11, color: '#6B7280', fontWeight: '600', marginTop: 6 },
-  statValue: { fontSize: 20, fontWeight: '800', color: '#111827' },
+  statLabel: { fontSize: 11, color: '#6B7280', fontFamily: 'Poppins-SemiBold', marginTop: 6 },
+  statValue: { fontSize: 20, fontFamily: 'Poppins-ExtraBold', color: '#111827' },
   statSub: { fontSize: 13, color: '#9CA3AF' },
 
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: '#374151', marginBottom: 10 },
+  sectionTitle: { fontSize: 14, fontFamily: 'Poppins-Bold', color: '#374151', marginBottom: 10 },
   subjectRow: { flexDirection: 'row', gap: 10, marginBottom: 20 },
   subjectCard: {
     flex: 1, borderRadius: 14,
     padding: 12, alignItems: 'center',
   },
-  subjectName: { color: '#fff', fontWeight: '600', fontSize: 12 },
-  subjectMarks: { color: '#fff', fontSize: 22, fontWeight: '800' },
+  subjectName: { color: '#fff', fontFamily: 'Poppins-SemiBold', fontSize: 12 },
+  subjectMarks: { color: '#fff', fontSize: 22, fontFamily: 'Poppins-ExtraBold' },
   subjectLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 10 },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 20 },
@@ -564,12 +662,12 @@ const analyticsStyles = StyleSheet.create({
     borderRadius: 12, padding: 14,
     elevation: 1,
   },
-  gridValue: { fontSize: 22, fontWeight: '800', color: '#111827' },
-  gridLabel: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  gridValue: { fontSize: 22, fontFamily: 'Poppins-ExtraBold', color: '#111827' },
+  gridLabel: { fontSize: 12, fontFamily: 'Poppins-SemiBold', marginTop: 2 },
 
   closeBtn: {
     backgroundColor: '#EF4444', borderRadius: 12,
     paddingVertical: 14, alignItems: 'center',
   },
-  closeBtnText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  closeBtnText: { color: '#fff', fontFamily: 'Poppins-Bold', fontSize: 16 },
 });

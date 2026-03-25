@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 24,
-    fontWeight: '800',
+    fontFamily: 'Poppins-ExtraBold',
     color: '#35095E',
     textAlign: 'center',
     marginBottom: 10,
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   skipText: {
     color: '#6B7280',
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: 'Poppins-SemiBold',
   },
   nextButton: {
     backgroundColor: '#35095E',
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
   },
   nextText: {
     color: '#FFFFFF',
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     fontSize: 16,
   },
 });

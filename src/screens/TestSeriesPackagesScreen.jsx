@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { fetchTestSeriesPackages, fetchBundlePrice } from '../utils/api';
+import BannerCarousel from '../components/BannerCarousel';
 
 const PRIMARY = '#693f86';
 
@@ -46,30 +47,40 @@ export default function TestSeriesPackagesScreen() {
     navigation.navigate('TestSeriesPayment', {
       isBundle: true,
       packageId: null,
-      packageTitle: bundle.label || 'All Tests Bundle',
+      packageTitle: bundle.title || bundle.label || 'All Tests Bundle',
       price: bundle.price,
       mrp: bundle.mrp,
+      physicalPrice: bundle.physicalPrice,
+      physicalMrp: bundle.physicalMrp,
+      isPurchased: false,
+      isPhysicalPurchased: false,
+      features: bundle.features || null,
+      paymentSubtitle: bundle.paymentSubtitle || null,
       onSuccess: () => loadPackages(true),
     });
   };
 
   const handlePackagePress = (pkg) => {
+    if (!pkg.isActive) return;
     if (pkg.price === 0 || pkg.isPurchased) {
-      // Free or purchased — go directly to tests
       navigation.navigate('TestSeriesTests', { packageId: pkg.id, packageTitle: pkg.title });
     } else {
-      // Paid & not purchased — go to payment screen
-      navigation.navigate('TestSeriesPayment', {
+      // First test is free — let them in with free access flag
+      navigation.navigate('TestSeriesTests', {
         packageId: pkg.id,
         packageTitle: pkg.title,
-        price: pkg.price,
-        mrp: pkg.mrp,
-        onSuccess: () => loadPackages(true),
+        isFreeAccess: true,
+        packagePrice: pkg.price,
+        packageMrp: pkg.mrp,
+        physicalPrice: pkg.physicalPrice,
+        physicalMrp: pkg.physicalMrp,
+        features: pkg.features || null,
+        paymentSubtitle: pkg.paymentSubtitle || null,
       });
     }
   };
 
-  const allPurchased = packages.length > 0 && packages.every(p => p.isPurchased || !p.price);
+  const allPurchased = packages.length > 0 && packages.filter(p => p.isActive).every(p => p.isPurchased || !p.price);
   const showBundleBanner = bundle && bundle.isActive && !allPurchased;
 
   const BundleBanner = () => {
@@ -112,9 +123,32 @@ export default function TestSeriesPackagesScreen() {
     const testCount = item._count?.tests ?? 0;
     const isFree = !item.price || item.price === 0;
     const isPurchased = item.isPurchased;
-    const discount = item.mrp && item.mrp > item.price
-      ? Math.round(((item.mrp - item.price) / item.mrp) * 100)
-      : null;
+    const isPhysicalPurchased = item.isPhysicalPurchased;
+    const hasPhysical = !!item.physicalPrice;
+    const isComingSoon = !item.isActive;
+
+    if (isComingSoon) {
+      return (
+        <View style={[styles.packageCard, styles.comingSoonCard, { borderLeftColor: '#D1D5DB' }]}>
+          <View style={[styles.iconBox, { backgroundColor: '#F3F4F6' }]}>
+            <Icon name="time-outline" size={26} color="#9CA3AF" />
+          </View>
+          <View style={styles.packageInfo}>
+            <Text style={[styles.packageTitle, { color: '#9CA3AF' }]}>{item.title}</Text>
+            {item.description ? (
+              <Text style={[styles.packageDesc, { color: '#D1D5DB' }]} numberOfLines={2}>{item.description}</Text>
+            ) : null}
+            <View style={styles.packageMeta}>
+              <View style={[styles.metaBadge, { backgroundColor: '#FEF3C7' }]}>
+                <Icon name="time-outline" size={13} color="#D97706" />
+                <Text style={[styles.metaText, { color: '#D97706' }]}>Coming Soon</Text>
+              </View>
+            </View>
+          </View>
+          <Icon name="chevron-forward" size={20} color="#D1D5DB" />
+        </View>
+      );
+    }
 
     return (
       <TouchableOpacity
@@ -132,79 +166,80 @@ export default function TestSeriesPackagesScreen() {
             <Text style={styles.packageDesc} numberOfLines={2}>{item.description}</Text>
           ) : null}
 
-          <View style={styles.packageMeta}>
+          {/* Test count badge + free trial badge */}
+          <View style={[styles.packageMeta, { marginBottom: 8 }]}>
             <View style={[styles.metaBadge, { backgroundColor: color + '18' }]}>
               <Icon name="layers-outline" size={13} color={color} />
               <Text style={[styles.metaText, { color }]}>
                 {testCount} Test{testCount !== 1 ? 's' : ''}
               </Text>
             </View>
-
-            {isFree ? (
-              <View style={[styles.metaBadge, { backgroundColor: '#DCFCE7' }]}>
-                <Icon name="gift-outline" size={13} color="#16A34A" />
-                <Text style={[styles.metaText, { color: '#16A34A' }]}>Free</Text>
-              </View>
-            ) : isPurchased ? (
-              <View style={[styles.metaBadge, { backgroundColor: '#DCFCE7' }]}>
-                <Icon name="checkmark-circle-outline" size={13} color="#16A34A" />
-                <Text style={[styles.metaText, { color: '#16A34A' }]}>Purchased</Text>
-              </View>
-            ) : (
-              <View style={[styles.metaBadge, { backgroundColor: '#EDE9FE' }]}>
-                <Icon name="lock-closed-outline" size={13} color={PRIMARY} />
-                <Text style={[styles.metaText, { color: PRIMARY }]}>₹{item.price}</Text>
+            {!isFree && !isPurchased && (
+              <View style={[styles.metaBadge, { backgroundColor: '#FFF7ED' }]}>
+                <Icon name="gift-outline" size={12} color="#EA580C" />
+                <Text style={[styles.metaText, { color: '#EA580C' }]}>1st Test Free</Text>
               </View>
             )}
           </View>
 
-          {/* Price row for paid packages */}
-          {!isFree && !isPurchased && (
-            <View style={styles.priceRow}>
-              {item.mrp && item.mrp > item.price && (
-                <Text style={styles.mrpText}>₹{item.mrp}</Text>
-              )}
-              <Text style={styles.priceText}>₹{item.price}</Text>
-              {discount && (
-                <View style={styles.discountBadge}>
-                  <Text style={styles.discountText}>{discount}% OFF</Text>
+          {/* E-Test Series row */}
+          <View style={styles.typeRow}>
+            <View style={styles.typeLabel}>
+              <Icon name="phone-portrait-outline" size={13} color="#7C3AED" />
+              <Text style={styles.typeLabelText}>E-Test Series</Text>
+            </View>
+            {isFree ? (
+              <View style={[styles.metaBadge, { backgroundColor: '#DCFCE7' }]}>
+                <Icon name="gift-outline" size={12} color="#16A34A" />
+                <Text style={[styles.metaText, { color: '#16A34A' }]}>Free</Text>
+              </View>
+            ) : isPurchased ? (
+              <View style={[styles.metaBadge, { backgroundColor: '#DCFCE7' }]}>
+                <Icon name="checkmark-circle-outline" size={12} color="#16A34A" />
+                <Text style={[styles.metaText, { color: '#16A34A' }]}>Purchased</Text>
+              </View>
+            ) : (
+              <View style={styles.typePriceBox}>
+                {item.mrp && item.mrp > item.price ? (
+                  <Text style={styles.typeMrp}>₹{item.mrp}</Text>
+                ) : null}
+                <Text style={[styles.typePrice, { color }]}>₹{item.price}</Text>
+              </View>
+            )}
+          </View>
+
+          {/* Physical Print row — only if set by admin */}
+          {hasPhysical && (
+            <View style={[styles.typeRow, { marginTop: 6 }]}>
+              <View style={styles.typeLabel}>
+                <Icon name="cube-outline" size={13} color="#D97706" />
+                <Text style={[styles.typeLabelText, { color: '#92400E' }]}>Physical + E-Test</Text>
+              </View>
+              {isPhysicalPurchased ? (
+                <View style={[styles.metaBadge, { backgroundColor: '#DCFCE7' }]}>
+                  <Icon name="checkmark-circle-outline" size={12} color="#16A34A" />
+                  <Text style={[styles.metaText, { color: '#16A34A' }]}>Purchased</Text>
+                </View>
+              ) : (
+                <View style={styles.typePriceBox}>
+                  {item.physicalMrp && item.physicalMrp > item.physicalPrice ? (
+                    <Text style={styles.typeMrp}>₹{item.physicalMrp}</Text>
+                  ) : null}
+                  <Text style={[styles.typePrice, { color: '#D97706' }]}>₹{item.physicalPrice}</Text>
                 </View>
               )}
             </View>
           )}
         </View>
 
-        <Icon
-          name={(!isFree && !isPurchased) ? 'lock-closed' : 'chevron-forward'}
-          size={20}
-          color={(!isFree && !isPurchased) ? PRIMARY : '#9CA3AF'}
-        />
+        <Icon name="chevron-forward" size={20} color="#9CA3AF" />
       </TouchableOpacity>
     );
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+    <View style={styles.container}>
 
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Icon name="arrow-back" size={22} color="#111827" />
-        </TouchableOpacity>
-        <View>
-          <Text style={styles.headerTitle}>Test Series</Text>
-          <Text style={styles.headerSub}>NEET Mock Test Packages</Text>
-        </View>
-      </View>
-
-      {/* Info Banner */}
-      <View style={styles.infoBanner}>
-        <Icon name="information-circle-outline" size={18} color={PRIMARY} />
-        <Text style={styles.infoText}>
-          Full 180-question NEET-pattern mock tests with detailed analysis
-        </Text>
-      </View>
 
       {loading ? (
         <View style={styles.center}>
@@ -229,8 +264,13 @@ export default function TestSeriesPackagesScreen() {
           data={packages}
           keyExtractor={(item) => String(item.id)}
           renderItem={renderPackage}
-          ListHeaderComponent={<BundleBanner />}
-          contentContainerStyle={styles.list}
+          ListHeaderComponent={
+            <>
+              <BannerCarousel  section="TEST_SERIES" />
+              <BundleBanner />
+            </>
+          }
+          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 20 }]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -238,6 +278,10 @@ export default function TestSeriesPackagesScreen() {
               onRefresh={() => { setRefreshing(true); loadPackages(true); }}
               colors={[PRIMARY]}
             />
+
+          }
+          ListFooterComponent={
+            <View style={{ height: 80 }} />
           }
         />
       )}
@@ -249,22 +293,29 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F1F8FF' },
   header: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff',
-    paddingHorizontal: 16, paddingVertical: 12, gap: 12,
-    borderBottomWidth: 1, borderBottomColor: '#F3F4F6', elevation: 2,
+    paddingHorizontal: 16, paddingVertical: 14, gap: 12,
+    borderBottomWidth: 1, borderBottomColor: '#EDE9FE', elevation: 3,
+    shadowColor: PRIMARY, shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06, shadowRadius: 6,
   },
-  backBtn: {
-    width: 38, height: 38, borderRadius: 19,
-    backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center',
+  headerIconBox: {
+    width: 40, height: 40, borderRadius: 12,
+    backgroundColor: PRIMARY, alignItems: 'center', justifyContent: 'center',
   },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: '#111827' },
-  headerSub: { fontSize: 12, color: '#6B7280', marginTop: 1 },
+  headerTitle: { fontSize: 18, fontFamily: 'Poppins-ExtraBold', color: '#111827' },
+  headerSub: { fontSize: 12, color: '#6B7280', fontFamily: 'Poppins-Medium', marginTop: 1 },
+  headerBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: '#EDE9FE', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20,
+  },
+  headerBadgeText: { fontSize: 11, fontFamily: 'Poppins-Bold', color: PRIMARY },
   infoBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     backgroundColor: '#EDE9FE', marginHorizontal: 16, marginTop: 12,
     padding: 12, borderRadius: 10, borderLeftWidth: 3, borderLeftColor: PRIMARY,
   },
-  infoText: { flex: 1, fontSize: 13, color: '#5B21B6', fontWeight: '500' },
-  list: { padding: 16, paddingBottom: 80 },
+  infoText: { flex: 1, fontSize: 13, color: '#5B21B6', fontFamily: 'Poppins-Medium' },
+  list: { padding: 16 },
   packageCard: {
     backgroundColor: '#fff', borderRadius: 14, padding: 16,
     flexDirection: 'row', alignItems: 'center', gap: 14,
@@ -272,31 +323,38 @@ const styles = StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.06, shadowRadius: 4,
   },
+  comingSoonCard: { opacity: 0.7 },
+  typeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  typeLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  typeLabelText: { fontSize: 12, fontFamily: 'Poppins-SemiBold', color: '#5B21B6' },
+  typePriceBox: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  typeMrp: { fontSize: 11, color: '#9CA3AF', textDecorationLine: 'line-through' },
+  typePrice: { fontSize: 14, fontFamily: 'Poppins-ExtraBold' },
   iconBox: { width: 50, height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   packageInfo: { flex: 1 },
-  packageTitle: { fontSize: 16, fontWeight: '700', color: '#111827', marginBottom: 3 },
+  packageTitle: { fontSize: 16, fontFamily: 'Poppins-Bold', color: '#111827', marginBottom: 3 },
   packageDesc: { fontSize: 13, color: '#6B7280', marginBottom: 8, lineHeight: 18 },
   packageMeta: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 4 },
   metaBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     backgroundColor: '#F3F4F6', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20,
   },
-  metaText: { fontSize: 12, fontWeight: '600' },
+  metaText: { fontSize: 12, fontFamily: 'Poppins-SemiBold' },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   mrpText: { fontSize: 13, color: '#9CA3AF', textDecorationLine: 'line-through' },
-  priceText: { fontSize: 16, fontWeight: '800', color: PRIMARY },
+  priceText: { fontSize: 16, fontFamily: 'Poppins-ExtraBold', color: PRIMARY },
   discountBadge: {
     backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10,
   },
-  discountText: { fontSize: 11, fontWeight: '700', color: '#16A34A' },
+  discountText: { fontSize: 11, fontFamily: 'Poppins-Bold', color: '#16A34A' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   errorText: { fontSize: 15, color: '#EF4444', textAlign: 'center', marginTop: 12 },
   retryBtn: {
     marginTop: 16, backgroundColor: PRIMARY, paddingHorizontal: 24,
     paddingVertical: 10, borderRadius: 20,
   },
-  retryText: { color: '#fff', fontWeight: '700', fontSize: 14 },
-  emptyTitle: { fontSize: 18, fontWeight: '700', color: '#374151', marginTop: 16 },
+  retryText: { color: '#fff', fontFamily: 'Poppins-Bold', fontSize: 14 },
+  emptyTitle: { fontSize: 18, fontFamily: 'Poppins-Bold', color: '#374151', marginTop: 16 },
   emptyText: { fontSize: 14, color: '#9CA3AF', textAlign: 'center', marginTop: 8, lineHeight: 20 },
 
   // Bundle banner
@@ -312,13 +370,13 @@ const styles = StyleSheet.create({
     width: 38, height: 38, borderRadius: 10,
     backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center',
   },
-  bundleTitle: { fontSize: 15, fontWeight: '800', color: '#fff' },
+  bundleTitle: { fontSize: 15, fontFamily: 'Poppins-ExtraBold', color: '#fff' },
   bundleSubtitle: { fontSize: 11, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
   bundleDiscountBadge: {
     backgroundColor: '#FBBF24', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2,
   },
-  bundleDiscountText: { fontSize: 10, fontWeight: '800', color: '#111' },
+  bundleDiscountText: { fontSize: 10, fontFamily: 'Poppins-ExtraBold', color: '#111' },
   bundlePriceBox: { alignItems: 'flex-end', gap: 2, flexDirection: 'row', alignItems: 'center', gap: 6 },
   bundleMrp: { fontSize: 12, color: 'rgba(255,255,255,0.55)', textDecorationLine: 'line-through' },
-  bundlePrice: { fontSize: 18, fontWeight: '900', color: '#fff' },
+  bundlePrice: { fontSize: 18, fontFamily: 'Poppins-ExtraBold', color: '#fff' },
 });

@@ -135,7 +135,7 @@ export default function SubjectAccuracyCard({ weeks = [], cardStyle }) {
                             },
                             propsForLabels: {
                                 fontSize: 11,
-                                fontWeight: "600",
+                                fontFamily: 'Poppins-SemiBold',
                             },
                         }}
                         style={{
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
 
     title: {
         color: "#fff",
-        fontWeight: "800",
+        fontFamily: 'Poppins-ExtraBold',
         fontSize: 14,
         flex: 1,
     },
@@ -226,14 +226,14 @@ const styles = StyleSheet.create({
     avgLabel: {
         color: "#fff",
         fontSize: 11,
-        fontWeight: "600",
+        fontFamily: 'Poppins-SemiBold',
         opacity: 0.9,
     },
 
     avgValue: {
         color: "#fff",
         fontSize: 14,
-        fontWeight: "800",
+        fontFamily: 'Poppins-ExtraBold',
     },
 
     chartContainer: {
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
     },
 
     legendTitle: {
-        fontWeight: "800",
+        fontFamily: 'Poppins-ExtraBold',
         color: "#111827",
         fontSize: 14,
     },
@@ -291,6 +291,6 @@ const styles = StyleSheet.create({
     legendText: {
         color: "#374151",
         fontSize: 12,
-        fontWeight: "600",
+        fontFamily: 'Poppins-SemiBold',
     },
 });

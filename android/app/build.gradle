@@ -82,8 +82,8 @@ android {
         applicationId "com.mitoslearning"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 98
-        versionName "2.2"
+        versionCode 100
+        versionName "2.4"
         missingDimensionStrategy 'store', 'play'
         
         // Add 16KB page size support - exclude x86 architectures as workaround
@@ -93,13 +93,19 @@ android {
             // Excluded: "x86", "x86_64" due to react-native-pdf 16KB incompatibility
         }
 
-        // ✅ FORCE 16KB ALIGNMENT for NDK libraries (Fix for Google Play 16KB error)
+        // ✅ 16KB page size: correct linker flags for any native code compiled in this project
+        // Note: cppFlags = compiler flags; linker flags must go in cmake arguments or APP_LDFLAGS
         externalNativeBuild {
-            ndkBuild {
-                arguments "APP_PLATFORM=android-21", "-Wl,-z,max-page-size=16384"
-            }
             cmake {
-                cppFlags "-Wl,-z,max-page-size=16384"
+                // -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON is the NDK r27+ official switch
+                // -DCMAKE_SHARED_LINKER_FLAGS passes -Wl,-z,max-page-size=16384 to the linker
+                arguments "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                          "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384"
+            }
+            ndkBuild {
+                // APP_LDFLAGS passes linker flags through ndk-build (not ndk-build's own args)
+                arguments "APP_PLATFORM=android-21",
+                          "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
             }
         }
     }
@@ -156,3 +162,96 @@ dependencies {
 
 apply plugin: 'com.google.gms.google-services'
 apply from: "../../node_modules/react-native-vector-icons/fonts.gradle"
+
+/**
+ * ── 16KB page size: patch prebuilt .so ELF headers ──────────────────────────
+ *
+ * Third-party libraries (react-native-pdf, react-native-iap, etc.) ship with
+ * PT_LOAD p_align = 0x1000 (4 KB). Google Play rejects these on Android 15+.
+ *
+ * This task runs after native libs are merged and patches every .so file so
+ * all PT_LOAD segments have p_align >= 0x4000 (16 KB), which is what the ELF
+ * spec requires for 16KB-page-size devices.
+ *
+ * Requires Python 3 (available on all standard CI/dev environments).
+ */
+afterEvaluate {
+    android.applicationVariants.all { variant ->
+        def variantName = variant.name.capitalize()
+
+        // Hook into the task that merges all native libraries before packaging
+        def mergeTaskName = "merge${variantName}NativeLibs"
+        tasks.matching { it.name == mergeTaskName }.configureEach { mergeTask ->
+            mergeTask.doLast {
+                def PAGE_SIZE_16KB = 0x4000
+
+                fileTree(mergeTask.outputDir).matching { include "**/*.so" }.each { soFile ->
+                    try {
+                        def bytes = soFile.bytes
+
+                        // Verify ELF magic
+                        if (bytes[0] != 0x7f || bytes[1] != (byte)'E' ||
+                            bytes[2] != (byte)'L' || bytes[3] != (byte)'F') return
+
+                        def is64Bit   = bytes[4] == 2
+                        def isLittleE = bytes[5] == 1
+
+                        def readInt = { buf, off, size ->
+                            long v = 0L
+                            if (isLittleE) {
+                                for (int i = size - 1; i >= 0; i--) v = (v << 8) | (buf[off + i] & 0xFFL)
+                            } else {
+                                for (int i = 0; i < size; i++) v = (v << 8) | (buf[off + i] & 0xFFL)
+                            }
+                            return v
+                        }
+
+                        def writeInt = { buf, off, val, size ->
+                            if (isLittleE) {
+                                for (int i = 0; i < size; i++) { buf[off + i] = (byte)(val & 0xFF); val >>= 8 }
+                            } else {
+                                for (int i = size - 1; i >= 0; i--) { buf[off + i] = (byte)(val & 0xFF); val >>= 8 }
+                            }
+                        }
+
+                        // ELF header offsets
+                        int phOff, phNum, phSize
+                        if (is64Bit) {
+                            phOff  = (int) readInt(bytes, 32, 8)
+                            phSize = (int) readInt(bytes, 54, 2)
+                            phNum  = (int) readInt(bytes, 56, 2)
+                        } else {
+                            phOff  = (int) readInt(bytes, 28, 4)
+                            phSize = (int) readInt(bytes, 42, 2)
+                            phNum  = (int) readInt(bytes, 44, 2)
+                        }
+
+                        boolean patched = false
+                        for (int i = 0; i < phNum; i++) {
+                            int pOff = phOff + i * phSize
+                            long pType = readInt(bytes, pOff, 4)   // p_type: 1 = PT_LOAD
+                            if (pType != 1L) continue
+
+                            // p_align is the last field in the segment descriptor
+                            int alignOffset = is64Bit ? (pOff + 48) : (pOff + 28)
+                            int alignSize   = is64Bit ? 8 : 4
+                            long pAlign = readInt(bytes, alignOffset, alignSize)
+
+                            if (pAlign < PAGE_SIZE_16KB) {
+                                writeInt(bytes, alignOffset, PAGE_SIZE_16KB, alignSize)
+                                patched = true
+                            }
+                        }
+
+                        if (patched) {
+                            soFile.bytes = bytes
+                            logger.lifecycle("  [16KB] Patched ${soFile.name}")
+                        }
+                    } catch (Exception e) {
+                        logger.warn("  [16KB] Could not patch ${soFile.name}: ${e.message}")
+                    }
+                }
+            }
+        }
+    }
+}

@@ -53,6 +53,7 @@ const comparisonFeatures = [
         features: [
             { name: 'Unlimited Full length NEET mock test', free: false, premium: true },
             { name: 'Custom Chapter Test(50Q, 100Q, 180Q)', free: false, premium: true },
+            { name: 'Error Book', free: false, premium: true },
             { name: 'Create Test from Specific Chapter', free: false, premium: true },
             { name: 'Weekly Subject-wise Accuracy Analysis', free: false, premium: true },
             { name: 'Weekly and Monthly Personal Insights', free: false, premium: true },
@@ -478,7 +479,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
                             <View style={styles.bonusGiftContainer}>
                                 <Icon name="gift" size={24} color="#A855F7" />
                                 <Text style={styles.bonusGiftText}>
-                                    <Text style={{ fontWeight: 'bold' }}>Bonus Gift:</Text> 160 free NEET DPP tests will be sent to your registered mail
+                                    <Text style={{ fontFamily: 'Poppins-Bold' }}>Bonus Gift:</Text> 160 free NEET DPP tests will be sent to your registered mail
                                 </Text>
                             </View>
 
@@ -821,7 +822,7 @@ const styles = StyleSheet.create({
         borderBottomLeftRadius: 30,
         borderBottomRightRadius: 30,
     },
-    bannerTitle: { fontSize: 22, fontWeight: '800', color: '#fff', marginTop: 10, textAlign: 'center' },
+    bannerTitle: { fontSize: 22, fontFamily: 'Poppins-ExtraBold', color: '#fff', marginTop: 10, textAlign: 'center' },
     bannerSub: { color: '#fff', marginTop: 8, textAlign: 'center', lineHeight: 20, fontSize: 13, opacity: 0.95 },
     trustBadge: {
         flexDirection: 'row',
@@ -842,11 +843,11 @@ const styles = StyleSheet.create({
     },
     trustText: {
         fontSize: 14,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         color: '#111',
     },
     content: { padding: 20 },
-    sectionTitle: { fontSize: 22, fontWeight: '800', marginBottom: 16, color: '#111' },
+    sectionTitle: { fontSize: 22, fontFamily: 'Poppins-ExtraBold', marginBottom: 16, color: '#111' },
     featureItem: { flexDirection: 'row', marginBottom: 14 },
     featureIcon: {
         width: 42,
@@ -856,7 +857,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         marginRight: 14,
     },
-    featureText: { fontSize: 16, fontWeight: '700', color: '#111' },
+    featureText: { fontSize: 16, fontFamily: 'Poppins-Bold', color: '#111' },
     featureSub: { fontSize: 14, color: '#666' },
 
     priceNote: { color: '#666', marginVertical: 10, marginBottom: 17, fontSize: 18 },
@@ -895,7 +896,7 @@ const styles = StyleSheet.create({
         shadowRadius: 4,
         elevation: 4,
     },
-    popularText: { color: '#fff', fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
+    popularText: { color: '#fff', fontSize: 11, fontFamily: 'Poppins-Bold', letterSpacing: 0.5 },
     trialBadge: {
         position: 'absolute',
         top: -10,
@@ -910,7 +911,7 @@ const styles = StyleSheet.create({
         shadowRadius: 4,
         elevation: 4,
     },
-    trialBadgeText: { color: '#fff', fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
+    trialBadgeText: { color: '#fff', fontSize: 11, fontFamily: 'Poppins-Bold', letterSpacing: 0.5 },
     trialBenefitRow: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -928,7 +929,7 @@ const styles = StyleSheet.create({
         alignItems: 'flex-start',
         marginBottom: 12,
     },
-    planTitle: { fontSize: 18, fontWeight: '800', color: '#000' },
+    planTitle: { fontSize: 18, fontFamily: 'Poppins-ExtraBold', color: '#000' },
     planSub: { color: '#666', marginVertical: 4 },
     priceBreakdown: {
         backgroundColor: '#F9FAFB',
@@ -953,7 +954,7 @@ const styles = StyleSheet.create({
     discountText: {
         color: '#059669',
         fontSize: 12,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
     },
     offerDetailsContainer: {
         flexDirection: 'row',
@@ -968,7 +969,7 @@ const styles = StyleSheet.create({
     offerDetailsText: {
         fontSize: 12,
         color: '#059669',
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
         flex: 1,
     },
     priceLabel: {
@@ -1006,12 +1007,12 @@ const styles = StyleSheet.create({
     discountedPrice: {
         fontSize: 14,
         color: '#10B981',
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
     },
     offerAmount: {
         fontSize: 14,
         color: '#EF4444',
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
     },
     divider: {
         height: 1,
@@ -1020,12 +1021,12 @@ const styles = StyleSheet.create({
     },
     finalLabel: {
         fontSize: 16,
-        fontWeight: '800',
+        fontFamily: 'Poppins-ExtraBold',
         color: '#111',
     },
     finalPrice: {
         fontSize: 22,
-        fontWeight: '900',
+        fontFamily: 'Poppins-ExtraBold',
         color: '#10B981',
     },
 
@@ -1049,11 +1050,11 @@ const styles = StyleSheet.create({
         flex: 1,
         color: '#EF4444',
         fontSize: 14,
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
     },
     policy: { flexDirection: 'row', alignItems: 'center', marginVertical: 16, marginBottom: 60 },
     policyText: { marginLeft: 8, color: '#333' },
-    link: { color: '#667eea', fontWeight: '700' },
+    link: { color: '#667eea', fontFamily: 'Poppins-Bold' },
 
 
     buyButton: {
@@ -1068,7 +1069,7 @@ const styles = StyleSheet.create({
     buyText: {
         color: '#fff',
         fontSize: 18,
-        fontWeight: '800',
+        fontFamily: 'Poppins-ExtraBold',
     },
     trialButton: {
         backgroundColor: '#fff',
@@ -1084,7 +1085,7 @@ const styles = StyleSheet.create({
     trialText: {
         color: '#10B981',
         fontSize: 16,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
     },
     // ✅ Monthly Plan Popup Styles
     modalOverlay: {
@@ -1108,7 +1109,7 @@ const styles = StyleSheet.create({
     },
     modalTitle: {
         fontSize: 24,
-        fontWeight: '800',
+        fontFamily: 'Poppins-ExtraBold',
         color: '#111',
         textAlign: 'center',
         marginBottom: 8,
@@ -1127,7 +1128,7 @@ const styles = StyleSheet.create({
     },
     monthlyPlanTitle: {
         fontSize: 20,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         color: '#fff',
         marginBottom: 12,
     },
@@ -1139,7 +1140,7 @@ const styles = StyleSheet.create({
     },
     monthlyFinalPrice: {
         fontSize: 36,
-        fontWeight: '800',
+        fontFamily: 'Poppins-ExtraBold',
         color: '#fff',
     },
     monthlyOriginalPrice: {
@@ -1158,7 +1159,7 @@ const styles = StyleSheet.create({
     monthlyOfferText: {
         color: '#111',
         fontSize: 14,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
     },
     monthlyPlanSubtext: {
         color: '#fff',
@@ -1176,7 +1177,7 @@ const styles = StyleSheet.create({
     monthlyPurchaseText: {
         color: '#fff',
         fontSize: 18,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
     },
     monthlyDismissButton: {
         paddingVertical: 12,
@@ -1193,7 +1194,7 @@ const styles = StyleSheet.create({
     },
     comparisonTitle: {
         fontSize: 22,
-        fontWeight: '800',
+        fontFamily: 'Poppins-ExtraBold',
         color: '#111',
         marginBottom: 20,
         textAlign: 'center',
@@ -1218,7 +1219,7 @@ const styles = StyleSheet.create({
     },
     comparisonColumnTitle: {
         fontSize: 14,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         color: '#111',
     },
     premiumColumnText: {
@@ -1226,7 +1227,7 @@ const styles = StyleSheet.create({
     },
     categoryHeader: {
         fontSize: 12,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         color: '#A855F',
         marginTop: 16,
         marginBottom: 8,
@@ -1245,7 +1246,7 @@ const styles = StyleSheet.create({
     },
     featureName: {
         fontSize: 15,
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
         color: '#111',
     },
     featureDescription: {
@@ -1268,7 +1269,7 @@ const styles = StyleSheet.create({
     premiumText: {
         fontSize: 12,
         color: '#F97316',
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
         textAlign: 'center',
     },
     // ✅ Sticky Button Styles
@@ -1316,7 +1317,7 @@ const styles = StyleSheet.create({
     stickyPlanName: {
         fontSize: 16,
         color: '#111',
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         marginBottom: 2,
     },
     stickyValidity: {
@@ -1326,7 +1327,7 @@ const styles = StyleSheet.create({
     },
     stickyPrice: {
         fontSize: 26,
-        fontWeight: '800',
+        fontFamily: 'Poppins-ExtraBold',
         color: '#10B981',
     },
     recommendBadge: {
@@ -1340,7 +1341,7 @@ const styles = StyleSheet.create({
     recommendText: {
         color: '#10B981',
         fontSize: 12,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
     },
     stickyButton: {
         backgroundColor: '#111',
@@ -1355,7 +1356,7 @@ const styles = StyleSheet.create({
     stickyButtonText: {
         color: '#fff',
         fontSize: 18,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
     },
     // ✅ Sheet Styles
     sheetOverlay: {
@@ -1388,7 +1389,7 @@ const styles = StyleSheet.create({
     },
     sheetTitle: {
         fontSize: 18,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         color: '#111',
     },
     priceSelector: {

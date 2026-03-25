@@ -22,7 +22,38 @@ export default function TestSeriesPaymentScreen() {
   const route = useRoute();
   const insets = useSafeAreaInsets();
   const { checkStatus } = useSubscription();
-  const { packageId, packageTitle, price, mrp, onSuccess, isBundle } = route.params;
+  const {
+    packageId, packageTitle, price, mrp,
+    physicalPrice, physicalMrp,
+    isPurchased, isPhysicalPurchased,
+    onSuccess, isBundle,
+    features: routeFeatures,
+    paymentSubtitle: routePaymentSubtitle,
+  } = route.params;
+
+  const FALLBACK_FEATURES = [
+    'Full 180-question NEET pattern mock tests',
+    'Detailed subject-wise performance analysis',
+    'Complete solutions & explanations',
+    'Lifetime digital access to all tests',
+  ];
+
+  const displaySubtitle = routePaymentSubtitle || 'Full NEET mock test series with detailed analysis';
+  const baseFeatures = (routeFeatures && Array.isArray(routeFeatures) && routeFeatures.length > 0)
+    ? routeFeatures
+    : FALLBACK_FEATURES;
+
+  const hasPhysical = !!physicalPrice;
+
+  // Default: if e-test already purchased and physical available → preselect physical
+  const defaultType = isPurchased && hasPhysical && !isPhysicalPurchased ? 'PHYSICAL' : 'ETEST';
+  const [purchaseType, setPurchaseType] = useState(defaultType);
+
+  const selectedPrice = purchaseType === 'PHYSICAL' ? physicalPrice : price;
+  const selectedMrp   = purchaseType === 'PHYSICAL' ? physicalMrp   : mrp;
+  const discount = selectedMrp && selectedMrp > selectedPrice
+    ? Math.round(((selectedMrp - selectedPrice) / selectedMrp) * 100)
+    : null;
 
   const [step, setStep] = useState('confirm'); // 'confirm' | 'address' | 'paying' | 'verifying' | 'success'
   const [orderData, setOrderData] = useState(null);
@@ -33,10 +64,6 @@ export default function TestSeriesPaymentScreen() {
     name: '', phone: '', address: '', city: '', pincode: '',
   });
   const [shippingErrors, setShippingErrors] = useState({});
-
-  const discount = mrp && mrp > price
-    ? Math.round(((mrp - price) / mrp) * 100)
-    : null;
 
   const validateShipping = () => {
     const errs = {};
@@ -49,23 +76,27 @@ export default function TestSeriesPaymentScreen() {
     return Object.keys(errs).length === 0;
   };
 
-  const handleProceedToAddress = () => {
+  const handleProceed = () => {
     setError(null);
-    setStep('address');
+    if (purchaseType === 'PHYSICAL') {
+      setStep('address');
+    } else {
+      handleStartPayment();
+    }
   };
 
-  const handleStartPayment = async () => {
-    if (!validateShipping()) return;
+  const handleStartPayment = async (shippingData) => {
+    if (purchaseType === 'PHYSICAL' && !validateShipping()) return;
     try {
       setStep('paying');
       setError(null);
       const data = isBundle
-        ? await createBundleOrder()
-        : await createTestSeriesOrder(packageId);
+        ? await createBundleOrder(purchaseType)
+        : await createTestSeriesOrder(packageId, purchaseType);
       setOrderData(data);
     } catch (err) {
       setError('Failed to create order. Please try again.');
-      setStep('address');
+      setStep(purchaseType === 'PHYSICAL' ? 'address' : 'confirm');
     }
   };
 
@@ -118,31 +149,30 @@ export default function TestSeriesPaymentScreen() {
 
       if (msg.type === 'PAYMENT_SUCCESS') {
         setStep('verifying');
-        const shippingDetails = {
+        const shippingDetails = purchaseType === 'PHYSICAL' ? {
           name: shipping.name.trim(),
           phone: shipping.phone.trim(),
           address: shipping.address.trim(),
           city: shipping.city.trim(),
           pincode: shipping.pincode.trim(),
-        };
+        } : null;
         const payload = isBundle
-          ? { orderId: msg.orderId, paymentId: msg.paymentId, signature: msg.signature, shippingDetails }
-          : { orderId: msg.orderId, paymentId: msg.paymentId, signature: msg.signature, packageId, shippingDetails };
+          ? { orderId: msg.orderId, paymentId: msg.paymentId, signature: msg.signature, shippingDetails, purchaseType }
+          : { orderId: msg.orderId, paymentId: msg.paymentId, signature: msg.signature, packageId, shippingDetails, purchaseType };
         const verifyFn = isBundle ? verifyBundlePayment : verifyTestSeriesPayment;
         const result = await verifyFn(payload);
 
         if (result.success) {
-          // Refresh premium status in app
           await checkStatus();
           setStep('success');
           if (onSuccess) onSuccess();
         } else {
           setError('Payment verification failed. Contact support.');
-          setStep('address');
+          setStep(purchaseType === 'PHYSICAL' ? 'address' : 'confirm');
         }
       } else if (msg.type === 'PAYMENT_FAILED') {
         setError(msg.error || 'Payment failed. Please try again.');
-        setStep('address');
+        setStep(purchaseType === 'PHYSICAL' ? 'address' : 'confirm');
         setOrderData(null);
       }
     } catch (e) {
@@ -160,15 +190,28 @@ export default function TestSeriesPaymentScreen() {
             <Icon name="checkmark-circle" size={80} color="#16A34A" />
           </View>
           <Text style={styles.successTitle}>Payment Successful!</Text>
-          <View style={styles.premiumBadge}>
-            <Icon name="star" size={14} color="#FBBF24" />
-            <Text style={styles.premiumBadgeText}>You're now PREMIUM</Text>
-          </View>
+          {purchaseType === 'PHYSICAL' ? (
+            <View style={styles.premiumBadge}>
+              <Icon name="cube" size={14} color="#D97706" />
+              <Text style={[styles.premiumBadgeText, { color: '#92400E' }]}>Physical + E-Test Purchased</Text>
+            </View>
+          ) : (
+            <View style={styles.premiumBadge}>
+              <Icon name="phone-portrait" size={14} color="#7C3AED" />
+              <Text style={styles.premiumBadgeText}>E-Test Series Purchased</Text>
+            </View>
+          )}
           <Text style={styles.successSub}>
             {isBundle
               ? 'You now have access to ALL current and future test packages!'
               : `You now have full access to ${packageTitle}`}
           </Text>
+          {purchaseType === 'PHYSICAL' && (
+            <View style={styles.shippingNote}>
+              <Icon name="cube-outline" size={16} color="#D97706" />
+              <Text style={styles.shippingNoteText}>Your physical study material will be shipped to your address.</Text>
+            </View>
+          )}
           <TouchableOpacity
             style={styles.successBtn}
             onPress={() => {
@@ -179,13 +222,10 @@ export default function TestSeriesPaymentScreen() {
               }
             }}
           >
-            <Icon name={isBundle ? 'star' : 'play-circle'} size={18} color="#fff" />
-            <Text style={styles.successBtnText}>{isBundle ? 'View All Packages' : 'Start Tests'}</Text>
+            <Icon name="play-circle" size={18} color="#fff" />
+            <Text style={styles.successBtnText}>Start Tests</Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.backLink}
-            onPress={() => navigation.goBack()}
-          >
+          <TouchableOpacity style={styles.backLink} onPress={() => navigation.goBack()}>
             <Text style={styles.backLinkText}>Back to Packages</Text>
           </TouchableOpacity>
         </View>
@@ -220,7 +260,7 @@ export default function TestSeriesPaymentScreen() {
                 'Are you sure you want to cancel this payment?',
                 [
                   { text: 'Stay', style: 'cancel' },
-                  { text: 'Cancel', style: 'destructive', onPress: () => { setStep('address'); setOrderData(null); } },
+                  { text: 'Cancel', style: 'destructive', onPress: () => { setStep(purchaseType === 'PHYSICAL' ? 'address' : 'confirm'); setOrderData(null); } },
                 ],
               );
             }}
@@ -249,7 +289,7 @@ export default function TestSeriesPaymentScreen() {
     );
   }
 
-  // ── Address Collection Screen ───────────────────────────────────────────────
+  // ── Address Collection Screen (Physical only) ───────────────────────────────
   if (step === 'address') {
     return (
       <KeyboardAvoidingView
@@ -266,56 +306,28 @@ export default function TestSeriesPaymentScreen() {
 
         <ScrollView contentContainerStyle={styles.addressContent} keyboardShouldPersistTaps="handled">
           <View style={styles.addressInfo}>
-            <Icon name="cube-outline" size={18} color={PRIMARY} />
-            <Text style={styles.addressInfoText}>
+            <Icon name="cube-outline" size={18} color="#D97706" />
+            <Text style={[styles.addressInfoText, { color: '#92400E' }]}>
               Your physical study material will be delivered to this address.
             </Text>
           </View>
 
-          <Field
-            label="Full Name *"
-            placeholder="Enter your full name"
-            value={shipping.name}
-            onChangeText={(v) => setShipping(s => ({ ...s, name: v }))}
-            error={shippingErrors.name}
-          />
-          <Field
-            label="Phone Number *"
-            placeholder="10-digit mobile number"
-            value={shipping.phone}
-            onChangeText={(v) => setShipping(s => ({ ...s, phone: v }))}
-            keyboardType="phone-pad"
-            maxLength={10}
-            error={shippingErrors.phone}
-          />
-          <Field
-            label="Address *"
-            placeholder="Flat / House No, Street, Area"
-            value={shipping.address}
-            onChangeText={(v) => setShipping(s => ({ ...s, address: v }))}
-            multiline
-            error={shippingErrors.address}
-          />
+          <Field label="Full Name *" placeholder="Enter your full name" value={shipping.name}
+            onChangeText={(v) => setShipping(s => ({ ...s, name: v }))} error={shippingErrors.name} />
+          <Field label="Phone Number *" placeholder="10-digit mobile number" value={shipping.phone}
+            onChangeText={(v) => setShipping(s => ({ ...s, phone: v }))} keyboardType="phone-pad"
+            maxLength={10} error={shippingErrors.phone} />
+          <Field label="Address *" placeholder="Flat / House No, Street, Area" value={shipping.address}
+            onChangeText={(v) => setShipping(s => ({ ...s, address: v }))} multiline error={shippingErrors.address} />
           <View style={styles.row2}>
             <View style={{ flex: 1, marginRight: 8 }}>
-              <Field
-                label="City *"
-                placeholder="City"
-                value={shipping.city}
-                onChangeText={(v) => setShipping(s => ({ ...s, city: v }))}
-                error={shippingErrors.city}
-              />
+              <Field label="City *" placeholder="City" value={shipping.city}
+                onChangeText={(v) => setShipping(s => ({ ...s, city: v }))} error={shippingErrors.city} />
             </View>
             <View style={{ flex: 1 }}>
-              <Field
-                label="Pincode *"
-                placeholder="6-digit pincode"
-                value={shipping.pincode}
-                onChangeText={(v) => setShipping(s => ({ ...s, pincode: v }))}
-                keyboardType="numeric"
-                maxLength={6}
-                error={shippingErrors.pincode}
-              />
+              <Field label="Pincode *" placeholder="6-digit pincode" value={shipping.pincode}
+                onChangeText={(v) => setShipping(s => ({ ...s, pincode: v }))} keyboardType="numeric"
+                maxLength={6} error={shippingErrors.pincode} />
             </View>
           </View>
 
@@ -326,9 +338,9 @@ export default function TestSeriesPaymentScreen() {
             </View>
           )}
 
-          <TouchableOpacity style={styles.payBtn} onPress={handleStartPayment} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.payBtn} onPress={() => handleStartPayment()} activeOpacity={0.85}>
             <Icon name="card" size={20} color="#fff" />
-            <Text style={styles.payBtnText}>Pay ₹{price} via Razorpay</Text>
+            <Text style={styles.payBtnText}>Pay ₹{selectedPrice} via Razorpay</Text>
           </TouchableOpacity>
 
           <View style={styles.secureRow}>
@@ -340,7 +352,7 @@ export default function TestSeriesPaymentScreen() {
     );
   }
 
-  // ── Confirm Screen (default) ────────────────────────────────────────────────
+  // ── Confirm Screen ──────────────────────────────────────────────────────────
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
@@ -358,32 +370,75 @@ export default function TestSeriesPaymentScreen() {
             <Icon name="document-text" size={32} color={PRIMARY} />
           </View>
           <Text style={styles.packageTitle}>{packageTitle}</Text>
-          <Text style={styles.packageSub}>Full NEET mock test series with detailed analysis</Text>
-
-          <View style={styles.priceRow}>
-            {mrp && mrp > price && (
-              <Text style={styles.mrpText}>₹{mrp}</Text>
-            )}
-            <Text style={styles.priceText}>₹{price}</Text>
-            {discount && (
-              <View style={styles.discountBadge}>
-                <Text style={styles.discountText}>{discount}% OFF</Text>
-              </View>
-            )}
-          </View>
-          {mrp && mrp > price && (
-            <Text style={styles.saveText}>You save ₹{mrp - price}</Text>
-          )}
+          <Text style={styles.packageSub}>{displaySubtitle}</Text>
         </View>
 
+        {/* Purchase Type Selection */}
+        {hasPhysical && (
+          <View style={styles.typeSection}>
+            <Text style={styles.typeSectionTitle}>Choose your format</Text>
+            <View style={styles.typeOptions}>
+              {/* E-Test option — hide if already purchased */}
+              {!isPurchased && (
+                <TouchableOpacity
+                  style={[styles.typeOption, purchaseType === 'ETEST' && styles.typeOptionSelected]}
+                  onPress={() => setPurchaseType('ETEST')}
+                  activeOpacity={0.8}
+                >
+                  <View style={styles.typeOptionHeader}>
+                    <Icon name="phone-portrait-outline" size={20} color={purchaseType === 'ETEST' ? PRIMARY : '#6B7280'} />
+                    <Text style={[styles.typeOptionTitle, purchaseType === 'ETEST' && { color: PRIMARY }]}>E-Test Series</Text>
+                    {purchaseType === 'ETEST' && <Icon name="checkmark-circle" size={18} color={PRIMARY} />}
+                  </View>
+                  <Text style={styles.typeOptionDesc}>Digital access to all mock tests & analytics</Text>
+                  <View style={styles.typeOptionPrice}>
+                    {mrp && mrp > price ? <Text style={styles.typeMrpText}>₹{mrp}</Text> : null}
+                    <Text style={[styles.typePriceText, { color: PRIMARY }]}>₹{price}</Text>
+                    {mrp && mrp > price ? (
+                      <View style={styles.discountBadge}>
+                        <Text style={styles.discountText}>{Math.round(((mrp - price) / mrp) * 100)}% OFF</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                </TouchableOpacity>
+              )}
+
+              {/* Physical + E-Test option — hide if already purchased physical */}
+              {!isPhysicalPurchased && (
+                <TouchableOpacity
+                  style={[styles.typeOption, styles.typeOptionPhysical, purchaseType === 'PHYSICAL' && styles.typeOptionPhysicalSelected]}
+                  onPress={() => setPurchaseType('PHYSICAL')}
+                  activeOpacity={0.8}
+                >
+                  <View style={styles.typeOptionHeader}>
+                    <Icon name="cube-outline" size={20} color={purchaseType === 'PHYSICAL' ? '#D97706' : '#6B7280'} />
+                    <Text style={[styles.typeOptionTitle, purchaseType === 'PHYSICAL' && { color: '#92400E' }]}>Physical + E-Test</Text>
+                    {purchaseType === 'PHYSICAL' && <Icon name="checkmark-circle" size={18} color="#D97706" />}
+                  </View>
+                  <Text style={styles.typeOptionDesc}>Printed study material + full digital access</Text>
+                  <View style={styles.typeOptionPrice}>
+                    {physicalMrp && physicalMrp > physicalPrice ? <Text style={styles.typeMrpText}>₹{physicalMrp}</Text> : null}
+                    <Text style={[styles.typePriceText, { color: '#D97706' }]}>₹{physicalPrice}</Text>
+                    {physicalMrp && physicalMrp > physicalPrice ? (
+                      <View style={[styles.discountBadge, { backgroundColor: '#FEF3C7' }]}>
+                        <Text style={[styles.discountText, { color: '#92400E' }]}>{Math.round(((physicalMrp - physicalPrice) / physicalMrp) * 100)}% OFF</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        )}
+
+        {/* What's included */}
         <View style={styles.featuresCard}>
           <Text style={styles.featuresTitle}>What's included</Text>
           {[
-            'Full 180-question NEET pattern mock tests',
-            'Detailed subject-wise performance analysis',
-            'Complete solutions & explanations',
-            'Lifetime access to all tests in this package',
-            'Physical study material delivered to your door',
+            ...(purchaseType === 'PHYSICAL' && !(routeFeatures && Array.isArray(routeFeatures) && routeFeatures.length > 0) ? [
+              'Printed study material delivered to your door',
+            ] : []),
+            ...baseFeatures,
           ].map((f, i) => (
             <View key={i} style={styles.featureRow}>
               <Icon name="checkmark-circle" size={18} color="#16A34A" />
@@ -399,13 +454,11 @@ export default function TestSeriesPaymentScreen() {
           </View>
         )}
 
-        <TouchableOpacity
-          style={styles.payBtn}
-          onPress={handleProceedToAddress}
-          activeOpacity={0.85}
-        >
-          <Icon name="card" size={20} color="#fff" />
-          <Text style={styles.payBtnText}>Proceed to Pay ₹{price}</Text>
+        <TouchableOpacity style={styles.payBtn} onPress={handleProceed} activeOpacity={0.85}>
+          <Icon name={purchaseType === 'PHYSICAL' ? 'cube' : 'card'} size={20} color="#fff" />
+          <Text style={styles.payBtnText}>
+            {purchaseType === 'PHYSICAL' ? `Proceed · ₹${selectedPrice}` : `Pay ₹${selectedPrice} via Razorpay`}
+          </Text>
         </TouchableOpacity>
 
         <View style={styles.secureRow}>
@@ -417,7 +470,6 @@ export default function TestSeriesPaymentScreen() {
   );
 }
 
-// ── Reusable field component ────────────────────────────────────────────────
 function Field({ label, error, multiline, ...props }) {
   return (
     <View style={styles.fieldWrap}>
@@ -447,7 +499,7 @@ const styles = StyleSheet.create({
     width: 38, height: 38, borderRadius: 19,
     backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center',
   },
-  headerTitle: { fontSize: 17, fontWeight: '700', color: '#111827' },
+  headerTitle: { fontSize: 17, fontFamily: 'Poppins-Bold', color: '#111827' },
 
   content: { padding: 16, paddingBottom: 32 },
 
@@ -459,26 +511,39 @@ const styles = StyleSheet.create({
   },
   packageIconBox: {
     width: 64, height: 64, borderRadius: 18,
-    backgroundColor: '#EDE9FE', alignItems: 'center', justifyContent: 'center',
-    marginBottom: 12,
+    backgroundColor: '#EDE9FE', alignItems: 'center', justifyContent: 'center', marginBottom: 12,
   },
-  packageTitle: { fontSize: 18, fontWeight: '800', color: '#111827', textAlign: 'center' },
-  packageSub: { fontSize: 13, color: '#6B7280', textAlign: 'center', marginTop: 4, marginBottom: 16 },
+  packageTitle: { fontSize: 18, fontFamily: 'Poppins-ExtraBold', color: '#111827', textAlign: 'center' },
+  packageSub: { fontSize: 13, color: '#6B7280', textAlign: 'center', marginTop: 4 },
 
-  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  mrpText: { fontSize: 16, color: '#9CA3AF', textDecorationLine: 'line-through' },
-  priceText: { fontSize: 28, fontWeight: '900', color: PRIMARY },
+  // Type selection
+  typeSection: { marginBottom: 16 },
+  typeSectionTitle: { fontSize: 14, fontFamily: 'Poppins-Bold', color: '#374151', marginBottom: 10 },
+  typeOptions: { gap: 10 },
+  typeOption: {
+    backgroundColor: '#fff', borderRadius: 14, padding: 14,
+    borderWidth: 2, borderColor: '#E5E7EB',
+    elevation: 1,
+  },
+  typeOptionSelected: { borderColor: PRIMARY, backgroundColor: '#FAF5FF' },
+  typeOptionPhysical: {},
+  typeOptionPhysicalSelected: { borderColor: '#D97706', backgroundColor: '#FFFBEB' },
+  typeOptionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  typeOptionTitle: { flex: 1, fontSize: 15, fontFamily: 'Poppins-Bold', color: '#374151' },
+  typeOptionDesc: { fontSize: 12, color: '#6B7280', marginBottom: 8 },
+  typeOptionPrice: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  typeMrpText: { fontSize: 13, color: '#9CA3AF', textDecorationLine: 'line-through' },
+  typePriceText: { fontSize: 22, fontFamily: 'Poppins-ExtraBold' },
+
   discountBadge: {
     backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20,
   },
-  discountText: { fontSize: 12, fontWeight: '700', color: '#16A34A' },
-  saveText: { fontSize: 13, color: '#16A34A', fontWeight: '600', marginTop: 4 },
+  discountText: { fontSize: 12, fontFamily: 'Poppins-Bold', color: '#16A34A' },
 
   featuresCard: {
-    backgroundColor: '#fff', borderRadius: 16, padding: 16, marginBottom: 16,
-    elevation: 1,
+    backgroundColor: '#fff', borderRadius: 16, padding: 16, marginBottom: 16, elevation: 1,
   },
-  featuresTitle: { fontSize: 14, fontWeight: '700', color: '#374151', marginBottom: 12 },
+  featuresTitle: { fontSize: 14, fontFamily: 'Poppins-Bold', color: '#374151', marginBottom: 12 },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
   featureText: { flex: 1, fontSize: 13, color: '#4B5563' },
 
@@ -490,53 +555,53 @@ const styles = StyleSheet.create({
 
   payBtn: {
     backgroundColor: PRIMARY, borderRadius: 14, paddingVertical: 16,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-    elevation: 3,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, elevation: 3,
   },
-  payBtnText: { fontSize: 17, fontWeight: '800', color: '#fff' },
+  payBtnText: { fontSize: 17, fontFamily: 'Poppins-ExtraBold', color: '#fff' },
   secureRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12 },
   secureText: { fontSize: 12, color: '#9CA3AF' },
 
-  // WebView header
   webViewHeader: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff',
     paddingHorizontal: 16, paddingVertical: 12, gap: 10,
     borderBottomWidth: 1, borderBottomColor: '#F3F4F6',
   },
-  webViewTitle: { flex: 1, fontSize: 16, fontWeight: '700', color: '#111827' },
+  webViewTitle: { flex: 1, fontSize: 16, fontFamily: 'Poppins-Bold', color: '#111827' },
 
-  // Success screen
   successContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
   successIcon: { marginBottom: 16 },
-  successTitle: { fontSize: 24, fontWeight: '800', color: '#111827', marginBottom: 10 },
+  successTitle: { fontSize: 24, fontFamily: 'Poppins-ExtraBold', color: '#111827', marginBottom: 10 },
   premiumBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: '#FEF3C7', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 6,
-    marginBottom: 16,
+    backgroundColor: '#EDE9FE', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 6, marginBottom: 16,
   },
-  premiumBadgeText: { fontSize: 13, fontWeight: '700', color: '#92400E' },
-  successSub: { fontSize: 15, color: '#6B7280', textAlign: 'center', marginBottom: 32, lineHeight: 22 },
+  premiumBadgeText: { fontSize: 13, fontFamily: 'Poppins-Bold', color: '#5B21B6' },
+  successSub: { fontSize: 15, color: '#6B7280', textAlign: 'center', marginBottom: 16, lineHeight: 22 },
+  shippingNote: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
+    backgroundColor: '#FFFBEB', borderRadius: 10, padding: 12, marginBottom: 24,
+  },
+  shippingNoteText: { flex: 1, fontSize: 13, color: '#92400E', lineHeight: 18 },
   successBtn: {
     backgroundColor: PRIMARY, borderRadius: 14, paddingVertical: 16, paddingHorizontal: 32,
     flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16,
   },
-  successBtnText: { fontSize: 16, fontWeight: '800', color: '#fff' },
+  successBtnText: { fontSize: 16, fontFamily: 'Poppins-ExtraBold', color: '#fff' },
   backLink: { padding: 8 },
-  backLinkText: { fontSize: 14, color: PRIMARY, fontWeight: '600' },
+  backLinkText: { fontSize: 14, color: PRIMARY, fontFamily: 'Poppins-SemiBold' },
 
-  verifyingText: { fontSize: 18, fontWeight: '700', color: '#111827' },
+  verifyingText: { fontSize: 18, fontFamily: 'Poppins-Bold', color: '#111827' },
   verifyingSubText: { fontSize: 13, color: '#6B7280' },
 
-  // Address form
   addressContent: { padding: 16, paddingBottom: 40 },
   addressInfo: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
-    backgroundColor: '#EDE9FE', borderRadius: 10, padding: 12, marginBottom: 16,
+    backgroundColor: '#FFFBEB', borderRadius: 10, padding: 12, marginBottom: 16,
   },
-  addressInfoText: { flex: 1, fontSize: 13, color: '#5B21B6', lineHeight: 18 },
+  addressInfoText: { flex: 1, fontSize: 13, lineHeight: 18 },
   row2: { flexDirection: 'row' },
   fieldWrap: { marginBottom: 14 },
-  fieldLabel: { fontSize: 12, fontWeight: '600', color: '#374151', marginBottom: 6 },
+  fieldLabel: { fontSize: 12, fontFamily: 'Poppins-SemiBold', color: '#374151', marginBottom: 6 },
   fieldInput: {
     backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#E5E7EB',
     paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#111827',

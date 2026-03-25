@@ -11,6 +11,7 @@ import Icon from "react-native-vector-icons/Ionicons";
 
 import {
   fetchChaptersBySubjectWithCounts,
+  fetchChaptersBySubject,
 } from "../../utils/api";
 
 import { usePractice } from "../../contexts/PracticeContext";
@@ -22,9 +23,11 @@ import {
   getChapterImage,
 } from "../../utils/imageMap";
 import { useNavigation } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function PracticeChapters({ onBack }) { // ✅ Receive onBack prop
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const { practiceData, updatePracticeData } = usePractice();
   const { subjectId, subjectName } = practiceData || {};
  
@@ -47,8 +50,14 @@ export default function PracticeChapters({ onBack }) { // ✅ Receive onBack pro
     const loadChapters = async () => {
       setLoading(true);
       try {
-        const data = await fetchChaptersBySubjectWithCounts(subjectId);
-        
+        let data;
+        try {
+          data = await fetchChaptersBySubjectWithCounts(subjectId);
+        } catch {
+          // fallback if counts endpoint fails
+          data = await fetchChaptersBySubject(subjectId);
+        }
+
         if (!Array.isArray(data)) throw new Error("Invalid data returned");
 
         // ✅ Map chapters with styling - NO extra API calls
@@ -140,7 +149,7 @@ export default function PracticeChapters({ onBack }) { // ✅ Receive onBack pro
   return (
     <View style={styles.container}>
       {/* ✅ Custom Inline Header */}
-      <View style={styles.headerRow}>
+      <View style={[styles.headerRow, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={onBack} style={styles.backBtn}>
           <Icon name="arrow-back" size={24} color="#333" />
         </TouchableOpacity>
@@ -150,11 +159,11 @@ export default function PracticeChapters({ onBack }) { // ✅ Receive onBack pro
       {/* 📘 Info Box */}
       <View style={styles.infoBox}>
         <View style={styles.infoIcon}>
-          <Text style={{ color: "#fff", fontWeight: "bold" }}>i</Text>
+          <Text style={{ color: "#fff", fontFamily: 'Poppins-Bold' }}>i</Text>
         </View>
         <Text style={styles.infoText}>
-          <Text style={{ fontWeight: "700" }}>Key Info:</Text> Each NCERT concept is framed in{" "}
-          <Text style={{ fontWeight: "700" }}>10+ question types</Text>.
+          <Text style={{ fontFamily: 'Poppins-Bold' }}>Key Info:</Text> Each NCERT concept is framed in{" "}
+          <Text style={{ fontFamily: 'Poppins-Bold' }}>10+ question types</Text>.
         </Text>
       </View>
 
@@ -206,10 +215,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 16,
-    paddingTop: 8,
   },
   backBtn: { marginRight: 12 },
-  headerTitle: { fontSize: 20, fontWeight: "700", color: "#1F2937" },
+  headerTitle: { fontSize: 20, fontFamily: 'Poppins-Bold', color: "#1F2937" },
   infoBox: {
     flexDirection: "row",
     alignItems: "center",
@@ -232,11 +240,11 @@ const styles = StyleSheet.create({
   infoText: { flex: 1, color: "#4C1D95", fontSize: 14 },
   card: { borderRadius: 16, padding: 16, marginBottom: 16 },
   cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  chapterName: { fontSize: 17, fontWeight: "700", marginBottom: 6 },
+  chapterName: { fontSize: 17, fontFamily: 'Poppins-Bold', marginBottom: 6 },
   chapterInfo: { fontSize: 14, opacity: 0.9 },
   imageWrapper: { width: 60, height: 60, overflow: "hidden", justifyContent: "center", alignItems: "center" },
   image: { width: "100%", height: "100%", resizeMode: "contain" },
   buttonRow: { flexDirection: "column", marginTop: 12, gap: 8 },
   button: { backgroundColor: "#fff", borderRadius: 25, borderWidth: 1.5, paddingVertical: 10, alignItems: "center" },
-  buttonText: { fontWeight: "700", fontSize: 14 },
+  buttonText: { fontFamily: 'Poppins-Bold', fontSize: 14 },
 });

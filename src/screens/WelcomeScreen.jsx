@@ -33,12 +33,12 @@ export default function WelcomeScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#f3f4f6' },
   textContainer: { marginBottom: 60 },
-  title: { fontSize: 22, fontWeight: '700', textAlign: 'center', color: '#1e3a8a', marginBottom: 10 },
+  title: { fontSize: 22, fontFamily: 'Poppins-Bold', textAlign: 'center', color: '#1e3a8a', marginBottom: 10 },
   subtitle: { textAlign: 'center', color: '#4b5563', fontSize: 14 },
   buttonRow: { flexDirection: 'row', gap: 10 },
   button: { paddingVertical: 14, borderRadius: 8, width: 130, alignItems: 'center', shadowOpacity: 0.2 },
   loginButton: { backgroundColor: '#2563eb' },
   registerButton: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#2563eb' },
-  loginText: { color: '#fff', fontWeight: '600' },
-  registerText: { color: '#2563eb', fontWeight: '600' },
+  loginText: { color: '#fff', fontFamily: 'Poppins-SemiBold' },
+  registerText: { color: '#2563eb', fontFamily: 'Poppins-SemiBold' },
 });

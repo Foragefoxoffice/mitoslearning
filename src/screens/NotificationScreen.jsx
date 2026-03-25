@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         fontSize: 24,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         color: '#FFFFFF',
     },
     headerBadge: {
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
     headerBadgeText: {
         color: '#FFFFFF',
         fontSize: 12,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
     },
     markAllButton: {
         padding: 8,
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
     filterText: {
         color: '#FFFFFF',
         fontSize: 14,
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
     },
     filterTextActive: {
         color: '#667eea',
@@ -365,13 +365,13 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
         color: '#374151',
         marginBottom: 4,
     },
     unreadTitle: {
         color: '#1F2937',
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
     },
     message: {
         fontSize: 14,
@@ -417,7 +417,7 @@ const styles = StyleSheet.create({
     },
     emptyText: {
         fontSize: 20,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         color: '#374151',
         marginBottom: 8,
         textAlign: 'center',

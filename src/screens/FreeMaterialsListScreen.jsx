@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         fontSize: 18,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         color: '#111827',
     },
     headerSubtitle: {
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
     },
     cardTitle: {
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
         color: '#1F2937',
         marginBottom: 4,
     },
@@ -332,7 +332,7 @@ const styles = StyleSheet.create({
     },
     viewButtonText: {
         color: '#2563EB',
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
         fontSize: 14,
     },
     downloadButton: {
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
     },
     downloadButtonText: {
         color: '#FFFFFF',
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
         fontSize: 14,
     },
     loadingContainer: {
@@ -358,7 +358,7 @@ const styles = StyleSheet.create({
         marginTop: 12,
         fontSize: 16,
         color: '#9CA3AF',
-        fontWeight: '500',
+        fontFamily: 'Poppins-Medium',
     },
     modalOverlay: {
         flex: 1,
@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
     },
     modalTitle: {
         fontSize: 20,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         color: '#111827',
         marginBottom: 8,
     },
@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
     modalButtonText: {
         color: '#FFFFFF',
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
     },
 });
 

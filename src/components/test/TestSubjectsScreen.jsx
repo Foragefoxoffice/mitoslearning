@@ -156,12 +156,12 @@ export default function TestSubjectsScreen({ route, navigation }) {
       <View style={styles.infoBox}>
         <Icon name="information-circle" size={20} color="#6D28D9" />
         <Text style={styles.infoText}>
-          Each NCERT detail is framed in <Text style={{ fontWeight: "700" }}>10+</Text> question types.
+          Each NCERT detail is framed in <Text style={{ fontFamily: 'Poppins-Bold' }}>10+</Text> question types.
         </Text>
       </View>
 
       {/* Content */}
-      <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}>
         {filteredSubjects.length === 0 ? (
           <Text style={styles.noResults}>No matching subjects or chapters found.</Text>
         ) : (
@@ -289,7 +289,7 @@ export default function TestSubjectsScreen({ route, navigation }) {
                 onPress={() => setShowLimitModal(false)}
                 style={[styles.modalBtn, { backgroundColor: "#CDEFE3" }]}
               >
-                <Text style={{ color: "#047857", fontWeight: "700" }}>
+                <Text style={{ color: "#047857", fontFamily: 'Poppins-Bold' }}>
                   Back
                 </Text>
               </TouchableOpacity>
@@ -297,7 +297,7 @@ export default function TestSubjectsScreen({ route, navigation }) {
                 onPress={confirmStart}
                 style={[styles.modalBtn, { backgroundColor: "#2563EB" }]}
               >
-                <Text style={{ color: "#fff", fontWeight: "700" }}>
+                <Text style={{ color: "#fff", fontFamily: 'Poppins-Bold' }}>
                   Start Test
                 </Text>
               </TouchableOpacity>
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: FONTS.sizes.lg,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     color: COLORS.text.primary
   },
   iconBtn: {
@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
   },
   subjectTitle: {
     color: COLORS.text.light,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     fontSize: FONTS.sizes.md,
   },
   subjectBody: {
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
   selectAllText: {
     marginLeft: SPACING.sm,
     color: COLORS.primary,
-    fontWeight: FONTS.weights.semibold
+    fontFamily: 'Poppins-SemiBold'
   },
   chapterRow: {
     flexDirection: "row",
@@ -417,7 +417,7 @@ const styles = StyleSheet.create({
   },
   startText: {
     color: COLORS.text.light,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     fontSize: FONTS.sizes.md
   },
   overlay: {
@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: FONTS.sizes.lg,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     textAlign: "center",
     marginBottom: SPACING.md,
     color: COLORS.primary,
@@ -456,7 +456,7 @@ const styles = StyleSheet.create({
   optionText: {
     marginLeft: SPACING.sm,
     color: COLORS.text.primary,
-    fontWeight: FONTS.weights.medium
+    fontFamily: 'Poppins-Medium'
   },
   radioCircle: {
     width: 20,

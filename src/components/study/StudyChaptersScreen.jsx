@@ -8,12 +8,14 @@ import {
   StyleSheet,
 } from "react-native";
 import Icon from "react-native-vector-icons/Ionicons";
-import { fetchChaptersBySubjectWithCounts } from "../../utils/api";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { fetchChaptersBySubjectWithCounts, fetchChaptersBySubject } from "../../utils/api";
 import { getChapterImage } from "../../utils/imageMap";
 import RunningLoader from "../RunningLoader";
 import { useStudy } from "../../contexts/StudyContext";
 
 export default function StudyChaptersScreen({ onBack }) {
+  const insets = useSafeAreaInsets();
   const { studyData, updateStudyData } = useStudy();
   const { subjectId, subjectName } = studyData;
 
@@ -28,8 +30,12 @@ export default function StudyChaptersScreen({ onBack }) {
       setLoading(true);
       setError(null);
       try {
-        // ✅ Fetch chapters with counts directly from cached API - INSTANT!
-        const data = await fetchChaptersBySubjectWithCounts(subjectId);
+        let data;
+        try {
+          data = await fetchChaptersBySubjectWithCounts(subjectId);
+        } catch {
+          data = await fetchChaptersBySubject(subjectId);
+        }
         if (!Array.isArray(data)) throw new Error("Invalid chapters");
 
         // ✅ Add colors and filter chapters with questions
@@ -100,7 +106,7 @@ export default function StudyChaptersScreen({ onBack }) {
   return (
     <View style={{ flex: 1 }}>
       {/* Custom Header */}
-      <View style={styles.headerRow}>
+      <View style={[styles.headerRow, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={onBack} style={styles.backBtn}>
           <Icon name="arrow-back" size={24} color="#333" />
         </TouchableOpacity>
@@ -110,10 +116,10 @@ export default function StudyChaptersScreen({ onBack }) {
       {/* Info Box */}
       <View style={styles.infoBox}>
         <View style={styles.infoIcon}>
-          <Text style={{ color: "#fff", fontWeight: "bold" }}>i</Text>
+          <Text style={{ color: "#fff", fontFamily: 'Poppins-Bold' }}>i</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.infoText, { fontWeight: "700", marginBottom: 2 }]}>
+          <Text style={[styles.infoText, { fontFamily: 'Poppins-Bold', marginBottom: 2 }]}>
             How to use Study Material effectively
           </Text>
           <Text style={styles.infoText}>
@@ -122,7 +128,7 @@ export default function StudyChaptersScreen({ onBack }) {
         </View>
       </View>
 
-      <View style={styles.listPad}>
+      <View style={[styles.listPad, { paddingBottom: insets.bottom + 20 }]}>
         {chapters.map((item) => (
           <React.Fragment key={item.id}>
             {renderItem({ item })}
@@ -148,10 +154,10 @@ const contrast = (rgb) => {
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 16 },
   error: { color: "red" },
-  listPad: { paddingBottom: 60 },
+  listPad: {},
   chapterCard: { borderRadius: 16, padding: 16, marginBottom: 12 },
   chapterInner: { flexDirection: "row", alignItems: "center" },
-  chapterTitle: { fontSize: 18, fontWeight: "700" },
+  chapterTitle: { fontSize: 18, fontFamily: 'Poppins-Bold' },
   chapterImg: { width: 60, height: 60, marginLeft: 12 },
   btnRow: { flexDirection: "row", marginTop: 12 },
   btnWhite: {
@@ -160,16 +166,15 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 999,
   },
-  btnWhiteText: { fontWeight: "700" },
+  btnWhiteText: { fontFamily: 'Poppins-Bold' },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 16,
-    paddingTop: 8,
     paddingHorizontal: 4,
   },
   backBtn: { marginRight: 12 },
-  headerTitle: { fontSize: 20, fontWeight: "700", color: "#1F2937" },
+  headerTitle: { fontSize: 20, fontFamily: 'Poppins-Bold', color: "#1F2937" },
   infoBox: {
     flexDirection: "row",
     alignItems: "center",

@@ -6,72 +6,109 @@ import { View, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import HomeScreen from "../screens/HomeScreen";
+import PracticeHomeScreen from "../screens/PracticeHomeScreen";
+import TestHomeScreen from "../screens/TestHomeScreen";
 import UserAnalyticsScreen from "../screens/UserAnalyticsScreen";
 import LeaderboardScreen from "../screens/LeaderboardScreen";
-import FreeMaterialsSubjectScreen from "../screens/FreeMaterialsSubjectScreen";
-import MyTestsScreen from "../screens/MyTestsScreen";
-import ErrorBookScreen from "../screens/ErrorBookScreen";
+import TestSeriesPackagesScreen from "../screens/TestSeriesPackagesScreen";
+
+import { useSubscription } from "../contexts/SubscriptionContext";
 
 const Tab = createBottomTabNavigator();
 
-// ✅ CLEAN ROUTE LIST
-const TAB_ROUTES = [
-  { name: "Home", icon: "home", component: HomeScreen },
-  { name: "Materials", icon: "book", component: FreeMaterialsSubjectScreen },
-  { name: "Analytics", icon: "bar-chart", component: UserAnalyticsScreen },
-  { name: "MyTests", icon: "clipboard", component: MyTestsScreen },
-  { name: "ErrorBook", icon: "alert-circle", component: ErrorBookScreen },
-  { name: "Leaderboard", icon: "trophy", component: LeaderboardScreen },
-];
+const ACTIVE_COLOR = "#2563eb";
+const INACTIVE_COLOR = "#9ca3af";
 
 export default function BottomTabs() {
   const insets = useSafeAreaInsets();
+  const { isPremium } = useSubscription();
 
-  // Position tab bar directly above system navigation (no extra spacing)
-  const bottomOffset = insets.bottom;
+  const tabs = [
+    {
+      name: "Home",
+      label: "Home",
+      icon: "home",
+      component: HomeScreen,
+    },
+    {
+      name: "PracticeHome",
+      label: "Practice",
+      icon: "flash",
+      component: PracticeHomeScreen,
+    },
+    {
+      name: "TestHome",
+      label: "Test",
+      icon: "document-text",
+      component: TestHomeScreen,
+    },
+    {
+      name: "Analytics",
+      label: "Booster",
+      icon: "rocket",
+      component: UserAnalyticsScreen,
+      emoji: "🚀",
+    },
+  {
+          name: "TestSeriesPackages",
+          label: "Series",
+          icon: "layers",
+          component: TestSeriesPackagesScreen,
+        },
+      
+  ];
 
   return (
     <Tab.Navigator
       detachInactiveScreens={false}
       screenOptions={({ route }) => {
-        const config = TAB_ROUTES.find((r) => r.name === route.name);
+        const tab = tabs.find((t) => t.name === route.name);
 
         return {
           headerShown: false,
-          tabBarShowLabel: false,
-
-          // ✅ ADAPTIVE TAB BAR POSITIONING
+          tabBarShowLabel: true,
           tabBarStyle: [
             styles.tabBar,
             {
-              bottom: bottomOffset, // 👈 Position above system nav
+              bottom: insets.bottom,
               height: 65,
-              backgroundColor: '#fff',
             },
           ],
+          tabBarLabelStyle: styles.label,
+          tabBarActiveTintColor: ACTIVE_COLOR,
+          tabBarInactiveTintColor: INACTIVE_COLOR,
+
+          tabBarLabel: ({ focused }) => (
+            <Text
+              style={[
+                styles.label,
+                { color: focused ? ACTIVE_COLOR : INACTIVE_COLOR },
+              ]}
+            >
+              {tab?.label}
+            </Text>
+          ),
 
           tabBarIcon: ({ focused }) => {
-            const config = TAB_ROUTES.find((r) => r.name === route.name);
-            const icon = config?.icon || "ellipse";
-
-            // Special handling for Analytics with emoji
-            if (route.name === "Analytics") {
+            if (tab?.emoji) {
               return (
-                <View style={[styles.iconWrapper, styles.emojiWrapper]}>
-                  <Text style={styles.emojiIcon}>🚀</Text>
+                <View style={styles.iconWrapper}>
+                  <Text style={[styles.emojiIcon, !focused && { opacity: 0.5 }]}>
+                    {tab.emoji}
+                  </Text>
                   {focused && <View style={styles.activeDot} />}
                 </View>
               );
             }
 
-            const iconName = focused ? icon : `${icon}-outline`;
+            const iconName = focused ? tab?.icon : `${tab?.icon}-outline`;
 
             return (
               <View style={styles.iconWrapper}>
                 <Icon
-                  name={iconName}
-                  size={26}
-                  color={focused ? "#2563eb" : "#9ca3af"}
+                  name={iconName || "ellipse"}
+                  size={24}
+                  color={focused ? ACTIVE_COLOR : INACTIVE_COLOR}
                 />
                 {focused && <View style={styles.activeDot} />}
               </View>
@@ -80,12 +117,8 @@ export default function BottomTabs() {
         };
       }}
     >
-      {TAB_ROUTES.map((route) => (
-        <Tab.Screen
-          key={route.name}
-          name={route.name}
-          component={route.component}
-        />
+      {tabs.map((tab) => (
+        <Tab.Screen key={tab.name} name={tab.name} component={tab.component} />
       ))}
     </Tab.Navigator>
   );
@@ -94,34 +127,38 @@ export default function BottomTabs() {
 const styles = StyleSheet.create({
   tabBar: {
     position: "absolute",
-    left: 20,
-    right: 20,
-    elevation: 6,
+    left: 16,
+    right: 16,
+    elevation: 8,
     backgroundColor: "#fff",
-
-    paddingTop: 10,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
+    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: -2 },
+    shadowRadius: 8,
+    paddingTop: 6,
+    borderTopWidth: 0,
   },
   iconWrapper: {
     alignItems: "center",
     justifyContent: "center",
   },
-  emojiWrapper: {
-    height: 40,
-    paddingTop: 4,
-  },
   emojiIcon: {
-    fontSize: 26,
-    lineHeight: 30,
+    fontSize: 22,
+    lineHeight: 28,
+  },
+  label: {
+    fontSize: 10,
+    fontFamily: "Poppins-SemiBold",
+    marginTop: 0,
+    marginBottom: 4,
   },
   activeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#2563eb",
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: ACTIVE_COLOR,
     marginTop: 2,
   },
 });

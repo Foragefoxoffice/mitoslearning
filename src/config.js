@@ -17,12 +17,12 @@ const ENVIRONMENT = 'development'; // Change this to switch environments
  */
 const API_URLS = {
     development: {
-        baseURL: 'http://10.0.2.2:5008/api',
-        imageBaseURL: 'http://10.0.2.2:5008/api',
+        baseURL: 'https://mitoslearning.in/api',
+        imageBaseURL: 'https://mitoslearning.in',
     },
     production: {
-        baseURL: 'http://10.0.2.2:5008/api',
-        imageBaseURL: 'http://10.0.2.2:5008/api',
+        baseURL: 'https://mitoslearning.in/api',
+        imageBaseURL: 'https://mitoslearning.in',
     },
 };
 

@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
   },
   rankNumber: {
     fontSize: 15,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
   },
   youBadge: {
     backgroundColor: "#F7941D",
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   },
   youText: {
     fontSize: 9,
-    fontWeight: "900",
+    fontFamily: 'Poppins-ExtraBold',
     color: "#fff",
   },
   userSection: {
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   },
   userName: {
     fontSize: 15,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#111827",
     flex: 1,
   },
@@ -186,12 +186,12 @@ const styles = StyleSheet.create({
   },
   scoreText: {
     fontSize: 15,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     color: "#007ACC",
   },
   pointsLabel: {
     fontSize: 10,
     color: "#007ACC",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
   },
 });

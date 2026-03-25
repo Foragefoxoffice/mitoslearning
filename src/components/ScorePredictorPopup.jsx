@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -51,7 +51,7 @@ const CircularProgress = ({ percentage, size = 80, strokeWidth = 8, color }) => 
           alignItems: "center",
         }}
       >
-        <Text style={{ fontSize: 16, fontWeight: "700", color: color }}>
+        <Text style={{ fontSize: 16, fontFamily: 'Poppins-Bold', color: color }}>
           {Math.round(percentage)}%
         </Text>
       </View>
@@ -79,35 +79,17 @@ const CircularProgress = ({ percentage, size = 80, strokeWidth = 8, color }) => 
   );
 };
 
-export default function ScorePredictorPopup() {
-  const [visible, setVisible] = useState(false);
+export default function ScorePredictorPopup({ visible, onClose, onScoresLoaded }) {
   const [loading, setLoading] = useState(true);
   const [scores, setScores] = useState(null);
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
 
-  const pulseAnim = useRef(new Animated.Value(1)).current;
   const slideAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     loadScoreData();
-
-    // Pulse animation for floating button
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1.1,
-          duration: 1000,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 1000,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
   }, []);
 
   useEffect(() => {
@@ -150,31 +132,33 @@ export default function ScorePredictorPopup() {
       });
 
       if (recentTests.length === 0) {
-        setScores({
+        const fallback = {
           total: 645,
           meanAcc: 88,
           subjectScores: { Physics: 160, Chemistry: 165, Biology: 320 },
           isEmpty: true,
-        });
+        };
+        setScores(fallback);
+        onScoresLoaded?.(fallback);
         setLoading(false);
         return;
       }
 
       const { total, scores: subjectScores, meanAcc } = calculatePrediction(recentTests);
 
-      setScores({
-        total,
-        subjectScores,
-        meanAcc,
-      });
+      const result = { total, subjectScores, meanAcc };
+      setScores(result);
+      onScoresLoaded?.(result);
     } catch (err) {
       console.log("Score Predictor Error:", err);
-      setScores({
+      const fallback = {
         total: 645,
         meanAcc: 88,
         subjectScores: { Physics: 160, Chemistry: 165, Biology: 320 },
         isEmpty: true,
-      });
+      };
+      setScores(fallback);
+      onScoresLoaded?.(fallback);
     } finally {
       setLoading(false);
     }
@@ -244,7 +228,7 @@ export default function ScorePredictorPopup() {
   };
 
   const handleImproveScore = () => {
-    setVisible(false);
+    onClose?.();
     navigation.navigate("UserAnalytics");
   };
 
@@ -263,26 +247,8 @@ export default function ScorePredictorPopup() {
 
   return (
     <>
-      {/* Floating Button with Pulse */}
-      <Animated.View>
-        <TouchableOpacity
-          style={styles.floatingBtn}
-          onPress={() => setVisible(true)}
-          activeOpacity={0.8}
-        >
-          <LinearGradient
-            colors={["#8B5CF6", "#6D28D9"]}
-            style={styles.floatingGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-          >
-            <Icon name="stats-chart" size={28} color="#fff" />
-          </LinearGradient>
-        </TouchableOpacity>
-      </Animated.View>
-
       {/* Modal */}
-      <Modal visible={visible} transparent animationType="fade">
+      <Modal visible={!!visible} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <Animated.View
             style={[
@@ -311,7 +277,7 @@ export default function ScorePredictorPopup() {
               <Text style={styles.title}>🎯 NEET Score Predictor</Text>
               <TouchableOpacity
                 style={styles.closeBtn}
-                onPress={() => setVisible(false)}
+                onPress={() => onClose?.()}
               >
                 <Icon name="close-circle" size={28} color="#fff" />
               </TouchableOpacity>
@@ -521,8 +487,8 @@ export default function ScorePredictorPopup() {
                         <TouchableOpacity
                           style={styles.takeTestBtn}
                           onPress={() => {
-                            setVisible(false);
-                            navigation.navigate("Home", { tab: "test" });
+                            onClose?.();
+                            navigation.navigate("TestHome");
                           }}
                         >
                           <Text style={styles.takeTestBtnText}>Take Test Now</Text>
@@ -541,23 +507,6 @@ export default function ScorePredictorPopup() {
 }
 
 const styles = StyleSheet.create({
-  floatingBtn: {
-    position: "absolute",
-    bottom: 120,
-    right: 25,
-    borderRadius: 30,
-    elevation: 12,
-    shadowColor: "#8B5CF6",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-  },
-  floatingGradient: {
-    padding: 18,
-    borderRadius: 30,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.6)",
@@ -581,7 +530,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 22,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     color: "#fff",
   },
   closeBtn: {
@@ -599,7 +548,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
     fontSize: 16,
     color: "#6B7280",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
   },
   emptyState: {
     alignItems: "center",
@@ -608,7 +557,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 20,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#374151",
     marginTop: 16,
   },
@@ -633,20 +582,20 @@ const styles = StyleSheet.create({
   totalScoreLabel: {
     fontSize: 14,
     color: "#E9D5FF",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
     textTransform: "uppercase",
     letterSpacing: 1,
   },
   totalScoreValue: {
     fontSize: 56,
-    fontWeight: "900",
+    fontFamily: 'Poppins-ExtraBold',
     color: "#fff",
     marginVertical: 8,
   },
   totalScoreMax: {
     fontSize: 16,
     color: "#E9D5FF",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
   },
   rankBadge: {
     flexDirection: "row",
@@ -660,7 +609,7 @@ const styles = StyleSheet.create({
   },
   rankText: {
     color: "#FCD34D",
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     fontSize: 14,
   },
   infoCard: {
@@ -679,7 +628,7 @@ const styles = StyleSheet.create({
   },
   infoTitle: {
     fontSize: 14,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#1E40AF",
   },
   infoText: {
@@ -706,22 +655,22 @@ const styles = StyleSheet.create({
   },
   performanceTitle: {
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#374151",
   },
   performanceLevel: {
     fontSize: 24,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     marginBottom: 4,
   },
   performanceAccuracy: {
     fontSize: 14,
     color: "#6B7280",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     color: "#374151",
     marginBottom: 16,
     marginTop: 8,
@@ -760,13 +709,13 @@ const styles = StyleSheet.create({
   },
   subjectName: {
     fontSize: 18,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#374151",
   },
   subjectMaxScore: {
     fontSize: 12,
     color: "#6B7280",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
   },
   scoreRow: {
     flexDirection: "row",
@@ -777,11 +726,11 @@ const styles = StyleSheet.create({
   scoreLabel: {
     fontSize: 14,
     color: "#6B7280",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
   },
   scoreValue: {
     fontSize: 20,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
   },
   progressBarContainer: {
     height: 8,
@@ -810,7 +759,7 @@ const styles = StyleSheet.create({
   },
   tipsTitle: {
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#92400E",
   },
   tipsText: {
@@ -829,7 +778,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   improveBtnText: {
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     fontSize: 13,
   },
   blurOverlay: {
@@ -854,7 +803,7 @@ const styles = StyleSheet.create({
   blurTitle: {
     color: '#fff',
     fontSize: 18,
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     marginTop: 12,
   },
   blurText: {
@@ -873,7 +822,7 @@ const styles = StyleSheet.create({
   },
   takeTestBtnText: {
     color: '#fff',
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     fontSize: 14,
   },
   performanceTagline: {
@@ -898,7 +847,7 @@ const styles = StyleSheet.create({
   },
   focusPillText: {
     color: '#4F46E5',
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     fontSize: 14,
   },
   focusStrategyText: {
@@ -923,7 +872,7 @@ const styles = StyleSheet.create({
   },
   increaseScoreTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     color: '#111',
     marginBottom: 12,
   },

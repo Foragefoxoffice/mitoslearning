@@ -415,7 +415,7 @@ export default function UserSettingsScreen() {
           </View>
 
           <Pressable onPress={onLogout} style={styles.logoutBtn}>
-            <Text style={{ color: "#fff", fontWeight: "700" }}>Log Out</Text>
+            <Text style={{ color: "#fff", fontFamily: 'Poppins-Bold' }}>Log Out</Text>
           </Pressable>
         </View>
 
@@ -733,7 +733,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: {
     fontSize: 16,
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
     color: "#35095E",
   },
   center: {
@@ -793,7 +793,7 @@ const styles = StyleSheet.create({
   },
   name: {
     fontSize: 18,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     color: "#111827",
   },
   email: {
@@ -814,7 +814,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     elevation: 2,
   },
-  label: { color: "#0F172A", fontWeight: "700", marginBottom: 6 },
+  label: { color: "#0F172A", fontFamily: 'Poppins-Bold', marginBottom: 6 },
   input: {
     backgroundColor: "#fff",
     borderWidth: 1,
@@ -841,7 +841,7 @@ const styles = StyleSheet.create({
   choiceText: {
     color: "#0F172A",
     fontSize: 12,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
   },
   passwordMeta: {
     marginTop: 6,
@@ -863,7 +863,7 @@ const styles = StyleSheet.create({
   },
   saveText: {
     color: "#fff",
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
   },
   readOnlyInput: {
     backgroundColor: "#F3F4F6",
@@ -884,7 +884,7 @@ const styles = StyleSheet.create({
   },
   helpCenterText: {
     color: "#35095E",
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     fontSize: 15,
   },
   premiumBadge: {
@@ -900,7 +900,7 @@ const styles = StyleSheet.create({
   },
   premiumBadgeText: {
     fontSize: 11,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#1a1a1a",
   },
   trialBadgeText: {
@@ -927,7 +927,7 @@ const styles = StyleSheet.create({
   },
   premiumUpgradeText: {
     color: "#fff",
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     fontSize: 15,
   },
   managePremiumBtn: {
@@ -940,7 +940,7 @@ const styles = StyleSheet.create({
   },
   managePremiumText: {
     color: "#667eea",
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     fontSize: 14,
   },
   testRatingBtn: {
@@ -954,7 +954,7 @@ const styles = StyleSheet.create({
   },
   testRatingText: {
     color: "#92400E",
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     fontSize: 15,
   },
   cacheSection: {
@@ -965,7 +965,7 @@ const styles = StyleSheet.create({
   },
   cacheSectionTitle: {
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#111827",
     marginBottom: 12,
   },
@@ -983,12 +983,12 @@ const styles = StyleSheet.create({
   cacheStatLabel: {
     fontSize: 14,
     color: "#6B7280",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
   },
   cacheStatValue: {
     fontSize: 14,
     color: "#111827",
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
   },
   clearCacheBtn: {
     backgroundColor: "#FEE2E2",
@@ -1000,7 +1000,7 @@ const styles = StyleSheet.create({
   },
   clearCacheText: {
     color: "#DC2626",
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     fontSize: 15,
   },
 });

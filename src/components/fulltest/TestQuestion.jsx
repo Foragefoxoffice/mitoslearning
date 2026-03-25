@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
 
   headerText: {
     fontSize: 17,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     marginBottom: 10,
     color: "#1e293b",
   },
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
 
   circleText: {
     fontSize: 15,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#475569",
   },
 
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     borderLeftColor: "#0284C7",
   },
   hintTitle: {
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     fontSize: 16,
     marginBottom: 8,
     color: "#075985",

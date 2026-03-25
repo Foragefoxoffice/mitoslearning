@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   titleBlock: { marginLeft: 10, flex: 1 },
-  title: { fontSize: 20, fontWeight: "800", color: "#fff" },
+  title: { fontSize: 20, fontFamily: 'Poppins-ExtraBold', color: "#fff" },
   subtitle: { fontSize: 14, color: "#fff", opacity: 0.9 },
   iconBtn: { padding: 6 },
   bottomRow: {
@@ -107,5 +107,5 @@ const styles = StyleSheet.create({
   finish: {
     backgroundColor: "#fff", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6,
   },
-  finishbtn: { fontSize: 16, fontWeight: "600", }
+  finishbtn: { fontSize: 16, fontFamily: 'Poppins-SemiBold', }
 });

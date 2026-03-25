@@ -105,8 +105,16 @@ export default function FavoriteQuestionsScreen({ navigation }) {
 
   if (loading)
     return (
-      <SafeAreaView style={styles.center}>
-        <RunningLoader />
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+            <Icon name="arrow-back" size={20} color="#111827" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Favorite Questions</Text>
+        </View>
+        <View style={styles.center}>
+          <RunningLoader />
+        </View>
       </SafeAreaView>
     );
 
@@ -115,21 +123,30 @@ export default function FavoriteQuestionsScreen({ navigation }) {
     <SafeAreaView style={styles.container}>
       {/* HEADER */}
       <View style={styles.header}>
-
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <Icon name="arrow-back" size={20} color="#111827" />
+        </TouchableOpacity>
         <Text style={styles.headerTitle}>Favorite Questions</Text>
+        <Text style={{ fontFamily: 'Poppins-Medium', fontSize: 13, color: "#6B7280" }}>
+          {favoriteQuestions.length} saved
+        </Text>
       </View>
 
       {/* EMPTY */}
       {!favoriteQuestions.length && (
         <View style={styles.center}>
-          <Text style={{ fontSize: 16, fontWeight: "600", color: "#444" }}>
-            No favorite questions saved
+          <View style={styles.emptyIconWrap}>
+            <Icon name="heart-outline" size={52} color="#693f86" />
+          </View>
+          <Text style={styles.emptyTitle}>No favorites yet</Text>
+          <Text style={styles.emptySubtext}>
+            Questions you bookmark during practice{"\n"}will appear here
           </Text>
         </View>
       )}
 
       {/* LIST */}
-      <ScrollView contentContainerStyle={{ padding: 12 }}>
+      <ScrollView contentContainerStyle={{ padding: 14, paddingTop: 16 }}>
         {currentQuestions.map((item, index) => {
           const q = item.question;
 
@@ -224,7 +241,7 @@ export default function FavoriteQuestionsScreen({ navigation }) {
                 onPress={() => setExpandedId(isExpanded ? null : item.questionId)}
                 style={styles.expandBtn}
               >
-                <Text style={{ color: "#693f86", fontWeight: "700" }}>
+                <Text style={{ color: "#693f86", fontFamily: 'Poppins-Bold' }}>
                   {isExpanded ? "Show less" : "Show options"}
                 </Text>
               </TouchableOpacity>
@@ -290,19 +307,35 @@ const mjOptions = {
 
 /* --------------------------- STYLES --------------------------- */
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F9FAFB" },
+  container: { flex: 1, backgroundColor: "#F1F8FF" },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
 
   header: {
-    marginTop: 16,
-    marginBottom: 6,
+    backgroundColor: "#fff",
     paddingHorizontal: 14,
+    paddingVertical: 12,
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5E7EB",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    elevation: 3,
   },
 
-  headerTitle: { fontSize: 20, color: "#693f86", fontWeight: "700" },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#F1F8FF",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 12,
+  },
+
+  headerTitle: { fontSize: 18, color: "#111827", fontFamily: 'Poppins-SemiBold', flex: 1 },
   iconBtn: { padding: 8 },
 
   card: {
@@ -324,7 +357,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 20,
     color: "#693f86",
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     fontSize: 13,
   },
 
@@ -359,7 +392,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginRight: 10,
   },
-  circleText: { color: "#fff", fontWeight: "700" },
+  circleText: { color: "#fff", fontFamily: 'Poppins-Bold' },
 
   hintBox: {
     padding: 12,
@@ -367,7 +400,7 @@ const styles = StyleSheet.create({
     borderLeftWidth: 4,
     marginTop: 10,
   },
-  hintTitle: { fontSize: 16, fontWeight: "700", marginBottom: 6 },
+  hintTitle: { fontSize: 16, fontFamily: 'Poppins-Bold', marginBottom: 6 },
   hintText: { fontSize: 14, color: "#6c4e00" },
 
   expandBtn: {
@@ -382,5 +415,28 @@ const styles = StyleSheet.create({
     gap: 14,
     paddingBottom: 16,
   },
-  pageText: { fontSize: 16, fontWeight: "700" },
+  pageText: { fontSize: 16, fontFamily: 'Poppins-Bold' },
+
+  emptyIconWrap: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: "#EDE9F6",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 20,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontFamily: 'Poppins-SemiBold',
+    color: "#111827",
+    marginBottom: 8,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    fontFamily: 'Poppins-Regular',
+    color: "#6B7280",
+    textAlign: "center",
+    lineHeight: 22,
+  },
 });

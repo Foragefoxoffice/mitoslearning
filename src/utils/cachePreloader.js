@@ -5,6 +5,7 @@ import {
     fetchPortions,
     fetchSubjects,
     fetchChaptersBySubjectWithCounts,
+    fetchChaptersBySubject,
     fetchTopicsByChapterWithCounts,
     fetchQuestionType,
     fetchBanners,
@@ -75,7 +76,12 @@ export const preloadCache = async () => {
             // Create promises for all chapters
             const chapterPromises = subjects.map(async (subject) => {
                 try {
-                    const chapters = await fetchChaptersBySubjectWithCounts(subject.id);
+                    let chapters;
+                    try {
+                        chapters = await fetchChaptersBySubjectWithCounts(subject.id);
+                    } catch {
+                        chapters = await fetchChaptersBySubject(subject.id);
+                    }
                     console.log(`✅ Cached: Chapters for ${subject.name} (${chapters.length} chapters)`);
 
                     // Now preload ALL topics for these chapters - WAIT for completion

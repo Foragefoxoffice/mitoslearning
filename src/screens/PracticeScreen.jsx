@@ -37,17 +37,24 @@ import { usePractice } from "../contexts/PracticeContext";
 import RunningLoader from "../components/RunningLoader";
 
 
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
+
+const RESUME_KEY = "practice_session_resume";
 
 export default function PracticeScreen() {
   const navigation = useNavigation();
+  const route = useRoute();
+  const resumeData = route.params?.resumeData ?? null;
   const stripScrollRef = useRef(null);
   const { practiceData, showRating, setShowRating } = usePractice();
   const { topicIds, subjectId, chapterId, selectedQuestionTypes, from } = practiceData || {};
-  const [answeredCount, setAnsweredCount] = useState(0);
+  const [answeredCount, setAnsweredCount] = useState(resumeData?.answeredCount ?? 0);
   const pendingNavigationRef = useRef(false);
 
   const handleGoBack = async (fromFinish = false) => {
+    if (fromFinish) {
+      await AsyncStorage.removeItem(RESUME_KEY);
+    }
     try {
       const ratingShown = await AsyncStorage.getItem('ratingPopupShown');
       console.log('DEBUG: Rating check on exit', { answeredCount, fromFinish, ratingShown });
@@ -93,12 +100,12 @@ export default function PracticeScreen() {
 
   // Adaptive bottom spacing for navigation bar
   const bottomSpacing = insets.bottom > 0 ? insets.bottom + 5 : 25;
-  const [questions, setQuestions] = useState([]);
-  const [filteredQuestions, setFilteredQuestions] = useState([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [userAnswers, setUserAnswers] = useState({});
-  const [showLimitModal, setShowLimitModal] = useState(true);
+  const [questions, setQuestions] = useState(resumeData?.questions ?? []);
+  const [filteredQuestions, setFilteredQuestions] = useState(resumeData?.questions ?? []);
+  const [currentIndex, setCurrentIndex] = useState(resumeData?.currentIndex ?? 0);
+  const [loading, setLoading] = useState(!resumeData);
+  const [userAnswers, setUserAnswers] = useState(resumeData?.userAnswers ?? {});
+  const [showLimitModal, setShowLimitModal] = useState(!resumeData);
   const [reportModal, setReportModal] = useState(false);
   const [selectedReportOptions, setSelectedReportOptions] = useState([]);
   const [reportMessage, setReportMessage] = useState("");
@@ -125,8 +132,32 @@ export default function PracticeScreen() {
     loadUser();
   }, []);
 
+  /* --------------------------- SAVE SESSION TO ASYNCSTORAGE (debounced) --------------------------- */
+  const saveDebounceRef = useRef(null);
+  useEffect(() => {
+    if (!filteredQuestions.length || loading) return;
+    // Debounce: only write after 500ms idle — prevents blocking main thread on every keypress/swipe
+    if (saveDebounceRef.current) clearTimeout(saveDebounceRef.current);
+    saveDebounceRef.current = setTimeout(() => {
+      const session = {
+        practiceData,
+        questions: filteredQuestions,
+        currentIndex,
+        userAnswers,
+        answeredCount,
+        totalQuestions: filteredQuestions.length,
+        savedAt: Date.now(),
+      };
+      AsyncStorage.setItem(RESUME_KEY, JSON.stringify(session));
+    }, 500);
+    return () => {
+      if (saveDebounceRef.current) clearTimeout(saveDebounceRef.current);
+    };
+  }, [currentIndex, userAnswers]);
+
   /* --------------------------- FETCH QUESTIONS --------------------------- */
   useEffect(() => {
+    if (resumeData) return; // already restored from resume
     const loadQuestions = async () => {
       try {
         if (!chapterId && !topicIds && !subjectId) {
@@ -547,7 +578,7 @@ export default function PracticeScreen() {
           >
             {currentIndex === filteredQuestions.length - 1 ? (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 16, marginRight: 4 }}>Finish</Text>
+                <Text style={{ color: "#fff", fontFamily: 'Poppins-Bold', fontSize: 16, marginRight: 4 }}>Finish</Text>
                 <Icon name="checkmark-circle-outline" size={20} color="#fff" />
               </View>
             ) : (
@@ -739,12 +770,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
-  headerTitle: { fontSize: 18, color: "#fff", fontWeight: "700" },
+  headerTitle: { fontSize: 18, color: "#fff", fontFamily: 'Poppins-Bold' },
   iconBtn: { padding: 8 },
   stripRow: { backgroundColor: "#693f86", paddingVertical: 6, paddingHorizontal: 8, marginBottom: 16 },
   stripNumber: { width: 36, height: 36, borderRadius: 20, justifyContent: "center", alignItems: "center", marginRight: 6 },
-  stripText: { fontWeight: "700", fontSize: 14, color: "#fff" },
-  qIndex: { fontSize: 16, fontWeight: "700", color: "#1e293b", marginBottom: 6 },
+  stripText: { fontFamily: 'Poppins-Bold', fontSize: 14, color: "#fff" },
+  qIndex: { fontSize: 16, fontFamily: 'Poppins-Bold', color: "#1e293b", marginBottom: 6 },
   questionBox: { backgroundColor: "#fff", padding: 14, borderRadius: 12, borderWidth: 1, borderColor: "#e2e8f0", marginBottom: 6 },
   mathjaxText: { fontSize: 16, color: "#0f172a", margin: 0, padding: 0 },
   image: { width: "100%", height: 220, resizeMode: "contain", borderRadius: 10 },
@@ -770,9 +801,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginRight: 10,
   },
-  circleText: { fontSize: 15, fontWeight: "700" },
+  circleText: { fontSize: 15, fontFamily: 'Poppins-Bold' },
   hintBox: { padding: 12, borderRadius: 10, marginTop: 10, borderLeftWidth: 4 },
-  hintTitle: { fontWeight: "700", fontSize: 16, marginBottom: 8 },
+  hintTitle: { fontFamily: 'Poppins-Bold', fontSize: 16, marginBottom: 8 },
   hintText: { fontSize: 14, color: "#0c4a6e", margin: 0, padding: 0 },
   navBarContainer: {
     backgroundColor: "#fff" // White background for bottom spacing area
@@ -783,7 +814,7 @@ const styles = StyleSheet.create({
 
   modalBox: { backgroundColor: "#fff", borderRadius: 12, padding: 12, paddingBottom: 0, width: "100%", maxHeight: "90%" },
 
-  modalTitle: { fontSize: 20, fontWeight: "700", marginBottom: 20, textAlign: "center", color: "#693f86" },
+  modalTitle: { fontSize: 20, fontFamily: 'Poppins-Bold', marginBottom: 20, textAlign: "center", color: "#693f86" },
   limitBtn: {
     backgroundColor: "#fff",
     borderWidth: 1,
@@ -798,11 +829,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 2,
   },
-  limitText: { fontWeight: "600", color: "#1f2937", fontSize: 16 },
+  limitText: { fontFamily: 'Poppins-SemiBold', color: "#1f2937", fontSize: 16 },
   reportInput: { minHeight: 80, borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 8, padding: 8, marginVertical: 10, textAlignVertical: 'top', color: '#000' },
   reportOption: { padding: 10, backgroundColor: "#E5E7EB", borderRadius: 8, marginVertical: 5 },
   reportSelected: { backgroundColor: "#C7D2FE" },
-  reportOptionText: { color: '#000', fontSize: 14, fontWeight: '500' },
+  reportOptionText: { color: '#000', fontSize: 14, fontFamily: 'Poppins-Medium' },
   submitBtn: { backgroundColor: "#693f86", borderRadius: 10, padding: 10, alignItems: "center", marginTop: 10 },
   cancelBtn: { backgroundColor: "#E5E7EB", borderRadius: 10, padding: 10, alignItems: "center", marginTop: 8 },
   navGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", paddingVertical: 10, paddingBottom: 100 },

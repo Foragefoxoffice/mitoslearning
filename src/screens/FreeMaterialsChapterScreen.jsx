@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fetchChaptersBySubjectWithCounts, isCacheValid } from '../utils/api';
+import { fetchChaptersBySubjectWithCounts, fetchChaptersBySubject, isCacheValid } from '../utils/api';
 import RunningLoader from "../components/RunningLoader";
 
 const FreeMaterialsChapterScreen = ({ route, navigation }) => {
@@ -24,7 +24,12 @@ const FreeMaterialsChapterScreen = ({ route, navigation }) => {
     const loadChapters = async () => {
         try {
             setLoading(true);
-            const data = await fetchChaptersBySubjectWithCounts(subjectId);
+            let data;
+            try {
+                data = await fetchChaptersBySubjectWithCounts(subjectId);
+            } catch {
+                data = await fetchChaptersBySubject(subjectId);
+            }
 
             // Filter to only show chapters that HAVE free materials
             const validChapters = data.filter(c => c.freeMaterialCount > 0);
@@ -138,7 +143,7 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         fontSize: 18,
-        fontWeight: '700',
+        fontFamily: 'Poppins-Bold',
         color: '#111827',
     },
     headerSubtitle: {
@@ -175,7 +180,7 @@ const styles = StyleSheet.create({
     },
     cardTitle: {
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
         color: '#1F2937',
         marginBottom: 4,
     },
@@ -201,7 +206,7 @@ const styles = StyleSheet.create({
     },
     cachedText: {
         fontSize: 10,
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
         color: '#059669',
         marginLeft: 4,
     },
@@ -220,7 +225,7 @@ const styles = StyleSheet.create({
         marginTop: 12,
         fontSize: 16,
         color: '#9CA3AF',
-        fontWeight: '500',
+        fontFamily: 'Poppins-Medium',
     },
 });
 

@@ -119,9 +119,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginBottom: 8,
   },
-  backText: { color: "white", fontWeight: "600" },
+  backText: { color: "white", fontFamily: 'Poppins-SemiBold' },
   hero: { width: "100%", height: 220, borderRadius: 12, marginBottom: 18 },
-  title: { fontSize: 24, fontWeight: "800", color: "#111", marginBottom: 6 },
+  title: { fontSize: 24, fontFamily: 'Poppins-ExtraBold', color: "#111", marginBottom: 6 },
   date: { color: "#6b7280", marginBottom: 14 },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
 });

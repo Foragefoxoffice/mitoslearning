@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: 24,
-        fontWeight: '800',
+        fontFamily: 'Poppins-ExtraBold',
         color: '#fff',
         marginTop: 15,
     },
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
         color: '#333',
         textAlign: 'center',
         marginBottom: 20,
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
     },
     versionContainer: {
         flexDirection: 'row',
@@ -147,12 +147,12 @@ const styles = StyleSheet.create({
     },
     versionText: {
         fontSize: 18,
-        fontWeight: '800',
+        fontFamily: 'Poppins-ExtraBold',
         color: '#333',
     },
     versionTextNew: {
         fontSize: 18,
-        fontWeight: '800',
+        fontFamily: 'Poppins-ExtraBold',
         color: '#10B981',
     },
     arrow: {
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
     },
     updateButtonText: {
         fontSize: 18,
-        fontWeight: '800',
+        fontFamily: 'Poppins-ExtraBold',
         color: '#fff',
     },
     note: {

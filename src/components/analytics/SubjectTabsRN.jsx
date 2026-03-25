@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
 
   switchTxt: {
     color: COLORS.title,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
   },
 
   switchTxtActive: {
@@ -389,7 +389,7 @@ const styles = StyleSheet.create({
 
   chipTxt: {
     color: COLORS.title,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
   },
 
   chipTxtActive: {
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
 
   headerTitle: {
     color: "#fff",
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     fontSize: 15,
   },
 
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
 
   chapterName: {
     fontSize: 15,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: COLORS.title,
     marginBottom: 8,
   },
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
 
   statValue: {
     fontSize: 14,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: COLORS.title,
   },
 
@@ -459,7 +459,7 @@ const styles = StyleSheet.create({
 
   practiceButtonText: {
     color: "#fff",
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     fontSize: 13,
   },
 
@@ -473,7 +473,7 @@ const styles = StyleSheet.create({
 
   viewMoreTxt: {
     color: "#fff",
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
   },
 
   showLessBtn: {
@@ -486,6 +486,6 @@ const styles = StyleSheet.create({
 
   showLessTxt: {
     color: "#fff",
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
   },
 });

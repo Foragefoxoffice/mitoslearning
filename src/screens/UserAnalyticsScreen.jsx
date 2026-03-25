@@ -401,7 +401,7 @@ export default function UserAnalyticsScreen() {
         <ScrollView scrollEnabled={false} style={{ opacity: 0.3 }}>
           {/* Header */}
           <View style={{ padding: SPACING.md, paddingTop: SPACING.sm, textAlign: "center" }}>
-            <Text style={{ fontSize: FONTS.sizes.xl, fontWeight: FONTS.weights.bold, color: COLORS.primary, textAlign: "center", marginBottom: 4 }}>
+            <Text style={{ fontSize: FONTS.sizes.xl, fontFamily: 'Poppins-Bold', color: COLORS.primary, textAlign: "center", marginBottom: 4 }}>
               Mark Booster
             </Text>
             <Text style={{ color: COLORS.text.secondary, textAlign: 'center' }}>Your Personalized Improvement Plan</Text>
@@ -458,7 +458,7 @@ export default function UserAnalyticsScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: COLORS.background }}>
       {/* Header */}
       <View style={{ padding: SPACING.md, paddingTop: SPACING.sm, textAlign: "center" }}>
-        <Text style={{ fontSize: FONTS.sizes.xl, fontWeight: FONTS.weights.bold, color: COLORS.primary, textAlign: "center", marginBottom: 4 }}>
+        <Text style={{ fontSize: FONTS.sizes.xl, fontFamily: 'Poppins-Bold', color: COLORS.primary, textAlign: "center", marginBottom: 4 }}>
           Mark Booster
         </Text>
         <Text style={{ color: COLORS.text.secondary, textAlign: 'center' }}>Your Personalized Improvement Plan</Text>
@@ -543,7 +543,7 @@ export default function UserAnalyticsScreen() {
       </View>
 
       <View style={{ paddingHorizontal: SPACING.md, paddingBottom: 22 }}>
-        <Text style={{ fontSize: FONTS.sizes.xl, fontWeight: FONTS.weights.bold, color: COLORS.primary, textAlign: "center", marginBottom: 4 }}>Monthly and Weekly Analytics</Text>
+        <Text style={{ fontSize: FONTS.sizes.xl, fontFamily: 'Poppins-Bold', color: COLORS.primary, textAlign: "center", marginBottom: 4 }}>Monthly and Weekly Analytics</Text>
         <Text style={{ color: COLORS.text.secondary, textAlign: 'center' }}>Get deep insights on your Preparation</Text>
       </View>
 
@@ -588,7 +588,7 @@ export default function UserAnalyticsScreen() {
         </View>
       )}
 
-      <View style={{ height: 60 + insets.bottom }} />
+      <View style={{ height: 65 + insets.bottom }} />
 
       {/* Analytics Plan Popup - Shows only on first visit to unlocked analytics */}
       <AnalyticsPlanPopup
@@ -606,7 +606,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: LAYOUT.borderRadius.pill,
   },
-  btnText: { color: COLORS.text.light, fontWeight: FONTS.weights.bold },
+  btnText: { color: COLORS.text.light, fontFamily: 'Poppins-Bold' },
 
   // Month Selector Styles
   monthSelectorContainer: {
@@ -631,7 +631,7 @@ const styles = StyleSheet.create({
   },
   monthSelectorText: {
     fontSize: FONTS.sizes.md,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     color: COLORS.primary,
   },
 
@@ -661,7 +661,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: FONTS.sizes.xl,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     color: COLORS.primary,
   },
   monthList: {
@@ -680,12 +680,12 @@ const styles = StyleSheet.create({
   },
   monthItemText: {
     fontSize: FONTS.sizes.md,
-    fontWeight: FONTS.weights.semibold,
+    fontFamily: 'Poppins-SemiBold',
     color: COLORS.text.secondary,
     flex: 1,
   },
   color: COLORS.primary,
-  fontWeight: FONTS.weights.bold,
+  fontFamily: 'Poppins-Bold',
   // Blur Overlay Styles
   blurOverlay: {
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
@@ -709,7 +709,7 @@ const styles = StyleSheet.create({
   blurTitle: {
     color: '#fff',
     fontSize: 18,
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     marginTop: 12,
   },
   blurText: {
@@ -728,7 +728,7 @@ const styles = StyleSheet.create({
   },
   takeTestBtnText: {
     color: '#fff',
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     fontSize: 14,
   },
 });

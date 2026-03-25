@@ -14,6 +14,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TestContext } from '../contexts/TestContext';
 import { fetchErrorBook } from '../utils/api';
+import { TAB_BAR_HEIGHT } from '../constants/theme';
 
 const SUBJECTS = ['Physics', 'Chemistry', 'Biology'];
 const SUBJECT_COLORS = {
@@ -71,12 +72,15 @@ async function buildErrorBook() {
     console.error('Error fetching error book from API:', err);
   }
 
-  // 2. Test series wrong answers from local AsyncStorage
+  // 2. Test series wrong answers from local AsyncStorage (per-test keys)
   try {
-    const raw = await AsyncStorage.getItem('ts_results');
-    if (raw) {
-      const tsResults = JSON.parse(raw);
-      for (const result of Object.values(tsResults)) {
+    const allKeys = await AsyncStorage.getAllKeys();
+    const tsKeys = allKeys.filter(k => k.startsWith('ts_result_'));
+    if (tsKeys.length > 0) {
+      const pairs = await AsyncStorage.multiGet(tsKeys);
+      for (const [, val] of pairs) {
+        if (!val) continue;
+        const result = JSON.parse(val);
         const { questions = [], userAnswers = {} } = result;
         for (const q of questions) {
           const ans = userAnswers[String(q.id)];
@@ -85,7 +89,7 @@ async function buildErrorBook() {
           const key = `ts_${q.id}`;
           if (seenIds.has(key)) continue;
           seenIds.add(key);
-          addQuestion(q);
+          addQuestion({ ...q, _isTS: true });
         }
       }
     }
@@ -222,8 +226,11 @@ export default function ErrorBookScreen() {
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <Icon name="arrow-back" size={22} color="#1E3A8A" />
+        </TouchableOpacity>
         <Icon name="alert-circle" size={26} color="#EF4444" />
-        <View>
+        <View style={{ flex: 1 }}>
           <Text style={styles.headerTitle}>Error Book</Text>
           <Text style={styles.headerSub}>
             {totalErrors > 0 ? `${totalErrors} questions to review` : 'All caught up!'}
@@ -266,7 +273,7 @@ export default function ErrorBookScreen() {
                   ]}
                   onPress={() => setActiveSubject(sub)}
                 >
-                  <Text style={[styles.tabLabel, isActive && { color: tabColor, fontWeight: '700' }]}>
+                  <Text style={[styles.tabLabel, isActive && { color: tabColor, fontFamily: 'Poppins-Bold' }]}>
                     {sub}
                   </Text>
                   {count > 0 && (
@@ -299,7 +306,7 @@ export default function ErrorBookScreen() {
             <FlatList
               data={Object.entries(subjectChapters)}
               keyExtractor={([ch]) => ch}
-              contentContainerStyle={styles.listContent}
+              contentContainerStyle={[styles.listContent, { paddingBottom: TAB_BAR_HEIGHT + insets.bottom }]}
               renderItem={({ item: [chapterName, topicMap] }) => (
                 <ChapterRow
                   chapterName={chapterName}
@@ -332,9 +339,12 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E5E7EB',
     gap: 12,
   },
+  backBtn: {
+    padding: 4,
+  },
   headerTitle: {
     fontSize: 20,
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     color: '#1E3A8A',
   },
   headerSub: {
@@ -355,7 +365,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 22,
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     color: '#1E3A8A',
     marginTop: 16,
     textAlign: 'center',
@@ -376,7 +386,7 @@ const styles = StyleSheet.create({
   },
   goHomeBtnText: {
     color: '#fff',
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     fontSize: 15,
   },
   tabRow: {
@@ -398,7 +408,7 @@ const styles = StyleSheet.create({
   tabLabel: {
     fontSize: 14,
     color: '#6B7280',
-    fontWeight: '500',
+    fontFamily: 'Poppins-Medium',
   },
   tabBadge: {
     minWidth: 20,
@@ -410,7 +420,7 @@ const styles = StyleSheet.create({
   },
   tabBadgeText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     color: '#fff',
   },
   summaryBanner: {
@@ -424,12 +434,11 @@ const styles = StyleSheet.create({
   },
   summaryText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: 'Poppins-SemiBold',
     flex: 1,
   },
   listContent: {
     padding: 12,
-    paddingBottom: 80,
   },
   chapterCard: {
     backgroundColor: '#fff',
@@ -461,7 +470,7 @@ const styles = StyleSheet.create({
   chapterName: {
     flex: 1,
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: 'Poppins-SemiBold',
     color: '#1F2937',
   },
   chapterRight: {
@@ -479,7 +488,7 @@ const styles = StyleSheet.create({
   },
   countBadgeText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
     color: '#fff',
   },
   practiceBtn: {
@@ -490,7 +499,7 @@ const styles = StyleSheet.create({
   },
   practiceBtnText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
   },
   topicsContainer: {
     borderTopWidth: 1,
@@ -526,7 +535,7 @@ const styles = StyleSheet.create({
   },
   topicCount: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: 'Poppins-SemiBold',
   },
   practiceBtnSmall: {
     borderWidth: 1.5,
@@ -536,6 +545,6 @@ const styles = StyleSheet.create({
   },
   practiceBtnSmallText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: 'Poppins-Bold',
   },
 });

@@ -61,10 +61,16 @@ export default function LeaderboardScreen({ navigation }) {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerContent}>
-          <Icon name="trophy" size={28} color={COLORS.indigo} />
-          <Text style={styles.headerTitle}>Leaderboard</Text>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <View style={styles.headerTop}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Icon name="arrow-back" size={22} color={COLORS.indigo} />
+          </TouchableOpacity>
+          <View style={styles.headerContent}>
+            <Icon name="trophy" size={28} color={COLORS.indigo} />
+            <Text style={styles.headerTitle}>Leaderboard</Text>
+          </View>
+          <View style={{ width: 34 }} />
         </View>
         <Text style={styles.headerSubtitle}>
           Compete with {list.length.toLocaleString()} students
@@ -131,7 +137,7 @@ export default function LeaderboardScreen({ navigation }) {
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <Icon name="information-circle" size={28} color="#2563EB" />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 16, fontWeight: "700", color: "#1E40AF" }}>
+                  <Text style={{ fontSize: 16, fontFamily: 'Poppins-Bold', color: "#1E40AF" }}>
                     You are not ranked yet
                   </Text>
                   <Text style={{ fontSize: 13, color: "#1E3A8A", marginTop: 4 }}>
@@ -183,7 +189,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.pageBg,
   },
   header: {
-    paddingTop: 16,
     paddingBottom: 20,
     paddingHorizontal: 20,
     backgroundColor: "#fff",
@@ -195,23 +200,33 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
+  headerTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 6,
+  },
+  backBtn: {
+    padding: 6,
+    width: 34,
+  },
   headerContent: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     gap: 10,
-    marginBottom: 6,
+    flex: 1,
   },
   headerTitle: {
     fontSize: 24,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     color: COLORS.indigo,
   },
   headerSubtitle: {
     fontSize: 14,
     color: COLORS.muted,
     textAlign: "center",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
   },
   scrollView: {
     flex: 1,
@@ -242,7 +257,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 17,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     color: COLORS.indigo,
   },
   showMoreButton: {
@@ -263,7 +278,7 @@ const styles = StyleSheet.create({
   },
   showMoreText: {
     color: "#fff",
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     fontSize: 16,
   },
   userRankCard: {
@@ -292,7 +307,7 @@ const styles = StyleSheet.create({
   },
   rankNumber: {
     fontSize: 16,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     color: "#37474F",
   },
   youBadge: {
@@ -305,12 +320,12 @@ const styles = StyleSheet.create({
   youText: {
     color: "#fff",
     fontSize: 10,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
   },
   userName: {
     flex: 1,
     fontSize: 18,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     color: "#263238",
   },
   pointsBadge: {
@@ -322,12 +337,12 @@ const styles = StyleSheet.create({
   },
   pointsValue: {
     fontSize: 16,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     color: "#0288D1",
   },
   pointsLabel: {
     fontSize: 10,
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
     color: "#0288D1",
   },
   rankSubtitle: {
@@ -347,7 +362,7 @@ const styles = StyleSheet.create({
   },
   improveRankBtnText: {
     color: "#fff",
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     fontSize: 14,
   },
 });

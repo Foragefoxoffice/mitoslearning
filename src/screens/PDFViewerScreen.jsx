@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         fontSize: 18,
-        fontWeight: 'bold',
+        fontFamily: 'Poppins-Bold',
         color: '#FFFFFF',
         flex: 1,
     },
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
         marginTop: 12,
         fontSize: 16,
         color: '#667eea',
-        fontWeight: '500',
+        fontFamily: 'Poppins-Medium',
     },
     errorText: {
         marginTop: 12,
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     },
     retryButtonText: {
         color: '#FFFFFF',
-        fontWeight: '600',
+        fontFamily: 'Poppins-SemiBold',
     },
 });
 

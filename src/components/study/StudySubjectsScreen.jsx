@@ -142,10 +142,10 @@ export default function StudySubjectsScreen() {
       {/* 📘 Info Box */}
       <View style={styles.infoBox}>
         <View style={styles.infoIcon}>
-          <Text style={{ color: "#fff", fontWeight: "bold" }}>i</Text>
+          <Text style={{ color: "#fff", fontFamily: 'Poppins-Bold' }}>i</Text>
         </View>
         <Text style={styles.infoText}>
-          <Text style={{ fontWeight: "700" }}>Key Info:</Text> NCERT-aligned notes with exam-focused explanations
+          <Text style={{ fontFamily: 'Poppins-Bold' }}>Key Info:</Text> NCERT-aligned notes with exam-focused explanations
         </Text>
       </View>
       {filtered.map((item) => (
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   subjectInner: { flexDirection: "row", alignItems: "center" },
-  subjectTitle: { fontSize: 18, fontWeight: "700", color: "#fff" },
+  subjectTitle: { fontSize: 18, fontFamily: 'Poppins-Bold', color: "#fff" },
   subjectSub: { marginTop: 4, color: "#fff" },
   subjectImg: { width: 60, height: 60, marginLeft: 12 },
   subjectBtn: {
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 2,
   },
-  subjectBtnText: { fontWeight: "700" },
+  subjectBtnText: { fontFamily: 'Poppins-Bold' },
   infoBox: {
     flexDirection: "row",
     alignItems: "center",

@@ -8,6 +8,7 @@ import {
   Alert,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Icon from "react-native-vector-icons/Ionicons";
 import { fetchTopicsWithPDF } from "../../utils/api";
 import { useSubscription } from "../../contexts/SubscriptionContext";
@@ -41,6 +42,7 @@ const generateSmoothColor = () => {
 
 export default function StudyTopicsScreen({ onBack }) {
   const nav = useNavigation();
+  const insets = useSafeAreaInsets();
   const { studyData } = useStudy(); // ✅
   const { chapterId, chapterName } = studyData;
 
@@ -197,14 +199,14 @@ export default function StudyTopicsScreen({ onBack }) {
   return (
     <View style={{ flex: 1, backgroundColor: "#F1F8FF" }}>
       {/* Custom Header */}
-      <View style={styles.headerRow}>
+      <View style={[styles.headerRow, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={onBack} style={styles.backBtn}>
           <Icon name="arrow-back" size={24} color="#333" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{chapterName || "Topics"}</Text>
       </View>
 
-      <View style={styles.listPad}>
+      <View style={[styles.listPad, { paddingBottom: insets.bottom + 20 }]}>
         {ordered.map((item, index) => (
           <React.Fragment key={item.id}>
             {renderItem({ item, index })}
@@ -237,12 +239,12 @@ const styles = StyleSheet.create({
 
   header: {
     fontSize: 20,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     color: "#000",
     marginBottom: 12,
   },
 
-  listPad: { paddingBottom: 60, paddingTop: 10 },
+  listPad: { paddingTop: 10 },
 
   card: {
     borderRadius: 22,
@@ -256,8 +258,8 @@ const styles = StyleSheet.create({
 
   cardContent: {},
 
-  title: { fontSize: 18, fontWeight: "800" },
-  sub: { marginTop: 6, fontSize: 14, fontWeight: "500" },
+  title: { fontSize: 18, fontFamily: 'Poppins-ExtraBold' },
+  sub: { marginTop: 6, fontSize: 14, fontFamily: 'Poppins-Medium' },
 
   startBtn: {
     backgroundColor: "#fff",
@@ -268,7 +270,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
 
-  startBtnTxt: { fontWeight: "800", fontSize: 14, color: "#000" },
+  startBtnTxt: { fontFamily: 'Poppins-ExtraBold', fontSize: 14, color: "#000" },
 
   btnLocked: {
     backgroundColor: "rgba(255,255,255,0.4)",
@@ -294,7 +296,7 @@ const styles = StyleSheet.create({
 
   toastText: {
     color: "#fff",
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
   },
 
   cardLocked: {
@@ -309,7 +311,7 @@ const styles = StyleSheet.create({
 
   sectionHeaderText: {
     fontSize: 14,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#6B7280",
     textTransform: "uppercase",
     letterSpacing: 0.5,
@@ -318,9 +320,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 16,
-    paddingTop: 8,
     paddingHorizontal: 4,
   },
   backBtn: { marginRight: 12 },
-  headerTitle: { fontSize: 20, fontWeight: "700", color: "#1F2937" },
+  headerTitle: { fontSize: 20, fontFamily: 'Poppins-Bold', color: "#1F2937" },
 });

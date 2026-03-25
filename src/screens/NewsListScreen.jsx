@@ -165,7 +165,7 @@ export default function NewsListScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { padding: 16, backgroundColor: "#F3F8FF" },
-  header: { fontSize: 26, fontWeight: "800", color: "#35095E", marginBottom: 20 },
+  header: { fontSize: 26, fontFamily: 'Poppins-ExtraBold', color: "#35095E", marginBottom: 20 },
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -181,10 +181,10 @@ const styles = StyleSheet.create({
   },
   image: { width: "100%", height: 120, backgroundColor: "#ddd" },
   cardBody: { padding: 10 },
-  title: { fontSize: 15, fontWeight: "700", color: "#35095E" },
+  title: { fontSize: 15, fontFamily: 'Poppins-Bold', color: "#35095E" },
   date: { color: "#6b7280", fontSize: 11, marginVertical: 4 },
   excerpt: { color: "#475569", fontSize: 12 },
-  readMore: { marginTop: 8, color: "#35095E", fontWeight: "600" },
+  readMore: { marginTop: 8, color: "#35095E", fontFamily: 'Poppins-SemiBold' },
   pagination: {
     marginVertical: 20,
     flexDirection: "row",
@@ -198,9 +198,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#35095E",
     borderRadius: 10,
   },
-  pageText: { color: "white", fontWeight: "600" },
+  pageText: { color: "white", fontFamily: 'Poppins-SemiBold' },
   disabled: { opacity: 0.4 },
-  pageIndicator: { fontSize: 16, fontWeight: "700", color: "#333" },
+  pageIndicator: { fontSize: 16, fontFamily: 'Poppins-Bold', color: "#333" },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
   error: { color: "red", fontSize: 16 },
   retry: {

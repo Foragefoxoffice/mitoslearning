@@ -114,6 +114,15 @@ export default function TestResults({
 
   return (
     <View style={styles.mainContainer}>
+      {/* Back header */}
+      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+        <TouchableOpacity onPress={onGoBack} style={styles.backArrowBtn}>
+          <Icon name="arrow-back" size={22} color="#fff" />
+        </TouchableOpacity>
+        <Text style={styles.topBarTitle}>Results</Text>
+        <View style={{ width: 36 }} />
+      </View>
+
       {/* ================= MAIN SCROLL ================= */}
 
       <ScrollView
@@ -385,6 +394,24 @@ const styles = StyleSheet.create({
     backgroundColor: "#F3F4F6",
   },
 
+  topBar: {
+    backgroundColor: "#693f86",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+  },
+  backArrowBtn: {
+    padding: 6,
+    width: 36,
+  },
+  topBarTitle: {
+    fontSize: 18,
+    fontFamily: 'Poppins-Bold',
+    color: "#fff",
+  },
+
   container: {
     padding: 20,
   },
@@ -392,12 +419,12 @@ const styles = StyleSheet.create({
   headerSection: {
     alignItems: "center",
     marginBottom: 24,
-    paddingTop: 24,
+    paddingTop: 12,
   },
 
   heading: {
     fontSize: 24,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     color: "#111827",
   },
 
@@ -435,12 +462,12 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: 12,
     color: "#6B7280",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
   },
 
   statValue: {
     fontSize: 20,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     color: "#111827",
   },
 
@@ -469,7 +496,8 @@ const styles = StyleSheet.create({
 
   improveTitle: {
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
+    color: "#374151",
   },
 
   improveSub: {
@@ -488,12 +516,12 @@ const styles = StyleSheet.create({
 
   improveBtnText: {
     color: "#fff",
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
   },
 
   sectionTitle: {
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     marginBottom: 12,
     color: "#374151",
   },
@@ -517,13 +545,13 @@ const styles = StyleSheet.create({
 
   subjectText: {
     color: "#fff",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
   },
 
   subjectMarks: {
     color: "#fff",
     fontSize: 22,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
   },
 
   subjectLabel: {
@@ -548,13 +576,13 @@ const styles = StyleSheet.create({
 
   gridValue: {
     fontSize: 22,
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     color: "#111827",
   },
 
   gridLabel: {
     fontSize: 12,
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
   },
 
   actionSection: {
@@ -582,12 +610,12 @@ const styles = StyleSheet.create({
 
   primaryText: {
     color: "#fff",
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
   },
 
   outlineText: {
     color: "#4F46E5",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
   },
 
   backBtn: {
@@ -597,7 +625,7 @@ const styles = StyleSheet.create({
 
   backText: {
     color: "#6B7280",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
   },
 
   modalOverlay: {
@@ -624,7 +652,7 @@ const styles = StyleSheet.create({
 
   modalTitle: {
     fontSize: 18,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
   },
 
   typeCard: {
@@ -645,7 +673,7 @@ const styles = StyleSheet.create({
   },
 
   typeName: {
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#111827",
     fontSize: 15,
     flex: 1,
@@ -661,7 +689,7 @@ const styles = StyleSheet.create({
   totalBadgeText: {
     color: "#3B82F6",
     fontSize: 10,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
   },
 
   /* Table Styles */
@@ -690,14 +718,14 @@ const styles = StyleSheet.create({
   thText: {
     fontSize: 11,
     color: "#9CA3AF",
-    fontWeight: "600",
+    fontFamily: 'Poppins-SemiBold',
     textTransform: "uppercase",
   },
 
   tdText: {
     fontSize: 13,
     color: "#4B5563",
-    fontWeight: "500",
+    fontFamily: 'Poppins-Medium',
   },
 
   statBadgeGreen: {
@@ -720,7 +748,7 @@ const styles = StyleSheet.create({
 
   statBadgeText: {
     fontSize: 12,
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     color: "#1F2937",
   },
 });

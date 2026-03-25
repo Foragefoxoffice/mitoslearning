@@ -310,13 +310,13 @@ const styles = StyleSheet.create({
   },
   container: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "space-between",
     paddingTop: SPACING.sm,
   },
   leftSection: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     flex: 1,
     marginRight: SPACING.sm,
   },
@@ -328,6 +328,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.sm,
+    paddingTop: 2,
   },
   avatarContainer: {
     width: 40,
@@ -351,7 +352,7 @@ const styles = StyleSheet.create({
   },
   userName: {
     fontSize: FONTS.sizes.lg,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     color: COLORS.text.primary,
   },
   statusBadge: {
@@ -377,7 +378,7 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 10,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
   },
   trialText: {
     color: "#065F46",
@@ -403,7 +404,7 @@ const styles = StyleSheet.create({
   upgradeText: {
     color: COLORS.text.light,
     fontSize: 13,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
   },
   trialUpgradeText: {
     color: COLORS.text.light,
@@ -432,7 +433,7 @@ const styles = StyleSheet.create({
   badgeText: {
     color: COLORS.text.light,
     fontSize: 10,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
   },
   // Modal Styles
   modalOverlay: {
@@ -457,7 +458,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 22,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     color: COLORS.text.primary,
   },
   modalSubtitle: {
@@ -496,12 +497,12 @@ const styles = StyleSheet.create({
   },
   trialBadgeCardText: {
     fontSize: 10,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     color: COLORS.text.light,
   },
   trialPriceText: {
     fontSize: FONTS.sizes.lg,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     color: "#10B981",
   },
   popularBadge: {
@@ -515,7 +516,7 @@ const styles = StyleSheet.create({
   },
   popularBadgeText: {
     fontSize: 10,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     color: COLORS.text.light,
   },
   planInfo: {
@@ -523,7 +524,7 @@ const styles = StyleSheet.create({
   },
   planName: {
     fontSize: FONTS.sizes.md,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     color: COLORS.text.primary,
     marginBottom: 4,
   },
@@ -540,13 +541,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#EF4444',
     textDecorationLine: 'line-through',
-    fontWeight: '600',
+    fontFamily: 'Poppins-SemiBold',
     marginBottom: -2,
     textAlign: 'right',
   },
   planPrice: {
     fontSize: FONTS.sizes.lg,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     color: "#667eea",
   },
   modalCloseButton: {
@@ -557,6 +558,6 @@ const styles = StyleSheet.create({
   modalCloseText: {
     fontSize: FONTS.sizes.sm,
     color: COLORS.text.secondary,
-    fontWeight: FONTS.weights.semibold,
+    fontFamily: 'Poppins-SemiBold',
   },
 });

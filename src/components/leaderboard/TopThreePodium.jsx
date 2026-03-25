@@ -132,12 +132,12 @@ const styles = StyleSheet.create({
   rankText: {
     color: "#fff",
     fontSize: 12,
-    fontWeight: "900",
+    fontFamily: 'Poppins-ExtraBold',
   },
   name: {
     fontSize: 14,
     color: "#111827",
-    fontWeight: "700",
+    fontFamily: 'Poppins-Bold',
     marginBottom: 4,
     textAlign: "center",
   },
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   score: {
-    fontWeight: "800",
+    fontFamily: 'Poppins-ExtraBold',
     fontSize: 14,
   },
   block: {

@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   subjectTitle: {
     color: COLORS.text.light,
     fontSize: FONTS.sizes.lg,
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     marginBottom: 6,
   },
   chapterCount: {
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
     ...SHADOWS.sm,
   },
   buttonText: {
-    fontWeight: FONTS.weights.bold,
+    fontFamily: 'Poppins-Bold',
     fontSize: FONTS.sizes.sm,
   },
 });
