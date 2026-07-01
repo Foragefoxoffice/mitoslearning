@@ -17,26 +17,11 @@ import { fetchErrorBook, rebuildErrorBook } from '../utils/api';
 import { TAB_BAR_HEIGHT } from '../constants/theme';
 
 const SUBJECTS = ['Physics', 'Chemistry', 'Biology'];
-const SUBJECT_COLORS = {
-  Physics: '#818CF8',
-  Chemistry: '#FBBF24',
-  Biology: '#34D399',
-};
 
-const SUBJECT_BG = {
-  Physics: '#EEF2FF',
-  Chemistry: '#FFFBEB',
-  Biology: '#ECFDF5',
-};
-
-// Darker shade of each subject color, used only where white text sits on a
-// solid badge — the base SUBJECT_COLORS are too light for white text to
-// meet contrast guidelines there.
-const SUBJECT_BADGE = {
-  Physics: '#4F46E5',
-  Chemistry: '#B45309',
-  Biology: '#047857',
-};
+// Single app-wide theme color (matches PRIMARY used across the rest of the
+// app, e.g. TestSeriesUpsellScreen) instead of a different accent per subject.
+const THEME_COLOR = '#693f86';
+const THEME_BG = '#F5F0FA';
 
 function normalizeSubject(raw = '') {
   const s = String(raw).toLowerCase();
@@ -235,9 +220,9 @@ export default function ErrorBookScreen() {
     startPractice(questions, `${topicName} — Error Practice`);
   };
 
-  const color = SUBJECT_COLORS[activeSubject];
-  const bgColor = SUBJECT_BG[activeSubject];
-  const badgeColor = SUBJECT_BADGE[activeSubject];
+  const color = THEME_COLOR;
+  const bgColor = THEME_BG;
+  const badgeColor = THEME_COLOR;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -280,22 +265,20 @@ export default function ErrorBookScreen() {
               const count = Object.values(subChapters).reduce((s, topics) =>
                 s + Object.values(topics).reduce((t, qs) => t + qs.length, 0), 0);
               const isActive = sub === activeSubject;
-              const tabColor = SUBJECT_COLORS[sub];
-              const tabBadgeColor = SUBJECT_BADGE[sub];
               return (
                 <TouchableOpacity
                   key={sub}
                   style={[
                     styles.tab,
-                    isActive && { borderBottomColor: tabColor, borderBottomWidth: 3 },
+                    isActive && { borderBottomColor: THEME_COLOR, borderBottomWidth: 3 },
                   ]}
                   onPress={() => setActiveSubject(sub)}
                 >
-                  <Text style={[styles.tabLabel, isActive && { color: tabColor, fontFamily: 'Poppins-Bold' }]}>
+                  <Text style={[styles.tabLabel, isActive && { color: THEME_COLOR, fontFamily: 'Poppins-Bold' }]}>
                     {sub}
                   </Text>
                   {count > 0 && (
-                    <View style={[styles.tabBadge, { backgroundColor: isActive ? tabBadgeColor : '#6B7280' }]}>
+                    <View style={[styles.tabBadge, { backgroundColor: isActive ? THEME_COLOR : '#6B7280' }]}>
                       <Text style={styles.tabBadgeText}>{count}</Text>
                     </View>
                   )}
