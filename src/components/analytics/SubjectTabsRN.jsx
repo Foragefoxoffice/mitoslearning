@@ -111,7 +111,7 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
           style={[styles.switchBtn, activeMode === "type" && styles.switchBtnActive]}
         >
           <Text style={[styles.switchTxt, activeMode === "type" && styles.switchTxtActive]}>
-            Weak Question Types
+            Weak Types
           </Text>
         </TouchableOpacity>
 
@@ -249,7 +249,10 @@ const styles = StyleSheet.create({
   switchRow: {
     flexDirection: "row",
     marginBottom: 12,
-    gap: 10,
+    gap: 6,
+    backgroundColor: "#f1f5f9",
+    borderRadius: 10,
+    padding: 4,
   },
   infoContainer: {
     flexDirection: 'row',
@@ -268,12 +271,11 @@ const styles = StyleSheet.create({
   },
   switchBtn: {
     flex: 1,
-    paddingVertical: 10,
-    backgroundColor: "#f1f5f9",
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    paddingVertical: 8,
+    backgroundColor: "transparent",
+    borderRadius: 8,
     alignItems: "center",
+    justifyContent: "center",
   },
 
   switchBtnActive: {
@@ -281,9 +283,9 @@ const styles = StyleSheet.create({
   },
 
   switchTxt: {
-    color: COLORS.title,
+    color: COLORS.muted,
     fontFamily: 'Poppins-Bold',
-    fontSize: 13,
+    fontSize: 12,
     textAlign: 'center',
   },
 
