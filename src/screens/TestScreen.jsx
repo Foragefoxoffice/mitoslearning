@@ -101,8 +101,10 @@ export default function TestScreen() {
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (e) => {
 
-      // ✅ Allow free exit after submission
-      if (viewAnswersMode || showResults) {
+      // ✅ Allow free exit after submission, or when there's nothing to lose
+      // yet (still loading, or the load never succeeded — e.g. a network
+      // error) — nothing has actually started, so no need to confirm.
+      if (viewAnswersMode || showResults || loading || loadFailed || questions.length === 0) {
         return;
       }
 
@@ -123,7 +125,7 @@ export default function TestScreen() {
     });
 
     return unsubscribe;
-  }, [navigation, viewAnswersMode, showResults]);
+  }, [navigation, viewAnswersMode, showResults, loading, loadFailed, questions.length]);
 
 
   useEffect(() => {
