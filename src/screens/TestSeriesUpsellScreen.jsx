@@ -803,10 +803,10 @@ const styles = StyleSheet.create({
   selectionText: { flex: 1, fontSize: 13, fontFamily: 'Poppins-SemiBold', color: '#15803D' },
   payBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, backgroundColor: PRIMARY, paddingVertical: 16, borderRadius: 14,
+    gap: 8, backgroundColor: PRIMARY, paddingVertical: 16, paddingHorizontal: 16, borderRadius: 14,
   },
   payBtnDisabled: { opacity: 0.6 },
-  payBtnText: { fontSize: 16, fontFamily: 'Poppins-Bold', color: '#fff' },
+  payBtnText: { fontSize: 16, fontFamily: 'Poppins-Bold', color: '#fff', flexShrink: 1, textAlign: 'center' },
   skipHint: { textAlign: 'center', fontSize: 11, color: '#9CA3AF', fontFamily: 'Poppins-Regular' },
   policyRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   policyText: { flex: 1, fontSize: 13, color: '#374151', fontFamily: 'Poppins-Regular' },

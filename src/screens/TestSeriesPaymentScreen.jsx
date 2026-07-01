@@ -1,7 +1,8 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import {
   View, Text, TouchableOpacity, ActivityIndicator,
-  StyleSheet, Alert, StatusBar, TextInput, ScrollView, KeyboardAvoidingView, Platform,
+  StyleSheet, Alert, StatusBar, TextInput, ScrollView, KeyboardAvoidingView, Platform, SafeAreaView,
+  Image, Dimensions,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,14 +15,16 @@ import {
   verifyBundlePayment,
 } from '../utils/api';
 import { useSubscription } from '../contexts/SubscriptionContext';
+import { IMAGE_BASE_URL } from '../config';
 
 const PRIMARY = '#693f86';
+const SCREEN_WIDTH = Dimensions.get('window').width;
 
 export default function TestSeriesPaymentScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const insets = useSafeAreaInsets();
-  const { checkStatus } = useSubscription();
+  const { checkStatus, isPremium } = useSubscription();
   const {
     packageId, packageTitle, price, mrp,
     physicalPrice, physicalMrp,
@@ -29,6 +32,8 @@ export default function TestSeriesPaymentScreen() {
     onSuccess, isBundle,
     features: routeFeatures,
     paymentSubtitle: routePaymentSubtitle,
+    remainingPackages,
+    bannerImages: routeBannerImages,
   } = route.params;
 
   const FALLBACK_FEATURES = [
@@ -95,7 +100,8 @@ export default function TestSeriesPaymentScreen() {
         : await createTestSeriesOrder(packageId, purchaseType);
       setOrderData(data);
     } catch (err) {
-      setError('Failed to create order. Please try again.');
+      const msg = err?.response?.data?.message || 'Failed to create order. Please try again.';
+      setError(msg);
       setStep(purchaseType === 'PHYSICAL' ? 'address' : 'confirm');
     }
   };
@@ -185,7 +191,7 @@ export default function TestSeriesPaymentScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <StatusBar barStyle="dark-content" backgroundColor="#fff" />
-        <View style={styles.successContainer}>
+        <ScrollView contentContainerStyle={styles.successContainer} showsVerticalScrollIndicator={false}>
           <View style={styles.successIcon}>
             <Icon name="checkmark-circle" size={80} color="#16A34A" />
           </View>
@@ -193,12 +199,12 @@ export default function TestSeriesPaymentScreen() {
           {purchaseType === 'PHYSICAL' ? (
             <View style={styles.premiumBadge}>
               <Icon name="cube" size={14} color="#D97706" />
-              <Text style={[styles.premiumBadgeText, { color: '#92400E' }]}>Physical + E-Test Purchased</Text>
+              <Text style={[styles.premiumBadgeText, { color: '#92400E' }]}>Physical + Online Test Purchased</Text>
             </View>
           ) : (
             <View style={styles.premiumBadge}>
               <Icon name="phone-portrait" size={14} color="#7C3AED" />
-              <Text style={styles.premiumBadgeText}>E-Test Series Purchased</Text>
+              <Text style={styles.premiumBadgeText}>Online Test Series Purchased</Text>
             </View>
           )}
           <Text style={styles.successSub}>
@@ -212,23 +218,77 @@ export default function TestSeriesPaymentScreen() {
               <Text style={styles.shippingNoteText}>Your physical study material will be shipped to your address.</Text>
             </View>
           )}
-          <TouchableOpacity
-            style={styles.successBtn}
-            onPress={() => {
-              if (isBundle) {
-                navigation.navigate('TestSeriesPackages');
-              } else {
-                navigation.navigate('TestSeriesTests', { packageId, packageTitle });
-              }
-            }}
-          >
-            <Icon name="play-circle" size={18} color="#fff" />
-            <Text style={styles.successBtnText}>Start Tests</Text>
-          </TouchableOpacity>
+          {remainingPackages && remainingPackages.length > 0 ? (
+            <TouchableOpacity
+              style={styles.successBtn}
+              onPress={() => {
+                const [next, ...rest] = remainingPackages;
+                navigation.replace('TestSeriesPayment', {
+                  packageId: next.id,
+                  packageTitle: next.title,
+                  price: next.price,
+                  mrp: next.mrp,
+                  physicalPrice: next.physicalPrice,
+                  physicalMrp: next.physicalMrp,
+                  isPurchased: false,
+                  isPhysicalPurchased: false,
+                  features: next.features || null,
+                  paymentSubtitle: next.paymentSubtitle || null,
+                  remainingPackages: rest,
+                });
+              }}
+            >
+              <Icon name="arrow-forward-circle" size={18} color="#fff" />
+              <Text style={styles.successBtnText}>
+                Next: {remainingPackages[0].title}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.successBtn}
+              onPress={() => {
+                if (isBundle) {
+                  navigation.navigate('TestSeriesPackages');
+                } else {
+                  navigation.navigate('TestSeriesTests', { packageId, packageTitle });
+                }
+              }}
+            >
+              <Icon name="play-circle" size={18} color="#fff" />
+              <Text style={styles.successBtnText}>Start Tests</Text>
+            </TouchableOpacity>
+          )}
+          {!isPremium && (
+            <View style={styles.upsellCard}>
+              <View style={styles.upsellTopRow}>
+                <Icon name="star" size={18} color="#FBBF24" />
+                <Text style={styles.upsellTitle}>Want the full MITOS experience?</Text>
+              </View>
+              <Text style={styles.upsellSub}>
+                Premium unlocks NCERT study materials, personalized improvement plans, score predictor, and more — everything beyond test series.
+              </Text>
+              <View style={styles.upsellFeatures}>
+                {['📚 NCERT at Fingertips', '🎯 Personalized Study Plan', '📈 Score Predictor', '🔖 Revision Tools'].map((f) => (
+                  <View key={f} style={styles.upsellFeatureRow}>
+                    <Text style={styles.upsellFeatureText}>{f}</Text>
+                  </View>
+                ))}
+              </View>
+              <TouchableOpacity
+                style={styles.upsellBtn}
+                onPress={() => navigation.navigate('Subscription')}
+                activeOpacity={0.85}
+              >
+                <Icon name="star-outline" size={16} color="#fff" />
+                <Text style={styles.upsellBtnText}>Explore Premium</Text>
+                <Icon name="arrow-forward" size={16} color="#fff" />
+              </TouchableOpacity>
+            </View>
+          )}
           <TouchableOpacity style={styles.backLink} onPress={() => navigation.goBack()}>
             <Text style={styles.backLinkText}>Back to Packages</Text>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
       </View>
     );
   }
@@ -340,7 +400,7 @@ export default function TestSeriesPaymentScreen() {
 
           <TouchableOpacity style={styles.payBtn} onPress={() => handleStartPayment()} activeOpacity={0.85}>
             <Icon name="card" size={20} color="#fff" />
-            <Text style={styles.payBtnText}>Pay ₹{selectedPrice} via Razorpay</Text>
+            <Text style={styles.payBtnText}>Unlock ₹{selectedPrice}</Text>
           </TouchableOpacity>
 
           <View style={styles.secureRow}>
@@ -364,7 +424,12 @@ export default function TestSeriesPaymentScreen() {
         <Text style={styles.headerTitle}>Purchase Test Series</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Banner images */}
+        {routeBannerImages && routeBannerImages.length > 0 && (
+          <BannerCarouselSection banners={routeBannerImages} />
+        )}
+
         <View style={styles.packageCard}>
           <View style={styles.packageIconBox}>
             <Icon name="document-text" size={32} color={PRIMARY} />
@@ -378,7 +443,7 @@ export default function TestSeriesPaymentScreen() {
           <View style={styles.typeSection}>
             <Text style={styles.typeSectionTitle}>Choose your format</Text>
             <View style={styles.typeOptions}>
-              {/* E-Test option — hide if already purchased */}
+              {/* Online Test option — hide if already purchased */}
               {!isPurchased && (
                 <TouchableOpacity
                   style={[styles.typeOption, purchaseType === 'ETEST' && styles.typeOptionSelected]}
@@ -387,7 +452,7 @@ export default function TestSeriesPaymentScreen() {
                 >
                   <View style={styles.typeOptionHeader}>
                     <Icon name="phone-portrait-outline" size={20} color={purchaseType === 'ETEST' ? PRIMARY : '#6B7280'} />
-                    <Text style={[styles.typeOptionTitle, purchaseType === 'ETEST' && { color: PRIMARY }]}>E-Test Series</Text>
+                    <Text style={[styles.typeOptionTitle, purchaseType === 'ETEST' && { color: PRIMARY }]}>Online Test Series</Text>
                     {purchaseType === 'ETEST' && <Icon name="checkmark-circle" size={18} color={PRIMARY} />}
                   </View>
                   <Text style={styles.typeOptionDesc}>Digital access to all mock tests & analytics</Text>
@@ -403,7 +468,7 @@ export default function TestSeriesPaymentScreen() {
                 </TouchableOpacity>
               )}
 
-              {/* Physical + E-Test option — hide if already purchased physical */}
+              {/* Physical + Online Test option — hide if already purchased physical */}
               {!isPhysicalPurchased && (
                 <TouchableOpacity
                   style={[styles.typeOption, styles.typeOptionPhysical, purchaseType === 'PHYSICAL' && styles.typeOptionPhysicalSelected]}
@@ -412,7 +477,7 @@ export default function TestSeriesPaymentScreen() {
                 >
                   <View style={styles.typeOptionHeader}>
                     <Icon name="cube-outline" size={20} color={purchaseType === 'PHYSICAL' ? '#D97706' : '#6B7280'} />
-                    <Text style={[styles.typeOptionTitle, purchaseType === 'PHYSICAL' && { color: '#92400E' }]}>Physical + E-Test</Text>
+                    <Text style={[styles.typeOptionTitle, purchaseType === 'PHYSICAL' && { color: '#92400E' }]}>Physical + Online Test</Text>
                     {purchaseType === 'PHYSICAL' && <Icon name="checkmark-circle" size={18} color="#D97706" />}
                   </View>
                   <Text style={styles.typeOptionDesc}>Printed study material + full digital access</Text>
@@ -453,22 +518,128 @@ export default function TestSeriesPaymentScreen() {
             <Text style={styles.errorText}>{error}</Text>
           </View>
         )}
+      </ScrollView>
 
+      {/* Fixed bottom pay button */}
+      <View style={[styles.fixedBottom, { paddingBottom: insets.bottom + 12 }]}>
         <TouchableOpacity style={styles.payBtn} onPress={handleProceed} activeOpacity={0.85}>
           <Icon name={purchaseType === 'PHYSICAL' ? 'cube' : 'card'} size={20} color="#fff" />
           <Text style={styles.payBtnText}>
-            {purchaseType === 'PHYSICAL' ? `Proceed · ₹${selectedPrice}` : `Pay ₹${selectedPrice} via Razorpay`}
+            {purchaseType === 'PHYSICAL' ? `Proceed · ₹${selectedPrice}` : `Unlock all tests for ₹${selectedPrice}`}
           </Text>
         </TouchableOpacity>
-
         <View style={styles.secureRow}>
           <Icon name="lock-closed-outline" size={13} color="#9CA3AF" />
           <Text style={styles.secureText}>100% secure payment powered by Razorpay</Text>
         </View>
-      </ScrollView>
+      </View>
     </View>
   );
 }
+
+const BANNER_WIDTH = SCREEN_WIDTH - 32; // 16px padding each side
+const BANNER_HEIGHT = Math.round(BANNER_WIDTH * 0.48); // ~2:1 ratio
+
+function BannerCarouselSection({ banners }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const scrollRef = useRef(null);
+
+  const validBanners = banners.filter(b => {
+    const url = typeof b === 'string' ? b : b?.imageUrl;
+    return !!url;
+  });
+
+  if (!validBanners.length) return null;
+
+  const handleScroll = useCallback((e) => {
+    const idx = Math.round(e.nativeEvent.contentOffset.x / BANNER_WIDTH);
+    setActiveIndex(idx);
+  }, []);
+
+  return (
+    <View style={bannerStyles.wrapper}>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={handleScroll}
+        snapToInterval={BANNER_WIDTH}
+        decelerationRate="fast"
+        contentContainerStyle={{ gap: 0 }}
+      >
+        {validBanners.map((b, i) => {
+          const url = typeof b === 'string' ? b : b?.imageUrl;
+          const fullUrl = url.startsWith('http') ? url : `${IMAGE_BASE_URL}${url}`;
+          return (
+            <View key={i} style={bannerStyles.slide}>
+              <Image
+                source={{ uri: fullUrl }}
+                style={bannerStyles.image}
+                resizeMode="cover"
+              />
+            </View>
+          );
+        })}
+      </ScrollView>
+
+      {validBanners.length > 1 && (
+        <View style={bannerStyles.dots}>
+          {validBanners.map((_, i) => (
+            <View
+              key={i}
+              style={[bannerStyles.dot, i === activeIndex && bannerStyles.dotActive]}
+            />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const bannerStyles = StyleSheet.create({
+  wrapper: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    borderRadius: 16,
+    overflow: 'hidden',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    backgroundColor: '#000',
+  },
+  slide: {
+    width: BANNER_WIDTH,
+    height: BANNER_HEIGHT,
+    overflow: 'hidden',
+  },
+  image: {
+    width: BANNER_WIDTH,
+    height: BANNER_HEIGHT,
+    borderRadius: 16,
+  },
+  dots: {
+    position: 'absolute',
+    bottom: 10,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.45)',
+  },
+  dotActive: {
+    width: 20,
+    backgroundColor: '#fff',
+  },
+});
 
 function Field({ label, error, multiline, ...props }) {
   return (
@@ -501,7 +672,19 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 17, fontFamily: 'Poppins-Bold', color: '#111827' },
 
-  content: { padding: 16, paddingBottom: 32 },
+  content: { padding: 16, paddingBottom: 120 },
+  fixedBottom: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+  },
 
   packageCard: {
     backgroundColor: '#fff', borderRadius: 16, padding: 20,
@@ -554,10 +737,10 @@ const styles = StyleSheet.create({
   errorText: { flex: 1, fontSize: 13, color: '#DC2626' },
 
   payBtn: {
-    backgroundColor: PRIMARY, borderRadius: 14, paddingVertical: 16,
+    backgroundColor: PRIMARY, borderRadius: 14, paddingVertical: 16, paddingHorizontal: 16,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, elevation: 3,
   },
-  payBtnText: { fontSize: 17, fontFamily: 'Poppins-ExtraBold', color: '#fff' },
+  payBtnText: { fontSize: 17, fontFamily: 'Poppins-ExtraBold', color: '#fff', flexShrink: 1, textAlign: 'center' },
   secureRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12 },
   secureText: { fontSize: 12, color: '#9CA3AF' },
 
@@ -568,7 +751,7 @@ const styles = StyleSheet.create({
   },
   webViewTitle: { flex: 1, fontSize: 16, fontFamily: 'Poppins-Bold', color: '#111827' },
 
-  successContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
+  successContainer: { alignItems: 'center', padding: 32, paddingBottom: 48 },
   successIcon: { marginBottom: 16 },
   successTitle: { fontSize: 24, fontFamily: 'Poppins-ExtraBold', color: '#111827', marginBottom: 10 },
   premiumBadge: {
@@ -589,6 +772,37 @@ const styles = StyleSheet.create({
   successBtnText: { fontSize: 16, fontFamily: 'Poppins-ExtraBold', color: '#fff' },
   backLink: { padding: 8 },
   backLinkText: { fontSize: 14, color: PRIMARY, fontFamily: 'Poppins-SemiBold' },
+
+  upsellCard: {
+    width: '100%',
+    backgroundColor: '#1C1240',
+    borderRadius: 18,
+    padding: 20,
+    marginBottom: 16,
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: '#FBBF2430',
+  },
+  upsellTopRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8,
+  },
+  upsellTitle: {
+    fontSize: 15, fontFamily: 'Poppins-ExtraBold', color: '#fff', flex: 1,
+  },
+  upsellSub: {
+    fontSize: 12, color: 'rgba(255,255,255,0.65)', lineHeight: 18, marginBottom: 14,
+  },
+  upsellFeatures: { gap: 6, marginBottom: 16 },
+  upsellFeatureRow: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7,
+  },
+  upsellFeatureText: { fontSize: 13, color: '#fff', fontFamily: 'Poppins-SemiBold' },
+  upsellBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    backgroundColor: '#FBBF24', borderRadius: 12, paddingVertical: 13,
+  },
+  upsellBtnText: { fontSize: 15, fontFamily: 'Poppins-ExtraBold', color: '#1C1240' },
 
   verifyingText: { fontSize: 18, fontFamily: 'Poppins-Bold', color: '#111827' },
   verifyingSubText: { fontSize: 13, color: '#6B7280' },
