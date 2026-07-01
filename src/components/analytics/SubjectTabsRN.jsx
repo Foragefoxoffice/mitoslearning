@@ -5,6 +5,7 @@ import { useNavigation } from "@react-navigation/native";
 import { usePractice } from "../../contexts/PracticeContext";
 import { useSubscription } from "../../contexts/SubscriptionContext";
 import PremiumModal from "../../components/PremiumModal";
+import { groupForRN, buildPracticePayload } from "./subjectTabsHelpers";
 
 const COLORS = {
   blue: "#017ACC",
@@ -14,92 +15,6 @@ const COLORS = {
   muted: "#6b7280",
   title: "#0f172a",
 };
-
-const safeParse = (v) => {
-  try {
-    return v ? JSON.parse(v) : {};
-  } catch {
-    return {};
-  }
-};
-
-function groupForRN(results) {
-  const byMonth = new Map();
-
-  results.forEach((t) => {
-    if (!t?.createdAt) return;
-
-    const monthKey = new Date(t.createdAt).toISOString().slice(0, 7);
-    const monthLabel = new Date(t.createdAt).toLocaleString("en", { month: "long", year: "numeric" });
-
-    if (!byMonth.has(monthKey))
-      byMonth.set(monthKey, {
-        monthKey,
-        monthLabel,
-        resultsByType: {},
-        resultsByChapter: {},
-        resultsBySubject: safeParse(t.resultsBySubject),
-      });
-
-    const bucket = byMonth.get(monthKey);
-    const rbt = safeParse(t.resultsByType);
-    const rbc = safeParse(t.resultsByChapter);
-
-    // WRONG BY TYPE
-    Object.entries(rbt).forEach(([typeId, d]) => {
-      const typeName = d.typeName || `Type ${typeId}`;
-      if (!bucket.resultsByType[typeName]) {
-        bucket.resultsByType[typeName] = { typeId, attempted: 0, correct: 0, wrong: 0, subjects: {} };
-      }
-      bucket.resultsByType[typeName].attempted += d.attempted || 0;
-      bucket.resultsByType[typeName].correct += d.correct || 0;
-      bucket.resultsByType[typeName].wrong += d.wrong || 0;
-
-      Object.entries(d.subjects || {}).forEach(([subj, sm]) => {
-        if (!bucket.resultsByType[typeName].subjects[subj]) {
-          bucket.resultsByType[typeName].subjects[subj] = { subjectId: sm.subjectId, attempted: 0, correct: 0, wrong: 0 };
-        }
-        bucket.resultsByType[typeName].subjects[subj].attempted += sm.attempted || 0;
-        bucket.resultsByType[typeName].subjects[subj].correct += sm.correct || 0;
-        bucket.resultsByType[typeName].subjects[subj].wrong += sm.wrong || 0;
-      });
-    });
-
-    // WRONG BY CHAPTER
-    Object.entries(rbc).forEach(([chapterId, d]) => {
-      const chapterName = d.chapterName || chapterId;
-      if (!bucket.resultsByChapter[chapterName]) {
-        bucket.resultsByChapter[chapterName] = {
-          chapterId,
-          attempted: 0,
-          correct: 0,
-          wrong: 0,
-          subjects: {},
-        };
-      }
-      bucket.resultsByChapter[chapterName].attempted += d.attempted || 0;
-      bucket.resultsByChapter[chapterName].correct += d.correct || 0;
-      bucket.resultsByChapter[chapterName].wrong += d.wrong || 0;
-
-      const subj = d.subject || "Unknown";
-      if (!bucket.resultsByChapter[chapterName].subjects[subj]) {
-        bucket.resultsByChapter[chapterName].subjects[subj] = {
-          subjectId: d.subjectId,
-          attempted: 0,
-          correct: 0,
-          wrong: 0,
-        };
-      }
-      bucket.resultsByChapter[chapterName].subjects[subj].attempted += d.attempted || 0;
-      bucket.resultsByChapter[chapterName].subjects[subj].correct += d.correct || 0;
-      bucket.resultsByChapter[chapterName].subjects[subj].wrong += d.wrong || 0;
-    });
-  });
-
-  const months = Array.from(byMonth.keys()).sort((a, b) => new Date(b) - new Date(a));
-  // Return all data map to allow selection
-  return byMonth;
-}
 
 export default function SubjectTabsRN({ results = [], selectedMonth }) {
   const navigation = useNavigation();
@@ -131,7 +46,9 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
   if (!data) return null;
 
   const section =
-    activeMode === "chapter" ? data.resultsByChapter : data.resultsByType;
+    activeMode === "chapter" ? data.resultsByChapter :
+    activeMode === "type" ? data.resultsByType :
+    data.resultsByTopic;
 
   const subjectKeys = useMemo(() => {
     const set = new Set();
@@ -165,23 +82,7 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
       return;
     }
 
-    if (activeMode === "chapter") {
-      updatePracticeData({
-        chapterId: row.metrics.chapterId,
-        subjectId: row.metrics.subjects?.[activeSubjectKey]?.subjectId || null,
-        topicIds: null,
-        selectedQuestionTypes: [],
-        from: "analytics",
-      });
-    } else {
-      updatePracticeData({
-        chapterId: null,
-        subjectId: row.metrics.subjects?.[activeSubjectKey]?.subjectId || null,
-        topicIds: null,
-        selectedQuestionTypes: [row.metrics.typeId],
-        from: "analytics",
-      });
-    }
+    updatePracticeData(buildPracticePayload(activeMode, row, activeSubjectKey));
     navigation.navigate("Practice");
   };
 
@@ -213,6 +114,18 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
             Weak Question Types
           </Text>
         </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => {
+            setActiveMode("topic");
+            setVisibleCount(5);
+          }}
+          style={[styles.switchBtn, activeMode === "topic" && styles.switchBtnActive]}
+        >
+          <Text style={[styles.switchTxt, activeMode === "topic" && styles.switchTxtActive]}>
+            Weak Topics
+          </Text>
+        </TouchableOpacity>
       </View>
       <View style={styles.infoContainer}>
         <Icon name="information-circle" size={16} color={COLORS.blue} />
@@ -239,7 +152,9 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
       {/* HEADER */}
       <View style={styles.headerCard}>
         <Text style={styles.headerTitle}>
-          {activeMode === "chapter" ? "Chapters that Need Focus" : "Question Types that Need Focus"}
+          {activeMode === "chapter" ? "Chapters that Need Focus" :
+            activeMode === "type" ? "Question Types that Need Focus" :
+            "Topics that Need Focus"}
         </Text>
       </View>
 
@@ -283,7 +198,9 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
             onPress={() => practice(row)}
           >
             <Text style={styles.practiceButtonText}>
-              {activeMode === "chapter" ? "Improve this Chapter" : "Improve this Question Type"}
+              {activeMode === "chapter" ? "Improve this Chapter" :
+                activeMode === "type" ? "Improve this Question Type" :
+                "Improve this Topic"}
             </Text>
           </TouchableOpacity>
 
@@ -366,6 +283,8 @@ const styles = StyleSheet.create({
   switchTxt: {
     color: COLORS.title,
     fontFamily: 'Poppins-Bold',
+    fontSize: 13,
+    textAlign: 'center',
   },
 
   switchTxtActive: {
