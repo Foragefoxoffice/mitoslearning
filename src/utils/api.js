@@ -24,7 +24,7 @@ const API = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15000, // 15s — prevents ANR from hanging requests
 });
-const REFRESH_URL = "/auth/refresh";
+const REFRESH_URL = "/auth/refresh-token";
 
 /** =======================
  *  ASYNC STORAGE HELPERS
@@ -201,24 +201,23 @@ API.interceptors.response.use(
   async (error) => {
     const { config, response } = error;
 
-    // ✅ Handle Network Errors (No response received)
-    if (!response && error.code === "ERR_NETWORK") {
-      if (navigationRef.isReady()) {
-        navigationRef.navigate("NoApi");
+    // ✅ Handle Network Errors (No response received = truly offline)
+    if (!response) {
+      if (error.code === "ERR_NETWORK" || error.code === "ECONNABORTED") {
+        if (navigationRef.isReady()) {
+          // Reset (not navigate/push) so the screen that failed to load isn't
+          // left underneath — otherwise its own "leave page?" guard (e.g.
+          // TestScreen's beforeRemove) fires when going back from NoApiScreen,
+          // even though nothing was actually in progress to lose.
+          navigationRef.reset({ index: 0, routes: [{ name: "NoApi" }] });
+        }
       }
       return Promise.reject(error);
     }
 
-    if (!response) return Promise.reject(error);
     if (config.__isRetry) return Promise.reject(error);
 
-    // ✅ Handle 502/504 Server Errors (prevent crash)
-    if (response.status >= 500) {
-      if (navigationRef.isReady()) {
-        navigationRef.navigate("NoApi");
-      }
-      return Promise.reject(error);
-    }
+    // 500 server errors: let individual screens handle them inline, don't hijack navigation
 
     if (response.status === 401 || response.status === 403) {
       try {
@@ -433,8 +432,8 @@ export const fetchCustomTestQuestions = async (
 
 // Results / Leaderboard
 export const fetchResultByUser = (userId) => API.get(`/tests/${userId}`);
-export const fetchLeaderBoard = async () =>
-  (await API.get(`/tests/leaders`)).data;
+export const fetchLeaderBoard = async (userId) =>
+  (await API.get(`/tests/leaders${userId ? `?userId=${userId}` : ''}`)).data;
 
 export const getUserTests = async () => {
   try {
@@ -466,9 +465,26 @@ export const removeFavoriteQuestion = async (userId, questionId) =>
     })
   ).data;
 
+// TS Question Favorites
+export const checkTsFavoriteStatus = async (userId) =>
+  (await API.get(`/fav-ts-questions/${userId}`)).data;
+export const addFavoriteTsQuestion = async (userId, questionId) =>
+  (
+    await API.post("/fav-ts-questions", {
+      userId: parseInt(userId, 10),
+      questionId: parseInt(questionId, 10),
+    })
+  ).data;
+export const removeFavoriteTsQuestion = async (userId, questionId) =>
+  (
+    await API.delete("/fav-ts-questions", {
+      data: { userId: parseInt(userId, 10), questionId: parseInt(questionId, 10) },
+    })
+  ).data;
+
 // Wrong-question reports
-export const reportWrongQuestion = async (questionId, reason) =>
-  (await API.post("/wrong-reports", { questionId, reason })).data;
+export const reportWrongQuestion = async (questionId, reason, sourceType = "mock") =>
+  (await API.post("/wrong-reports", { questionId, reason, sourceType })).data;
 export const getAllWrongQuestionReports = async () =>
   (await API.get("/wrong-reports")).data;
 export const updateWrongQuestionReportStatus = async (id, status) =>
@@ -667,9 +683,10 @@ export const startFreeTrial = async () => {
 };
 
 // ⭐ Get active NEET plans (dynamic from database)
-export const getActivePlans = async (platform = 'ANDROID') => {
+export const getActivePlans = async (platform) => {
   try {
-    const { data } = await API.get(`/subscription/plans?platform=${platform}`);
+    const query = platform ? `?platform=${platform}` : '';
+    const { data } = await API.get(`/subscription/plans${query}`);
     return data;
   } catch (error) {
     console.error("Error fetching active plans:", error);
@@ -691,24 +708,67 @@ export const validateSubscription = async () => {
   }
 };
 
-// ⭐ Create Razorpay order
-export const createRazorpayOrder = async (planType) => {
+// ⭐ Create Razorpay order — backend expects { plan: "NEET_2026" }
+export const createRazorpayOrder = async (planCode, priceId) => {
   try {
-    const { data } = await API.post("/subscription/razorpay/create-order", { planType });
+    const { data } = await API.post("/subscription/razorpay/create-order", { plan: planCode, priceId });
     return data;
   } catch (error) {
-    console.error("Error creating Razorpay order:", error);
+    console.error("Error creating Razorpay order:", error.response?.data || error.message);
     throw error;
   }
 };
 
-// ⭐ Verify Razorpay payment
-export const verifyRazorpayPayment = async (paymentData) => {
+export const fetchFreeMaterialChapters = async (subjectId) => {
+  const { data } = await API.get(`/freematerials/chapters/${subjectId}`);
+  return data;
+};
+
+export const getAppSettings = async () => {
+  const { data } = await API.get("/settings");
+  return data;
+};
+
+export const validateCoupon = async (code, planCode, planPrice) => {
+  const { data } = await API.post("/coupons/validate", { code, plan: planCode, planPrice });
+  return data;
+};
+
+export const createCombinedOrder = async ({ planCode, priceId, testPackageIds, includeBundle = false, coupon }) => {
+  const { data } = await API.post("/subscription/razorpay/create-combined-order", {
+    plan: planCode,
+    priceId,
+    testPackageIds,
+    includeBundle,
+    ...(coupon ? { coupon } : {}),
+  });
+  return data;
+};
+
+export const verifyCombinedPayment = async ({ orderId, paymentId, signature, planCode, testPackageIds, includeBundle = false }) => {
+  const { data } = await API.post("/subscription/razorpay/verify-combined", {
+    orderId,
+    paymentId,
+    signature,
+    plan: planCode,
+    testPackageIds,
+    includeBundle,
+  });
+  return data;
+};
+
+// ⭐ Verify Razorpay payment — backend expects { orderId, paymentId, signature, plan }
+export const verifyRazorpayPayment = async ({ orderId, paymentId, signature, planCode }) => {
   try {
-    const { data } = await API.post("/subscription/razorpay/verify", paymentData);
+    const { data } = await API.post("/subscription/razorpay/verify", {
+      orderId,
+      paymentId,
+      signature,
+      plan: planCode,
+    });
     return data;
   } catch (error) {
-    console.error("Error verifying Razorpay payment:", error);
+    console.error("Error verifying Razorpay payment:", error.response?.data || error.message);
     throw error;
   }
 };
@@ -750,6 +810,11 @@ export const fetchBanners = async (section = 'HOME') => {
   }
 };
 
+export const fetchUpsellBanners = async (targetUser = 'ALL') => {
+  const { data } = await API.get(`/banners?section=UPSELL&targetUser=${targetUser}`);
+  return data;
+};
+
 export const fetchErrorBook = async () => {
   try {
 
@@ -760,6 +825,16 @@ export const fetchErrorBook = async () => {
   } catch (err) {
     console.error('Error fetching error book:', err);
     return [];
+  }
+};
+
+export const rebuildErrorBook = async () => {
+  try {
+    const userId = await storage.get('userId');
+    if (!userId) return;
+    await API.post(`/error-book/${userId}/rebuild`);
+  } catch (err) {
+    console.error('Error rebuilding error book:', err);
   }
 };
 
@@ -843,6 +918,11 @@ export const getUserTestResults = async () => {
 
 export const updateReattemptAnswers = async (testId, userAnswers) => {
   const { data } = await API.patch(`/test-series/results/${testId}/reattempt`, { userAnswers });
+  return data;
+};
+
+export const fetchSubscriptionFeatures = async () => {
+  const { data } = await API.get('/subscription-features/');
   return data;
 };
 
