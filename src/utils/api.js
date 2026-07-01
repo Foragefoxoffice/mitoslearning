@@ -25,6 +25,9 @@ const API = axios.create({
   timeout: 15000, // 15s — prevents ANR from hanging requests
 });
 const REFRESH_URL = "/auth/refresh-token";
+const MAX_NETWORK_RETRIES = 2;
+const NETWORK_RETRY_DELAY_MS = 1000;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** =======================
  *  ASYNC STORAGE HELPERS
@@ -204,6 +207,18 @@ API.interceptors.response.use(
     // ✅ Handle Network Errors (No response received = truly offline)
     if (!response) {
       if (error.code === "ERR_NETWORK" || error.code === "ECONNABORTED") {
+        // Most "Network Error"s are brief connectivity blips (a dropped
+        // packet, a momentary WiFi hiccup, a backend restart), not a real
+        // outage. Retry the same request a couple of times with backoff
+        // before treating it as a genuine failure — this avoids bouncing
+        // the whole app to NoApiScreen for something that would have
+        // succeeded a second later.
+        config.__networkRetryCount = config.__networkRetryCount || 0;
+        if (config && config.__networkRetryCount < MAX_NETWORK_RETRIES) {
+          config.__networkRetryCount += 1;
+          await wait(NETWORK_RETRY_DELAY_MS * config.__networkRetryCount);
+          return API(config);
+        }
         if (navigationRef.isReady()) {
           // Reset (not navigate/push) so the screen that failed to load isn't
           // left underneath — otherwise its own "leave page?" guard (e.g.
