@@ -82,6 +82,8 @@ export default function TestScreen() {
   const [isErrorPractice, setIsErrorPractice] = useState(false);
   const loadedFromSavedRef = useRef(false);
   const scrollViewRef = useRef(null); // ✅ Ref for ScrollView
+  const questionStartTimeRef = useRef(Date.now());
+  const subjectTimingRef = useRef({});
 
   // ✅ Load logged-in user ID
   useEffect(() => {
@@ -300,9 +302,17 @@ export default function TestScreen() {
         }
         setTimeLeft(formatted.length * 60);
         setVisited({ [formatted[0].id]: true });
+        questionStartTimeRef.current = Date.now();
+        subjectTimingRef.current = {};
       } catch (err) {
         console.error('❌ Load error:', err);
-        Alert.alert('Error', 'Failed to load questions.');
+        // Genuine network errors are already handled globally (the axios
+        // interceptor redirects to NoApiScreen) — showing this alert too
+        // stacks a redundant blocking dialog on top of that screen.
+        const handledGlobally = !err.response && (err.code === 'ERR_NETWORK' || err.code === 'ECONNABORTED');
+        if (!handledGlobally) {
+          Alert.alert('Error', 'Failed to load questions.');
+        }
       } finally {
         setLoading(false);
       }
@@ -368,6 +378,7 @@ export default function TestScreen() {
 
   /* --------------------------- NAVIGATION --------------------------- */
   const handleNext = () => {
+    recordCurrentQuestionTime();
     // 1. Normal next question in current list
     if (currentIndex < filteredQuestions.length - 1) {
       const next = currentIndex + 1;
@@ -394,6 +405,7 @@ export default function TestScreen() {
               onPress: () => {
                 setActiveSubject(null); // Switch to All Subjects
                 setCurrentIndex(0);
+                questionStartTimeRef.current = Date.now();
               }
             }
           ]
@@ -415,6 +427,7 @@ export default function TestScreen() {
               onPress: () => {
                 setActiveSubject(nextSubject);
                 setCurrentIndex(0);
+                questionStartTimeRef.current = Date.now();
               }
             }
           ]
@@ -424,6 +437,7 @@ export default function TestScreen() {
   };
 
   const handlePrevious = () => {
+    recordCurrentQuestionTime();
     if (currentIndex > 0) {
       const prev = currentIndex - 1;
       setCurrentIndex(prev);
@@ -434,6 +448,7 @@ export default function TestScreen() {
   };
 
   const handleJumpTo = index => {
+    recordCurrentQuestionTime();
     if (index >= 0 && index < filteredQuestions.length) {
       setCurrentIndex(index);
       setVisited(p => ({ ...p, [filteredQuestions[index].id]: true }));
@@ -476,6 +491,26 @@ export default function TestScreen() {
       console.error('Favorite toggle failed:', error);
       Alert.alert('Error', 'Unable to update favorite status.');
     }
+  };
+
+  const recordCurrentQuestionTime = () => {
+    const q = filteredQuestions[currentIndex];
+    if (!q?.subjectId) return;
+    const elapsed = Math.round((Date.now() - questionStartTimeRef.current) / 1000);
+    subjectTimingRef.current[q.subjectId] = (subjectTimingRef.current[q.subjectId] || 0) + elapsed;
+    questionStartTimeRef.current = Date.now();
+  };
+
+  const formatSeconds = (s) => {
+    if (!s || s < 60) return '< 1m';
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    if (m >= 60) {
+      const h = Math.floor(m / 60);
+      const mins = m % 60;
+      return mins > 0 ? `${h}h ${mins}m` : `${h}h`;
+    }
+    return sec > 0 ? `${m}m ${sec}s` : `${m}m`;
   };
 
   /* --------------------------- FINISH TEST --------------------------- */
@@ -547,6 +582,20 @@ export default function TestScreen() {
         q => ({ subjectName: q.rawSubject }),
       );
 
+      // Merge subject timing into resultsBySubject
+      recordCurrentQuestionTime();
+      Object.entries(subjectTimingRef.current).forEach(([sid, secs]) => {
+        const sidNum = Number(sid);
+        if (resultsBySubject[sidNum]) {
+          resultsBySubject[sidNum].timeSpent = secs;
+        } else {
+          const q = filteredQuestions.find(item => item.subjectId === sidNum);
+          if (q) {
+            resultsBySubject[sidNum] = { subjectName: q.rawSubject, attempted: 0, correct: 0, wrong: 0, timeSpent: secs };
+          }
+        }
+      });
+
       const resultsByChapter = calculateResultsBy(
         q => q.chapterId,
         q => ({
@@ -555,6 +604,14 @@ export default function TestScreen() {
           subject: q.rawSubject,
         }),
       );
+
+      // All unique chapters across every question in the test (not just attempted)
+      const allChapters = {};
+      filteredQuestions.forEach(q => {
+        if (q.chapterId && !allChapters[q.chapterId]) {
+          allChapters[q.chapterId] = { chapterName: q.chapter, subjectId: q.subjectId, subject: q.rawSubject };
+        }
+      });
 
       const resultsByType = {};
 
@@ -605,7 +662,9 @@ export default function TestScreen() {
       const responses = filteredQuestions.map(q => ({
         ...q, // Include full question data
         userOption: userAnswers[q.id] || null,
-        isCorrect: userAnswers[q.id] === q.correctOption,
+        isCorrect: userAnswers[q.id]
+          ? userAnswers[q.id] === q.correctOption
+          : null,
       }));
 
       const resultData = {
@@ -620,12 +679,16 @@ export default function TestScreen() {
         resultsBySubject,
         resultsByChapter,
         resultsByType,
+        allChapters,
         responses,
       };
 
       // Skip submitting to main DB for error practice (question IDs may not exist in main table)
+      let dbResultId = null;
       if (!isErrorPractice) {
-        await submitTestResult(resultData);
+        const dbResult = await submitTestResult(resultData);
+        // Use DB-assigned id so the MyTests merge can deduplicate correctly
+        if (dbResult?.id) dbResultId = dbResult.id;
         console.log('✅ Test results submitted:', resultData);
       }
 
@@ -638,10 +701,13 @@ export default function TestScreen() {
           isCorrect: r.isCorrect,
         }));
 
+        const portionName = filteredQuestions[0]?.portionName || null;
+
         const testRecord = {
-          id: Date.now(),
+          id: dbResultId ?? Date.now(),
           date: new Date().toISOString(),
           testName: testNameForSave || testData?.testname || 'custom-test',
+          portionName,
           score: resultData.score,
           totalMarks: resultData.totalMarks,
           correct: resultData.correct,
@@ -651,6 +717,8 @@ export default function TestScreen() {
           timeTaken: resultData.totalTimeTaken,
           resultsBySubject,
           resultsByType,
+          resultsByChapter,
+          allChapters,
           responses: slimResponses,
         };
         try {
@@ -812,6 +880,7 @@ export default function TestScreen() {
           }}
           resultsBySubject={finalResults.resultsBySubject}
           resultsByType={finalResults.resultsByType}
+          resultsByChapter={finalResults.resultsByChapter || {}}
           onShowAnswers={() => {
             setShowResults(false);
             setViewAnswersMode(true);
@@ -867,8 +936,10 @@ export default function TestScreen() {
             value={activeSubject}
             placeholder="All Subjects"
             onChange={item => {
+              recordCurrentQuestionTime();
               setActiveSubject(item.value);
               setCurrentIndex(0);
+              questionStartTimeRef.current = Date.now();
             }}
           />
         </View>
@@ -879,22 +950,6 @@ export default function TestScreen() {
             timeLeft={timeLeft}
             formatTime={formatTime}
           />
-          <TouchableOpacity
-            onPress={() => toggleFavorite(current?.id)}
-            style={[styles.iconBtn, { backgroundColor: '#FFE4E6' }]}
-          >
-            <Icon
-              name={favoriteQuestions[current?.id] ? 'heart' : 'heart-outline'}
-              size={20}
-              color="#E11D48"
-            />
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => openReportForQuestion(current?.id)}
-            style={styles.iconBtn}
-          >
-            <Icon name="flag-outline" size={20} color="#EF4444" />
-          </TouchableOpacity>
         </View>
       </View>
 
@@ -909,6 +964,9 @@ export default function TestScreen() {
           currentIndex={currentIndex}
           filteredQuestions={filteredQuestions}
           viewAnswersMode={viewAnswersMode}
+          isFavorite={current ? !!favoriteQuestions[current.id] : false}
+          onToggleFavorite={() => current && toggleFavorite(current.id)}
+          onReport={() => current && openReportForQuestion(current.id)}
         />
       </ScrollView>
 
