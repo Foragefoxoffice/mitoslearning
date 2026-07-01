@@ -13,7 +13,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TestContext } from '../contexts/TestContext';
-import { fetchErrorBook } from '../utils/api';
+import { fetchErrorBook, rebuildErrorBook } from '../utils/api';
 import { TAB_BAR_HEIGHT } from '../constants/theme';
 
 const SUBJECTS = ['Physics', 'Chemistry', 'Biology'];
@@ -27,6 +27,15 @@ const SUBJECT_BG = {
   Physics: '#EEF2FF',
   Chemistry: '#FFFBEB',
   Biology: '#ECFDF5',
+};
+
+// Darker shade of each subject color, used only where white text sits on a
+// solid badge — the base SUBJECT_COLORS are too light for white text to
+// meet contrast guidelines there.
+const SUBJECT_BADGE = {
+  Physics: '#4F46E5',
+  Chemistry: '#B45309',
+  Biology: '#047857',
 };
 
 function normalizeSubject(raw = '') {
@@ -101,7 +110,7 @@ async function buildErrorBook() {
 }
 
 // ── Chapter Accordion Row ────────────────────────────────────────────────────
-function ChapterRow({ chapterName, topicMap, subjectColor, onPracticeChapter, onPracticeTopic }) {
+function ChapterRow({ chapterName, topicMap, subjectColor, badgeColor, onPracticeChapter, onPracticeTopic }) {
   const [expanded, setExpanded] = useState(false);
 
   const totalCount = Object.values(topicMap).reduce((s, qs) => s + qs.length, 0);
@@ -120,7 +129,7 @@ function ChapterRow({ chapterName, topicMap, subjectColor, onPracticeChapter, on
           <Text style={styles.chapterName} numberOfLines={2}>{chapterName}</Text>
         </View>
         <View style={styles.chapterRight}>
-          <View style={[styles.countBadge, { backgroundColor: subjectColor }]}>
+          <View style={[styles.countBadge, { backgroundColor: badgeColor }]}>
             <Text style={styles.countBadgeText}>{totalCount}</Text>
           </View>
           <TouchableOpacity
@@ -179,12 +188,19 @@ export default function ErrorBookScreen() {
     useCallback(() => {
       let active = true;
       setLoading(true);
-      buildErrorBook().then(book => {
+      (async () => {
+        // One-time cleanup: remove unanswered questions from error book
+        const cleaned = await AsyncStorage.getItem('errorBookCleaned_v2');
+        if (!cleaned) {
+          await rebuildErrorBook();
+          await AsyncStorage.setItem('errorBookCleaned_v2', '1');
+        }
+        const book = await buildErrorBook();
         if (active) {
           setErrorBook(book);
           setLoading(false);
         }
-      });
+      })();
       return () => { active = false; };
     }, [])
   );
@@ -221,6 +237,7 @@ export default function ErrorBookScreen() {
 
   const color = SUBJECT_COLORS[activeSubject];
   const bgColor = SUBJECT_BG[activeSubject];
+  const badgeColor = SUBJECT_BADGE[activeSubject];
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -264,6 +281,7 @@ export default function ErrorBookScreen() {
                 s + Object.values(topics).reduce((t, qs) => t + qs.length, 0), 0);
               const isActive = sub === activeSubject;
               const tabColor = SUBJECT_COLORS[sub];
+              const tabBadgeColor = SUBJECT_BADGE[sub];
               return (
                 <TouchableOpacity
                   key={sub}
@@ -277,7 +295,7 @@ export default function ErrorBookScreen() {
                     {sub}
                   </Text>
                   {count > 0 && (
-                    <View style={[styles.tabBadge, { backgroundColor: isActive ? tabColor : '#D1D5DB' }]}>
+                    <View style={[styles.tabBadge, { backgroundColor: isActive ? tabBadgeColor : '#6B7280' }]}>
                       <Text style={styles.tabBadgeText}>{count}</Text>
                     </View>
                   )}
@@ -312,6 +330,7 @@ export default function ErrorBookScreen() {
                   chapterName={chapterName}
                   topicMap={topicMap}
                   subjectColor={color}
+                  badgeColor={badgeColor}
                   onPracticeChapter={handlePracticeChapter}
                   onPracticeTopic={handlePracticeTopic}
                 />
