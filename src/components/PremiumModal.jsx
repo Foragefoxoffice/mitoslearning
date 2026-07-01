@@ -5,30 +5,57 @@ import {
     StyleSheet,
     TouchableOpacity,
     Modal,
+    ScrollView,
     ActivityIndicator,
     Alert,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { useSubscription } from '../contexts/SubscriptionContext';
-import { startFreeTrial } from '../utils/api';
+import { startFreeTrial, getAppSettings } from '../utils/api';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 import TrialActivatedModal from './TrialActivatedModal'; // Import new modal
 
-const modalFeatures = [
-    { icon: 'rocket', text: 'Mark Booster to Improve weak chapters and weak concepts', color: '#F59E0B' },
-    { icon: 'analytics', text: 'Personalized weekly and monthly performance analytics', color: '#8B5CF6' },
-    { icon: 'book', text: '36000+ NCERT Line by line questions and 35 year PYQs', color: '#3B82F6' },
-    { icon: 'extension-puzzle', text: 'Unlimited custom chapter test and Full NEET Test', color: '#10B981' },
-    { icon: 'help-circle', text: '10+ Question Types for every NCERT line', color: '#EF4444' },
-];
+const DEFAULT_MODAL = {
+    title: '🎁 Start Your Free Trial',
+    boldLine: 'No payment details required.',
+    subLine: 'Get {days} days of Full Premium Access for free!',
+    buttonText: 'Start Free Trial',
+    features: [
+        { icon: 'rocket', text: 'Mark Booster to Improve weak chapters and weak concepts', color: '#F59E0B' },
+        { icon: 'analytics', text: 'Personalized weekly and monthly performance analytics', color: '#8B5CF6' },
+        { icon: 'book', text: '42000+ NCERT Line by line questions and 35 year PYQs', color: '#3B82F6' },
+        { icon: 'extension-puzzle', text: 'Unlimited custom chapter test and Full NEET Test', color: '#10B981' },
+        { icon: 'help-circle', text: '10+ Question Types for every NCERT line', color: '#EF4444' },
+        { icon: 'document-text', text: 'Full Access to Test Series', color: '#6366F1' },
+        { icon: 'close-circle', text: 'Error Book — track and revise your mistakes', color: '#EC4899' },
+    ],
+};
 
 const PremiumModal = ({ visible, onClose }) => {
     const navigation = useNavigation();
     const { subscriptionStatus, hasUsedTrial, checkStatus, isTrialActive, getDaysRemaining } = useSubscription();
     const [startingTrial, setStartingTrial] = React.useState(false);
+    const [modal, setModal] = React.useState(DEFAULT_MODAL);
+    const [trialDays, setTrialDays] = React.useState(7);
     const insets = useSafeAreaInsets();
+
+    React.useEffect(() => {
+        getAppSettings().then(s => {
+            try {
+                if (s?.trial_days && Number(s.trial_days) > 0) {
+                    setTrialDays(Number(s.trial_days));
+                }
+                if (s?.trial_modal) {
+                    const parsed = JSON.parse(s.trial_modal);
+                    setModal({ ...DEFAULT_MODAL, ...parsed, features: parsed.features ?? DEFAULT_MODAL.features });
+                } else if (s?.trial_days && Number(s.trial_days) > 0) {
+                    setModal(m => ({ ...m, subLine: `Get ${s.trial_days} days of Full Premium Access for free!` }));
+                }
+            } catch {}
+        }).catch(() => {});
+    }, []);
 
     // Show trial promotion only for REGISTERED users who haven't used trial
     const showTrialPromotion = subscriptionStatus === 'REGISTERED' && !hasUsedTrial;
@@ -36,10 +63,10 @@ const PremiumModal = ({ visible, onClose }) => {
     const daysLeft = getDaysRemaining();
 
     const renderFeatures = () => (
-        modalFeatures.map((feature, index) => (
+        modal.features.map((feature, index) => (
             <View key={index} style={styles.benefitItem}>
-                <View style={[styles.benefitIconContainer, { backgroundColor: feature.color + '20' }]}>
-                    <Icon name={feature.icon} size={20} color={feature.color} />
+                <View style={[styles.benefitIconContainer, { backgroundColor: (feature.color || '#888') + '20' }]}>
+                    <Icon name={feature.icon || 'checkmark-circle'} size={20} color={feature.color || '#888'} />
                 </View>
                 <Text style={styles.benefitText}>{feature.text}</Text>
             </View>
@@ -51,7 +78,7 @@ const PremiumModal = ({ visible, onClose }) => {
             setStartingTrial(true);
             await startFreeTrial();
             await checkStatus();
-            Alert.alert('Success', '🎉 Your 10-day free trial has been activated!');
+            Alert.alert('Success', `🎉 Your free trial has been activated!`);
             onClose();
         } catch (e) {
             Alert.alert('Trial Activation Failed', e.response?.data?.message || e.message);
@@ -80,14 +107,18 @@ const PremiumModal = ({ visible, onClose }) => {
                             colors={['#10B981', '#059669']}
                             style={styles.modalHeader}
                         >
-                            <Text style={styles.modalTitle}>🎁 Start Your Free Trial</Text>
+                            <Text style={styles.modalTitle}>{modal.title}</Text>
                             <Text style={styles.modalSubtitle}>
-                                <Text style={{ fontFamily: 'Poppins-Bold', fontSize: 18, paddingBottom: 5 }}>No payment details required.</Text>{"\n"} {"\n"}
-                                Get 10 days of Full Premium Access for free!
+                                <Text style={{ fontFamily: 'Poppins-Bold', fontSize: 18, paddingBottom: 5 }}>{modal.boldLine}</Text>{"\n"} {"\n"}
+                                {modal.subLine.replace('{days}', trialDays)}
                             </Text>
                         </LinearGradient>
 
-                        <View style={[styles.modalBody, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+                        <ScrollView
+                            style={styles.modalScroll}
+                            contentContainerStyle={[styles.modalBody, { paddingBottom: Math.max(insets.bottom, 20) }]}
+                            showsVerticalScrollIndicator={false}
+                        >
                             {renderFeatures()}
 
                             <TouchableOpacity
@@ -105,7 +136,7 @@ const PremiumModal = ({ visible, onClose }) => {
                                         <>
                                             <Text style={styles.modalTrialButtonEmoji}>🎁</Text>
                                             <Text style={styles.modalTrialButtonText}>
-                                                Start Free Trial
+                                                {modal.buttonText}
                                             </Text>
                                         </>
                                     )}
@@ -118,7 +149,7 @@ const PremiumModal = ({ visible, onClose }) => {
                             >
                                 <Text style={styles.modalCancelButtonText}>Maybe Later</Text>
                             </TouchableOpacity>
-                        </View>
+                        </ScrollView>
                     </View>
                 </View>
             </Modal>
@@ -149,7 +180,11 @@ const PremiumModal = ({ visible, onClose }) => {
                         </Text>
                     </LinearGradient>
 
-                    <View style={[styles.modalBody, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+                    <ScrollView
+                        style={styles.modalScroll}
+                        contentContainerStyle={[styles.modalBody, { paddingBottom: Math.max(insets.bottom, 20) }]}
+                        showsVerticalScrollIndicator={false}
+                    >
                         {renderFeatures()}
 
                         <TouchableOpacity
@@ -172,7 +207,7 @@ const PremiumModal = ({ visible, onClose }) => {
                         >
                             <Text style={styles.modalCancelButtonText}>Maybe Later</Text>
                         </TouchableOpacity>
-                    </View>
+                    </ScrollView>
                 </View>
             </View>
         </Modal>
@@ -190,10 +225,14 @@ const styles = StyleSheet.create({
         borderTopLeftRadius: 30,
         borderTopRightRadius: 30,
         overflow: 'hidden',
+        maxHeight: '85%',
     },
     modalHeader: {
         padding: 30,
         alignItems: 'center',
+    },
+    modalScroll: {
+        flexGrow: 0,
     },
     modalTitle: {
         fontSize: 28,
