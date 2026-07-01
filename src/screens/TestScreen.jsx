@@ -51,6 +51,8 @@ export default function TestScreen() {
   const bottomSpacing = insets.bottom > 0 ? insets.bottom + 5 : 25;
 
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -128,6 +130,7 @@ export default function TestScreen() {
     const loadQuestions = async () => {
       try {
         setLoading(true);
+        setLoadFailed(false);
 
         // ── Already loaded from savedTestData on a previous run — skip ──────
         if (loadedFromSavedRef.current) return;
@@ -310,7 +313,9 @@ export default function TestScreen() {
         // interceptor redirects to NoApiScreen) — showing this alert too
         // stacks a redundant blocking dialog on top of that screen.
         const handledGlobally = !err.response && (err.code === 'ERR_NETWORK' || err.code === 'ECONNABORTED');
-        if (!handledGlobally) {
+        if (handledGlobally) {
+          setLoadFailed(true);
+        } else {
           Alert.alert('Error', 'Failed to load questions.');
         }
       } finally {
@@ -319,7 +324,7 @@ export default function TestScreen() {
     };
 
     loadQuestions();
-  }, [testData, userId]);
+  }, [testData, userId, retryCount]);
 
   /* ✅ FILTER — if no subject selected → show ALL questions */
   const filteredQuestions = React.useMemo(() => {
@@ -829,7 +834,19 @@ export default function TestScreen() {
   if (!filteredQuestions.length)
     return (
       <SafeAreaView style={styles.center}>
-        <Text style={{ color: 'red' }}>No questions found.</Text>
+        <Text style={{ color: 'red', textAlign: 'center', paddingHorizontal: 24 }}>
+          {loadFailed
+            ? 'Connection problem — check your internet and try again.'
+            : 'No questions found.'}
+        </Text>
+        {loadFailed && (
+          <TouchableOpacity
+            onPress={() => setRetryCount(c => c + 1)}
+            style={{ marginTop: 16 }}
+          >
+            <Text style={{ color: '#693f86', fontWeight: 'bold' }}>Retry</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
           onPress={() => navigation.goBack()}
           style={{ marginTop: 12 }}
