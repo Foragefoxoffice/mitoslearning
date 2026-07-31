@@ -233,7 +233,7 @@ export default function PracticeTopics({ navigation }) {
       </View>
 
       {/* Topics List */}
-      <ScrollView contentContainerStyle={[styles.topicList, { paddingBottom: insets.bottom + 20 }]}>
+      <ScrollView contentContainerStyle={[styles.topicList, { paddingBottom: insets.bottom + 100 }]}>
         {/* Full Chapter Option */}
         <TouchableOpacity style={styles.topicRow} onPress={handleFullChapter}>
           <View

@@ -116,9 +116,11 @@ export async function registerPushToken() {
             // Add to notification context
             if (notificationContext?.addNotification) {
                 const notification = {
-                    id: Date.now(), // temporary ID
+                    id: Date.now(),
                     title: title,
                     message: body,
+                    finalMessage: body,
+                    imageUrl: remoteMessage.notification?.imageUrl || remoteMessage.data?.imageUrl || null,
                     isRead: false,
                     createdAt: new Date().toISOString(),
                     data: remoteMessage.data,

@@ -14,13 +14,15 @@ import Icon from "react-native-vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fetchSubjectsByPortions, fetchChaptersBySubject } from "../../utils/api";
 import { TestContext } from "../../contexts/TestContext";
+import { useSubscription } from "../../contexts/SubscriptionContext";
 import RunningLoader from "../RunningLoader";
+import PremiumModal from "../PremiumModal";
 import { COLORS, FONTS, SPACING, LAYOUT, SHADOWS } from "../../constants/theme";
 
 export default function TestSubjectsScreen({ route, navigation }) {
-  const { portionId } = route.params || {};
+  const { portionId, needsPremium, isTrialExpired } = route.params || {};
   const { setTestData } = useContext(TestContext);
-  const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
+  const insets = useSafeAreaInsets();
 
   const [subjects, setSubjects] = useState([]);
   const [expanded, setExpanded] = useState(null);
@@ -28,6 +30,7 @@ export default function TestSubjectsScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [questionLimit, setQuestionLimit] = useState(50);
   const [showLimitModal, setShowLimitModal] = useState(false);
+  const [showPremiumModal, setShowPremiumModal] = useState(false);
   const [search, setSearch] = useState("");
 
   /* ----------------------------- Fetch Data ----------------------------- */
@@ -92,6 +95,16 @@ export default function TestSubjectsScreen({ route, navigation }) {
   };
 
   const confirmStart = () => {
+    if (needsPremium) {
+      setShowLimitModal(false);
+      if (isTrialExpired) {
+        navigation.navigate('Subscription');
+        return;
+      }
+      setShowPremiumModal(true);
+      return;
+    }
+
     const selectedIds = Object.values(selectedChapters).flatMap((chaps) =>
       Object.keys(chaps).filter((id) => chaps[id])
     );
@@ -161,7 +174,7 @@ export default function TestSubjectsScreen({ route, navigation }) {
       </View>
 
       {/* Content */}
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}>
         {filteredSubjects.length === 0 ? (
           <Text style={styles.noResults}>No matching subjects or chapters found.</Text>
         ) : (
@@ -254,7 +267,13 @@ export default function TestSubjectsScreen({ route, navigation }) {
         </TouchableOpacity>
       </View>
 
-      {/* Modal */}
+      {/* Premium Modal */}
+      <PremiumModal
+        visible={showPremiumModal}
+        onClose={() => setShowPremiumModal(false)}
+      />
+
+      {/* Question Limit Modal */}
       <Modal visible={showLimitModal} transparent animationType="fade">
         <View style={styles.overlay}>
           <View style={styles.modalBox}>

@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import RenderHTML from "react-native-render-html";
 import RunningLoader from "../components/RunningLoader";
+import { API_BASE_URL, IMAGE_BASE_URL } from "../config";
 
 const { width } = Dimensions.get("window");
 
@@ -25,7 +26,7 @@ export default function NewsDetailScreen({ route, navigation }) {
 
   const loadNews = async () => {
     try {
-      const response = await fetch(`https://mitoslearning.in/api/news/${id}`);
+      const response = await fetch(`${API_BASE_URL}/news/${id}`);
 
       if (!response.ok) throw new Error("Failed to fetch news");
 
@@ -52,7 +53,7 @@ export default function NewsDetailScreen({ route, navigation }) {
 
   if (loading)
     return (
-     <RunningLoader />
+      <RunningLoader />
     );
 
   if (!news)
@@ -71,15 +72,15 @@ export default function NewsDetailScreen({ route, navigation }) {
 
   return (
     <ScrollView style={styles.container}>
-    <TouchableOpacity
-  style={styles.backBtn}
-  onPress={() => {
-    if (navigation.canGoBack()) navigation.goBack();
-    else navigation.navigate("NewsList");
-  }}
->
-  <Text style={styles.backText}>← Back</Text>
-</TouchableOpacity>
+      <TouchableOpacity
+        style={styles.backBtn}
+        onPress={() => {
+          if (navigation.canGoBack()) navigation.goBack();
+          else navigation.navigate("NewsList");
+        }}
+      >
+        <Text style={styles.backText}>← Back</Text>
+      </TouchableOpacity>
 
 
       {news.image && (
@@ -104,7 +105,7 @@ export default function NewsDetailScreen({ route, navigation }) {
           h1: { color: "#222" },
         }}
       />
-        <View style={{ height: 60 }} />
+      <View style={{ height: 60 }} />
     </ScrollView>
   );
 }

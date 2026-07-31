@@ -38,6 +38,7 @@ import RunningLoader from "../components/RunningLoader";
 
 
 import { useNavigation, useRoute } from "@react-navigation/native";
+import { IMAGE_BASE_URL } from "../config";
 
 const RESUME_KEY = "practice_session_resume";
 
@@ -356,7 +357,7 @@ export default function PracticeScreen() {
 
   /* --------------------------- MAIN UI --------------------------- */
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       {/* HEADER */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => handleGoBack(false)} style={styles.iconBtn}>
@@ -450,12 +451,12 @@ export default function PracticeScreen() {
           <>
             <TouchableOpacity onPress={() => setImageViewerVisible(true)}>
               <Image
-                source={{ uri: `https://mitoslearning.in/${current.image}` }}
+                source={{ uri: `${IMAGE_BASE_URL}/${current.image}` }}
                 style={styles.image}
               />
             </TouchableOpacity>
             <ImageViewing
-              images={[{ uri: `https://mitoslearning.in/${current.image}` }]}
+              images={[{ uri: `${IMAGE_BASE_URL}/${current.image}` }]}
               visible={imageViewerVisible}
               onRequestClose={() => setImageViewerVisible(false)}
             />
@@ -526,7 +527,7 @@ export default function PracticeScreen() {
                   source={{
                     uri: current.hintImage.startsWith("http")
                       ? current.hintImage
-                      : `https://mitoslearning.in/${current.hintImage.replace(/^\//, "")}`,
+                      : `${IMAGE_BASE_URL}/${current.hintImage.replace(/^\//, "")}`,
                   }}
                   style={styles.image}
                 />
@@ -537,7 +538,7 @@ export default function PracticeScreen() {
                 {
                   uri: (current.hintImage || "").startsWith("http")
                     ? current.hintImage
-                    : `https://mitoslearning.in/${(current.hintImage || "").replace(/^\//, "")}`,
+                    : `${IMAGE_BASE_URL}/${(current.hintImage || "").replace(/^\//, "")}`,
                 },
               ]}
               visible={hintImageViewerVisible}
@@ -701,7 +702,7 @@ export default function PracticeScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 

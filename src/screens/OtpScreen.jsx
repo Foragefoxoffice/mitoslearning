@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   View,
   Text,
@@ -12,7 +12,7 @@ import {
   Image,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { verifyWhatsappOtp, verifyEmailOtp, setTokens } from "../utils/api";
+import { verifyWhatsappOtp, verifyEmailOtp, sendWhatsappOtp, sendEmailOtp, setTokens } from "../utils/api";
 import Icon from "react-native-vector-icons/Ionicons";
 import { useSubscription } from "../contexts/SubscriptionContext";
 
@@ -23,8 +23,48 @@ export default function OtpScreen({ navigation, route }) {
 
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
   const [message, setMessage] = useState("");
+  const [countdown, setCountdown] = useState(30);
   const inputRefs = useRef([]);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    timerRef.current = setInterval(() => {
+      setCountdown(prev => {
+        if (prev <= 1) { clearInterval(timerRef.current); return 0; }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timerRef.current);
+  }, []);
+
+  const handleResend = useCallback(async () => {
+    if (countdown > 0 || resending) return;
+    setResending(true);
+    setMessage("");
+    try {
+      if (loginMethod === "whatsapp") {
+        await sendWhatsappOtp(phoneNumber);
+      } else {
+        await sendEmailOtp(email);
+      }
+      setOtp(["", "", "", "", "", ""]);
+      inputRefs.current[0]?.focus();
+      setCountdown(30);
+      clearInterval(timerRef.current);
+      timerRef.current = setInterval(() => {
+        setCountdown(prev => {
+          if (prev <= 1) { clearInterval(timerRef.current); return 0; }
+          return prev - 1;
+        });
+      }, 1000);
+      setMessage("");
+    } catch (err) {
+      setMessage(err.response?.data?.message || "Failed to resend OTP. Please try again.");
+    }
+    setResending(false);
+  }, [countdown, resending, loginMethod, phoneNumber, email]);
 
   const handleOtpChange = (value, index) => {
     // Check if user pasted a 6-digit code
@@ -193,9 +233,15 @@ export default function OtpScreen({ navigation, route }) {
           {/* Resend OTP */}
           <View style={styles.resendContainer}>
             <Text style={styles.resendText}>Didn't receive the code? </Text>
-            <TouchableOpacity>
-              <Text style={styles.resendLink}>Resend OTP</Text>
-            </TouchableOpacity>
+            {resending ? (
+              <ActivityIndicator size="small" color="#35095E" />
+            ) : countdown > 0 ? (
+              <Text style={styles.resendCooldown}>Resend in {countdown}s</Text>
+            ) : (
+              <TouchableOpacity onPress={handleResend}>
+                <Text style={styles.resendLink}>Resend OTP</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -237,6 +283,7 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontFamily: 'Poppins-ExtraBold',
     marginBottom: 8,
+    textAlign: "center",
   },
   topSubText: {
     color: "#E0E0E0",
@@ -343,5 +390,10 @@ const styles = StyleSheet.create({
     color: "#35095E",
     fontSize: 14,
     fontFamily: 'Poppins-Bold',
+  },
+  resendCooldown: {
+    color: "#9CA3AF",
+    fontSize: 14,
+    fontFamily: 'Poppins-Medium',
   },
 });

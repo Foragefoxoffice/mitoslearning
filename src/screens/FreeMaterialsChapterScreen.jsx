@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fetchChaptersBySubjectWithCounts, fetchChaptersBySubject, isCacheValid } from '../utils/api';
+import { fetchFreeMaterialChapters, isCacheValid } from '../utils/api';
 import RunningLoader from "../components/RunningLoader";
 
 const FreeMaterialsChapterScreen = ({ route, navigation }) => {
@@ -24,20 +24,11 @@ const FreeMaterialsChapterScreen = ({ route, navigation }) => {
     const loadChapters = async () => {
         try {
             setLoading(true);
-            let data;
-            try {
-                data = await fetchChaptersBySubjectWithCounts(subjectId);
-            } catch {
-                data = await fetchChaptersBySubject(subjectId);
-            }
+            const data = await fetchFreeMaterialChapters(subjectId);
+            setChapters(data);
 
-            // Filter to only show chapters that HAVE free materials
-            const validChapters = data.filter(c => c.freeMaterialCount > 0);
-            setChapters(validChapters);
-
-            // Check which chapters are cached
             const status = {};
-            for (const chapter of validChapters) {
+            for (const chapter of data) {
                 status[chapter.id] = await isCacheValid(`free_materials_chapter_${chapter.id}`);
             }
             setCachedStatus(status);

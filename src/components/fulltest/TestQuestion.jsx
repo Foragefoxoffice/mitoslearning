@@ -8,6 +8,8 @@ import {
 } from "react-native";
 import MathJax from "react-native-mathjax";
 import ImageViewing from "react-native-image-viewing";
+import Icon from "react-native-vector-icons/Ionicons";
+import { IMAGE_BASE_URL } from "../../config";
 
 export default memo(function TestQuestion({
   question,
@@ -16,6 +18,9 @@ export default memo(function TestQuestion({
   currentIndex,
   filteredQuestions,
   viewAnswersMode = false,
+  isFavorite = false,
+  onToggleFavorite = null,
+  onReport = null,
 }) {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [hintImageViewerVisible, setHintImageViewerVisible] = useState(false);
@@ -30,10 +35,29 @@ export default memo(function TestQuestion({
   return (
     <View style={styles.wrapper}>
       {/* Header */}
-      <Text style={styles.headerText}>
-        Question {currentIndex + 1} / {filteredQuestions.length}
-      </Text>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+        <Text style={[styles.headerText, { marginBottom: 0 }]}>
+          Question {currentIndex + 1} / {filteredQuestions.length}
+        </Text>
 
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          {onToggleFavorite && (
+            <TouchableOpacity onPress={onToggleFavorite} activeOpacity={0.7}>
+              <Icon 
+                name={isFavorite ? "heart" : "heart-outline"} 
+                size={24} 
+                color={isFavorite ? "#EF4444" : "#475569"} 
+              />
+            </TouchableOpacity>
+          )}
+
+          {onReport && (
+            <TouchableOpacity onPress={onReport} activeOpacity={0.7}>
+              <Icon name="flag-outline" size={24} color="#475569" />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
       {/* Question */}
       <View style={styles.questionCard}>
         <MathJax
@@ -52,14 +76,14 @@ export default memo(function TestQuestion({
             onPress={() => setImageViewerVisible(true)}
           >
             <Image
-              source={{ uri: `https://mitoslearning.in/${question.image}` }}
+              source={{ uri: `${IMAGE_BASE_URL}/${question.image}` }}
               style={styles.image}
             />
           </TouchableOpacity>
 
           <ImageViewing
             images={[
-              { uri: `https://mitoslearning.in/${question.image}` },
+              { uri: `${IMAGE_BASE_URL}/${question.image}` },
             ]}
             imageIndex={0}
             visible={imageViewerVisible}
@@ -152,7 +176,7 @@ export default memo(function TestQuestion({
                   source={{
                     uri: question.hintImage.startsWith("http")
                       ? question.hintImage
-                      : `https://mitoslearning.in/${question.hintImage.replace(/^\//, "")}`,
+                      : `${IMAGE_BASE_URL}/${question.hintImage.replace(/^\//, "")}`,
                   }}
                   style={styles.image}
                 />
@@ -163,7 +187,7 @@ export default memo(function TestQuestion({
                   {
                     uri: (question.hintImage || "").startsWith("http")
                       ? question.hintImage
-                      : `https://mitoslearning.in/${(question.hintImage || "").replace(/^\//, "")}`,
+                      : `${IMAGE_BASE_URL}/${(question.hintImage || "").replace(/^\//, "")}`,
                   },
                 ]}
                 visible={hintImageViewerVisible}

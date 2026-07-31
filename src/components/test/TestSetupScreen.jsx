@@ -112,23 +112,12 @@ export default function TestSetupScreen() {
   };
 
   const handleCustomTest = (portion) => {
-    // ✅ Check if user has premium access
-    if (needsPremium) {
-      if (isTrialExpired) {
-        navigation.navigate('Subscription');
-        return;
-      }
-      setShowPremiumModal(true);
-      return;
-    }
-
-    // ✅ Save custom test info globally
     setTestData({
       testname: "custom-test",
       portionId: portion.id,
       testType: "custom",
     });
-    navigation.navigate("TestSubjectsScreen", { portionId: portion.id });
+    navigation.navigate("TestSubjectsScreen", { portionId: portion.id, needsPremium, isTrialExpired });
   };
 
   /* ----------------------------- UI Rendering ----------------------------- */
@@ -182,18 +171,10 @@ export default function TestSetupScreen() {
           </View>
 
           <TouchableOpacity
-            style={[
-              styles.fullButton,
-              showLock && styles.lockedButton
-            ]}
+            style={styles.fullButton}
             onPress={() => handleCustomTest(portions.find(p => p.name.toLowerCase().includes('11')))}
           >
-            <View style={styles.buttonContent}>
-              {showLock && (
-                <Icon name="lock-closed" size={18} color="#B57170" style={{ marginRight: 8 }} />
-              )}
-              <Text style={[styles.fullButtonText, { color: '#B57170' }]}>Start Custom Test- 50Q</Text>
-            </View>
+            <Text style={[styles.fullButtonText, { color: '#B57170' }]}>Start Custom Test- 50Q</Text>
           </TouchableOpacity>
           <View style={styles.recommendedText}>
             <Text style={{ fontSize: 13, color: '#92400E', textAlign: 'center', lineHeight: 18 }}>💡 Recommended to identify weak chapters for <Text style={{ fontFamily: 'Poppins-Bold' }}>Mark Booster</Text></Text>
@@ -218,19 +199,10 @@ export default function TestSetupScreen() {
           </View>
 
           <TouchableOpacity
-            style={[
-              styles.fullButton,
-              showLock && styles.lockedButton
-            ]}
+            style={styles.fullButton}
             onPress={() => handleCustomTest(portions.find(p => p.name.toLowerCase().includes('12')))}
           >
-            <View style={styles.buttonContent}>
-              {showLock && (
-                <Icon name="lock-closed" size={18} color="#CDC50A" style={{ marginRight: 8 }} />
-              )}
-              <Text style={[styles.fullButtonText, { color: '#CDC50A' }]}>Start Custom Test - 50Q</Text>
-            </View>
-
+            <Text style={[styles.fullButtonText, { color: '#CDC50A' }]}>Start Custom Test - 50Q</Text>
           </TouchableOpacity>
           <View style={styles.recommendedText}>
             <Text style={{ fontSize: 13, color: '#92400E', textAlign: 'center', lineHeight: 18 }}>💡 Recommended to identify weak chapters for <Text style={{ fontFamily: 'Poppins-Bold' }}>Mark Booster</Text></Text>

@@ -20,7 +20,6 @@ import Icon from "react-native-vector-icons/Ionicons";
 import DocumentPicker from 'react-native-document-picker';
 import RunningLoader from "../components/RunningLoader";
 import { useSubscription } from "../contexts/SubscriptionContext";
-import { usePayment } from "../contexts/PaymentContext";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { resetRatingPopup } from "../utils/ratingUtils";
 import { IMAGE_BASE_URL } from "../config";

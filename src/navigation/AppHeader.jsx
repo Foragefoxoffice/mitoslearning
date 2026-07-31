@@ -9,15 +9,17 @@ import {
   ActivityIndicator,
   Modal,
   Alert,
+  Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Icon from "react-native-vector-icons/Ionicons";
+import FontAwesome5 from "react-native-vector-icons/FontAwesome5";
 import { COLORS, FONTS, SPACING, LAYOUT } from "../constants/theme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getMe, startFreeTrial } from "../utils/api";
+import { getMe, startFreeTrial, getAppSettings } from "../utils/api";
 import BannerCarousel from "../components/BannerCarousel";
 import { useNotifications } from "../contexts/NotificationContext";
-import { useSubscription, NEET_PLANS, PRICE_PLANS } from "../contexts/SubscriptionContext";
+import { useSubscription } from "../contexts/SubscriptionContext";
 import { useNavigation } from "@react-navigation/native";
 import PremiumModal from "../components/PremiumModal";
 import { IMAGE_BASE_URL } from "../config";
@@ -35,6 +37,7 @@ export default function AppHeader({ onNotificationPress }) {
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [showPremiumModal, setShowPremiumModal] = useState(false);
   const [startingTrial, setStartingTrial] = useState(false);
+  const [telegramLink, setTelegramLink] = useState('https://t.me/mitoslearning');
   const { unreadCount } = useNotifications();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets(); // ✅ Get safe area insets for status bar
@@ -60,6 +63,9 @@ export default function AppHeader({ onNotificationPress }) {
     };
 
     fetchUser();
+    getAppSettings().then((s) => {
+      if (s?.telegram_link) setTelegramLink(s.telegram_link);
+    }).catch(() => {});
   }, []);
 
   // 🧩 Determine which avatar to show
@@ -109,7 +115,15 @@ export default function AppHeader({ onNotificationPress }) {
     getDaysRemaining,
     hasUsedTrial,
     checkStatus,
+    plans,
   } = useSubscription();
+
+  const suspendedYear = subscriptionStatus === 'SUSPENDED' && premiumExpiry
+    ? new Date(premiumExpiry).getFullYear().toString()
+    : null;
+  const availablePlans = suspendedYear
+    ? plans?.filter(plan => plan.year !== suspendedYear) || []
+    : plans || [];
 
   const isInTrial = isTrialActive;  // Use helper from context
   // Strictly hide upgrade button if user is Premium
@@ -187,37 +201,43 @@ export default function AppHeader({ onNotificationPress }) {
           </View>
         </View>
 
-        {/* Right: Upgrade Button (if trial) + Notification Bell */}
+        {/* Right: Telegram + Upgrade Button + Notification Bell */}
         <View style={styles.rightSection}>
+          {/* Telegram button */}
+          <TouchableOpacity
+            style={styles.telegramBtn}
+            onPress={() => Linking.openURL(telegramLink)}
+            activeOpacity={0.8}
+          >
+            <FontAwesome5 name="telegram-plane" size={20} color="#fff" />
+          </TouchableOpacity>
+
+          {/* Small upgrade button */}
           {showUpgradeButton && (
             <TouchableOpacity
               onPress={handleUpgradeClick}
               style={[
-                styles.upgradeButton,
-                showTrialOption && styles.trialUpgradeButton
+                styles.upgradeButtonSmall,
+                showTrialOption && styles.trialUpgradeButtonSmall,
               ]}
             >
-
               <Icon
                 name={showTrialOption ? "gift" : "star"}
-                size={16}
-                color={showTrialOption ? "#ffffffff" : "#FFD700"}
+                size={13}
+                color={showTrialOption ? "#fff" : "#FFD700"}
               />
-              <Text style={[
-                styles.upgradeText,
-                showTrialOption && styles.trialUpgradeText
-              ]}>
-                {showTrialOption ? "Get Full Access ( Free )" : "Get Full Access"}
+              <Text style={styles.upgradeTextSmall}>
+                {showTrialOption ? "Free Access" : "Upgrade"}
               </Text>
             </TouchableOpacity>
           )}
-
+{/* 
           <TouchableOpacity
             onPress={() => navigation.navigate('FavoriteQuestions')}
             style={styles.bellContainer}
           >
             <Icon name="heart-outline" size={24} color="#000" />
-          </TouchableOpacity>
+          </TouchableOpacity> */}
 
           <TouchableOpacity
             onPress={handleNotificationPress}
@@ -259,7 +279,7 @@ export default function AppHeader({ onNotificationPress }) {
 
             <Text style={styles.modalSubtitle}>One-time payment • No auto-renewal</Text>
 
-            {PRICE_PLANS.map((plan) => (
+            {availablePlans.map((plan) => (
               <TouchableOpacity
                 key={plan.id}
                 style={[
@@ -392,7 +412,7 @@ const styles = StyleSheet.create({
   upgradeButton: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#667eea", // Maybe use COLORS.info or primary
+    backgroundColor: "#667eea",
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
     borderRadius: LAYOUT.borderRadius.xl,
@@ -408,6 +428,31 @@ const styles = StyleSheet.create({
   },
   trialUpgradeText: {
     color: COLORS.text.light,
+  },
+  telegramBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#229ED9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  upgradeButtonSmall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#667eea',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: LAYOUT.borderRadius.xl,
+    gap: 4,
+  },
+  trialUpgradeButtonSmall: {
+    backgroundColor: '#10B981',
+  },
+  upgradeTextSmall: {
+    color: '#fff',
+    fontSize: 11,
+    fontFamily: 'Poppins-Bold',
   },
   bellContainer: {
     width: 45,

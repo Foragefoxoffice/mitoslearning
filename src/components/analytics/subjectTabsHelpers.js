@@ -93,34 +93,43 @@ export function groupForRN(results) {
     });
 
     // WRONG BY TOPIC (derived from raw per-question responses — no pre-aggregated field exists for this)
+    // Keyed by topicId (not name) — a topic belongs to exactly one chapter in the schema, so
+    // two different topics that happen to share a display name (common with generic names like
+    // "JEE Mains Previous Year Questions" reused across chapters) must stay as separate rows.
     safeParseArray(t.responses).forEach((r) => {
       if (r.userOption == null) return; // only count attempted questions
       const topicName = r.topic || 'Unknown Topic';
-      if (!bucket.resultsByTopic[topicName]) {
-        bucket.resultsByTopic[topicName] = {
+      const topicKey = r.topicId != null ? `id:${r.topicId}` : `name:${topicName}`;
+      if (!bucket.resultsByTopic[topicKey]) {
+        bucket.resultsByTopic[topicKey] = {
           topicId: r.topicId ?? null,
+          topicName,
           attempted: 0,
           correct: 0,
           wrong: 0,
           subjects: {},
+          chapters: {},
         };
       }
-      bucket.resultsByTopic[topicName].attempted++;
-      if (r.isCorrect) bucket.resultsByTopic[topicName].correct++;
-      else bucket.resultsByTopic[topicName].wrong++;
+      bucket.resultsByTopic[topicKey].attempted++;
+      if (r.isCorrect) bucket.resultsByTopic[topicKey].correct++;
+      else bucket.resultsByTopic[topicKey].wrong++;
+
+      const chapterName = r.chapter || 'Unknown Chapter';
+      bucket.resultsByTopic[topicKey].chapters[chapterName] = r.chapterId ?? null;
 
       const subj = r.rawSubject || 'Unknown';
-      if (!bucket.resultsByTopic[topicName].subjects[subj]) {
-        bucket.resultsByTopic[topicName].subjects[subj] = {
+      if (!bucket.resultsByTopic[topicKey].subjects[subj]) {
+        bucket.resultsByTopic[topicKey].subjects[subj] = {
           subjectId: r.subjectId ?? null,
           attempted: 0,
           correct: 0,
           wrong: 0,
         };
       }
-      bucket.resultsByTopic[topicName].subjects[subj].attempted++;
-      if (r.isCorrect) bucket.resultsByTopic[topicName].subjects[subj].correct++;
-      else bucket.resultsByTopic[topicName].subjects[subj].wrong++;
+      bucket.resultsByTopic[topicKey].subjects[subj].attempted++;
+      if (r.isCorrect) bucket.resultsByTopic[topicKey].subjects[subj].correct++;
+      else bucket.resultsByTopic[topicKey].subjects[subj].wrong++;
     });
   });
 

@@ -102,7 +102,7 @@ export default function TestSeriesResultDetailScreen() {
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={s.headerTitle} numberOfLines={1}>{testName}</Text>
-          <Text style={s.headerSub}>Completed · {new Date(result.date).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })}</Text>
+          <Text style={s.headerSub}>Completed · {new Date(result.attemptedAt ?? result.date).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })}</Text>
         </View>
       </View>
 

@@ -121,6 +121,26 @@ export default function UserAnalyticsScreen() {
     }
   };
 
+  const normalizeToNEET = (raw = '') => {
+    const s = String(raw).toLowerCase();
+    if (s.includes('phys')) return 'Physics';
+    if (s.includes('chem')) return 'Chemistry';
+    if (s.includes('bio') || s.includes('bot') || s.includes('zoo')) return 'Biology';
+    return null;
+  };
+
+  const formatSeconds = (s) => {
+    if (!s || s < 60) return '< 1m';
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    if (m >= 60) {
+      const h = Math.floor(m / 60);
+      const mins = m % 60;
+      return mins > 0 ? `${h}h ${mins}m` : `${h}h`;
+    }
+    return sec > 0 ? `${m}m ${sec}s` : `${m}m`;
+  };
+
   // Extract available months from results
   const extractAvailableMonths = (list) => {
     const monthsMap = new Map();
@@ -373,6 +393,31 @@ export default function UserAnalyticsScreen() {
     setSubjectWeekly(sw);
   }, [results, selectedMonth]);
 
+  const subjectTimingData = useMemo(() => {
+    const filtered = filterResultsByMonth(results, selectedMonth);
+    const totals = { Physics: 0, Chemistry: 0, Biology: 0 };
+
+    filtered.forEach((r) => {
+      const rbs = safeParse(r.resultsBySubject);
+      Object.values(rbs).forEach((entry) => {
+        const key = normalizeToNEET(entry?.subjectName);
+        if (key && entry?.timeSpent) totals[key] += Number(entry.timeSpent);
+      });
+    });
+
+    const total = totals.Physics + totals.Chemistry + totals.Biology;
+    if (total === 0) return null;
+
+    return {
+      total,
+      subjects: [
+        { name: 'Physics',   seconds: totals.Physics,   color: CHART_COLORS.blue,  pct: Math.round((totals.Physics   / total) * 100) },
+        { name: 'Chemistry', seconds: totals.Chemistry, color: CHART_COLORS.amber, pct: Math.round((totals.Chemistry / total) * 100) },
+        { name: 'Biology',   seconds: totals.Biology,   color: CHART_COLORS.green, pct: Math.round((totals.Biology   / total) * 100) },
+      ],
+    };
+  }, [results, selectedMonth]);
+
   if (loading) {
     return (
       <RunningLoader />
@@ -588,6 +633,37 @@ export default function UserAnalyticsScreen() {
         </View>
       )}
 
+      {/* Subject Time Distribution */}
+      {subjectTimingData && (
+        <View style={{ paddingHorizontal: SPACING.md, marginBottom: 20 }}>
+          <View style={styles.timingCard}>
+            <View style={styles.timingCardHeader}>
+              <Icon name="time-outline" size={20} color={COLORS.primary} />
+              <Text style={styles.timingCardTitle}>Time Distribution</Text>
+            </View>
+            <Text style={styles.timingCardSub}>How you spend your test time this month</Text>
+
+            {subjectTimingData.subjects.map(({ name, seconds, color, pct }) => (
+              <View key={name} style={styles.timingRow}>
+                <View style={styles.timingRowTop}>
+                  <View style={[styles.timingDot, { backgroundColor: color }]} />
+                  <Text style={styles.timingSubjectName}>{name}</Text>
+                  <Text style={[styles.timingPct, { color }]}>{pct}%</Text>
+                  <Text style={styles.timingDuration}>{formatSeconds(seconds)}</Text>
+                </View>
+                <View style={styles.timingBarBg}>
+                  <View style={[styles.timingBarFill, { width: `${pct}%`, backgroundColor: color }]} />
+                </View>
+              </View>
+            ))}
+
+            <Text style={styles.timingTotal}>
+              Total: {formatSeconds(subjectTimingData.total)}
+            </Text>
+          </View>
+        </View>
+      )}
+
       <View style={{ height: 65 + insets.bottom }} />
 
       {/* Analytics Plan Popup - Shows only on first visit to unlocked analytics */}
@@ -731,4 +807,37 @@ const styles = StyleSheet.create({
     fontFamily: 'Poppins-Bold',
     fontSize: 14,
   },
+  timingCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: LAYOUT.borderRadius.md,
+    padding: SPACING.md,
+    ...SHADOWS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  timingCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  timingCardTitle: {
+    fontSize: FONTS.sizes.lg,
+    fontFamily: 'Poppins-Bold',
+    color: COLORS.text.primary,
+  },
+  timingCardSub: {
+    fontSize: FONTS.sizes.sm,
+    color: COLORS.text.secondary,
+    marginBottom: SPACING.md,
+  },
+  timingRow: { marginBottom: 12 },
+  timingRowTop: { flexDirection: 'row', alignItems: 'center', marginBottom: 6, gap: 6 },
+  timingDot: { width: 8, height: 8, borderRadius: 4 },
+  timingSubjectName: { flex: 1, fontSize: FONTS.sizes.sm, fontFamily: 'Poppins-SemiBold', color: COLORS.text.primary },
+  timingPct: { fontSize: FONTS.sizes.sm, fontFamily: 'Poppins-Bold', minWidth: 36, textAlign: 'right' },
+  timingDuration: { fontSize: FONTS.sizes.xs, color: COLORS.text.secondary, marginLeft: 6, minWidth: 48, textAlign: 'right' },
+  timingBarBg: { height: 6, backgroundColor: COLORS.background, borderRadius: 3, overflow: 'hidden' },
+  timingBarFill: { height: 6, borderRadius: 3 },
+  timingTotal: { fontSize: FONTS.sizes.xs, color: COLORS.text.secondary, textAlign: 'right', marginTop: 4 },
 });

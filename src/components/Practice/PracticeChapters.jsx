@@ -5,6 +5,7 @@ import {
   Image,
   TouchableOpacity,
   ActivityIndicator,
+  ScrollView,
   StyleSheet,
 } from "react-native";
 import Icon from "react-native-vector-icons/Ionicons";
@@ -24,6 +25,7 @@ import {
 } from "../../utils/imageMap";
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { TAB_BAR_HEIGHT } from "../../constants/theme";
 
 export default function PracticeChapters({ onBack }) { // ✅ Receive onBack prop
   const navigation = useNavigation();
@@ -147,7 +149,11 @@ export default function PracticeChapters({ onBack }) { // ✅ Receive onBack pro
   /* -------------------------------------------------------------------------- */
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={{ paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 20 }}
+      showsVerticalScrollIndicator={false}
+    >
       {/* ✅ Custom Inline Header */}
       <View style={[styles.headerRow, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={onBack} style={styles.backBtn}>
@@ -202,13 +208,13 @@ export default function PracticeChapters({ onBack }) { // ✅ Receive onBack pro
           </View>
         </View>
       ))}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
 
-  container: { paddingBottom: 60, backgroundColor: "#F1F8FF" },
+  container: { backgroundColor: "#F1F8FF" },
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20 },
   error: { color: "red", fontSize: 16 },
   headerRow: {

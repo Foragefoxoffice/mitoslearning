@@ -69,7 +69,7 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
       const wrong = s.wrong || 0;
       const acc = attempted ? Math.round((correct / attempted) * 100) : 0;
       const wAcc = attempted ? Math.round((wrong / attempted) * 100) : 0;
-      return { name, metrics, attempted, correct, wrong, acc, wAcc };
+      return { name, displayName: metrics.topicName ?? name, metrics, attempted, correct, wrong, acc, wAcc };
     })
     .sort((a, b) => b.wAcc - a.wAcc);
 
@@ -105,18 +105,6 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
 
         <TouchableOpacity
           onPress={() => {
-            setActiveMode("type");
-            setVisibleCount(5);
-          }}
-          style={[styles.switchBtn, activeMode === "type" && styles.switchBtnActive]}
-        >
-          <Text style={[styles.switchTxt, activeMode === "type" && styles.switchTxtActive]}>
-            Weak Types
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => {
             setActiveMode("topic");
             setVisibleCount(5);
           }}
@@ -124,6 +112,18 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
         >
           <Text style={[styles.switchTxt, activeMode === "topic" && styles.switchTxtActive]}>
             Weak Topics
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => {
+            setActiveMode("type");
+            setVisibleCount(5);
+          }}
+          style={[styles.switchBtn, activeMode === "type" && styles.switchBtnActive]}
+        >
+          <Text style={[styles.switchTxt, activeMode === "type" && styles.switchTxtActive]}>
+            Weak Types
           </Text>
         </TouchableOpacity>
       </View>
@@ -163,7 +163,12 @@ export default function SubjectTabsRN({ results = [], selectedMonth }) {
         <View key={row.name} style={styles.rowCard}>
 
           <View style={{ flex: 1 }}>
-            <Text style={styles.chapterName}>{row.name}</Text>
+            <Text style={styles.chapterName}>{row.displayName}</Text>
+            {activeMode === "topic" && (
+              <Text style={styles.fromChapterText}>
+                From: {Object.keys(row.metrics.chapters || {}).join(', ') || 'Unknown Chapter'}
+              </Text>
+            )}
 
             <View style={styles.rowStats}>
               <View style={styles.statItem}>
@@ -344,6 +349,14 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Poppins-Bold',
     color: COLORS.title,
+    marginBottom: 8,
+  },
+
+  fromChapterText: {
+    fontSize: 12,
+    fontFamily: 'Poppins-SemiBold',
+    color: COLORS.muted,
+    marginTop: -4,
     marginBottom: 8,
   },
 

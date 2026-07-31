@@ -270,7 +270,7 @@ export default function PracticeQuestionTypes({ navigation }) {
       {noMatches ? (
         <Text style={styles.noMatch}>No types match your search.</Text>
       ) : (
-        <ScrollView contentContainerStyle={[styles.listContainer, { paddingBottom: insets.bottom + 20 }]}>
+        <ScrollView contentContainerStyle={[styles.listContainer, { paddingBottom: insets.bottom + 100 }]}>
           {/* Select All Option */}
           {filteredTypes.length > 0 && (
             <TouchableOpacity

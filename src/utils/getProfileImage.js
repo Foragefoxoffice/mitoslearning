@@ -1,3 +1,5 @@
+import { IMAGE_BASE_URL } from "../config";
+
 export const getProfileImage = (profile) => {
   if (!profile) {
     return require("../assets/image/avatar.png");
@@ -7,5 +9,5 @@ export const getProfileImage = (profile) => {
     return { uri: profile };
   }
 
-  return { uri: `https://mitoslearning.in/${profile}` };
+  return { uri: `${IMAGE_BASE_URL}/${profile}` };
 };

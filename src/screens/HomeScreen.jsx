@@ -20,11 +20,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const FEATURES = [
   { id: "practice",     title: "Practice",       subtitle: "Chapter-wise",     iconName: "flash",         iconBg: ["#d1fae5","#6ee7b7"], iconColor: "#059669", accentColor: "#059669", screen: "PracticeHome" },
-  { id: "test",         title: "Test",            subtitle: "Custom sets",      iconName: "clipboard",     iconBg: ["#fef3c7","#fde68a"], iconColor: "#D97706", accentColor: "#D97706", screen: "TestHome" },
-  { id: "errorbook",    title: "Error Book",      subtitle: "Wrong answers",    iconName: "book",          iconBg: ["#fee2e2","#fca5a5"], iconColor: "#DC2626", accentColor: "#DC2626", screen: "ErrorBook" },
-  { id: "prevtests",    title: "Prev Tests",      subtitle: "Past results",     iconName: "time",          iconBg: ["#fce7f3","#f9a8d4"], iconColor: "#DB2777", accentColor: "#DB2777", screen: "MyTests" },
+  { id: "test",         title: "Test",            subtitle: "Custom Test",      iconName: "clipboard",     iconBg: ["#fef3c7","#fde68a"], iconColor: "#D97706", accentColor: "#D97706", screen: "TestHome" },
+  { id: "errorbook",    title: "Error Book",      subtitle: "Rectify Error",    iconName: "book",          iconBg: ["#fee2e2","#fca5a5"], iconColor: "#DC2626", accentColor: "#DC2626", screen: "ErrorBook" },
+  { id: "prevtests",    title: "Past Tests",      subtitle: "Past results",     iconName: "time",          iconBg: ["#fce7f3","#f9a8d4"], iconColor: "#DB2777", accentColor: "#DB2777", screen: "MyTests" },
   { id: "leaderboard",  title: "Leaderboard",     subtitle: "Your rank",        iconName: "trophy",        iconBg: ["#ede9fe","#c4b5fd"], iconColor: "#7C3AED", accentColor: "#7C3AED", screen: "Leaderboard" },
-  { id: "studymaterial",title: "Study Material",  subtitle: "Notes & PDFs",     iconName: "layers",        iconBg: ["#cffafe","#67e8f9"], iconColor: "#0891B2", accentColor: "#0891B2", screen: "StudyHome" },
+  { id: "studymaterial",title: "Study Material",  subtitle: "Notes & PDFs",     iconName: "document-text",        iconBg: ["#cffafe","#67e8f9"], iconColor: "#0891B2", accentColor: "#0891B2", screen: "StudyHome" },
   { id: "freematerial", title: "Free Material",   subtitle: "Open resources",   iconName: "gift",          iconBg: ["#d1fae5","#6ee7b7"], iconColor: "#059669", accentColor: "#059669", screen: "FreeMaterialsSubject" },
   { id: "favquestions", title: "Favourites",      subtitle: "Saved questions",  iconName: "heart",         iconBg: ["#fee2e2","#fca5a5"], iconColor: "#DC2626", accentColor: "#DC2626", screen: "FavoriteQuestions" },
 ];
@@ -92,7 +92,8 @@ export default function HomeScreen({ route, navigation }) {
             <View style={{ ...styles.section, marginTop: 0 }}>
               <Text style={styles.sectionTitle}>Continue Learning</Text>
               <TouchableOpacity style={styles.resumeCard} onPress={handleResumePractice} activeOpacity={0.85}>
-                <LinearGradient colors={["#eff6ff", "#dbeafe"]} style={styles.resumeGradient}>
+                <LinearGradient colors={["#eff6ff", "#dbeafe"]} style={StyleSheet.absoluteFill} />
+                <View style={styles.resumeGradient}>
                   <View style={styles.resumeIconWrap}>
                     <Icon name="flash" size={22} color={COLORS.primary} />
                   </View>
@@ -105,7 +106,7 @@ export default function HomeScreen({ route, navigation }) {
                     <Text style={styles.resumeMeta}>{percent}% complete · {left} questions left</Text>
                   </View>
                   <Icon name="chevron-forward" size={18} color={COLORS.primary} />
-                </LinearGradient>
+                </View>
               </TouchableOpacity>
             </View>
           );
@@ -119,29 +120,32 @@ export default function HomeScreen({ route, navigation }) {
           <TouchableOpacity
             onPress={() => navigation.navigate("TestSeriesPackages")}
             activeOpacity={0.88}
-            style={styles.testSeriesCard}
+            style={styles.testSeriesCardShadow}
           >
-            <LinearGradient
-              colors={["#1e3a8a", "#2563eb", "#6366f1"]}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-              style={styles.testSeriesGrad}
-            >
-              <View style={styles.tsCircle1} />
-              <View style={styles.tsCircle2} />
-              <View style={styles.testSeriesRow}>
-                <View style={{ flex: 1 }}>
-                  <View style={styles.tsBadge}>
-                    <Icon name="star" size={10} color="#fbbf24" />
-                    <Text style={styles.tsBadgeText}>NEWLY LAUNCHED</Text>
+            <View style={styles.testSeriesCard}>
+              <LinearGradient
+                colors={["#1e3a8a", "#2563eb", "#6366f1"]}
+                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={styles.testSeriesGrad}>
+                <View style={styles.tsCircle1} />
+                <View style={styles.tsCircle2} />
+                <View style={styles.testSeriesRow}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <View style={styles.tsBadge}>
+                      <Icon name="star" size={10} color="#fbbf24" />
+                      <Text style={styles.tsBadgeText}>NEWLY LAUNCHED</Text>
+                    </View>
+                    <Text style={styles.tsTitle}>Test Series</Text>
+                    <Text style={styles.tsSub}>Your gateway to complete NEET test preparation</Text>
                   </View>
-                  <Text style={styles.tsTitle}>Test Series</Text>
-                  <Text style={styles.tsSub}>Full 180Q NEET mock tests with analysis</Text>
-                </View>
-                <View style={styles.tsArrow}>
-                  <Icon name="chevron-forward" size={18} color="#fff" />
+                  <View style={styles.tsArrow}>
+                    <Icon name="chevron-forward" size={18} color="#fff" />
+                  </View>
                 </View>
               </View>
-            </LinearGradient>
+            </View>
           </TouchableOpacity>
 
           {/* Mark Booster */}
@@ -180,44 +184,47 @@ export default function HomeScreen({ route, navigation }) {
         {/* Score Predictor */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Score Predictor</Text>
-          <TouchableOpacity onPress={() => setShowScorePredictor(true)} activeOpacity={0.88}>
-            <LinearGradient
-              colors={["#312e81", "#4c1d95", "#5b21b6"]}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-              style={styles.scoreCard}
-            >
-              <View style={styles.scoreCircle1} />
-              <View style={styles.scoreCircle2} />
-              <View style={styles.scoreRow}>
-                <View style={{ flex: 1 }}>
-                  <View style={styles.scoreBadge}>
-                    <Icon name="golf" size={11} color="#fbbf24" />
-                    <Text style={styles.scoreBadgeText}>NEET PREDICTED SCORE</Text>
+          <TouchableOpacity onPress={() => setShowScorePredictor(true)} activeOpacity={0.88} style={styles.scoreCardShadow}>
+            <View style={styles.scoreCardClip}>
+              <LinearGradient
+                colors={["#312e81", "#4c1d95", "#5b21b6"]}
+                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={styles.scoreCard}>
+                <View style={styles.scoreCircle1} />
+                <View style={styles.scoreCircle2} />
+                <View style={styles.scoreRow}>
+                  <View style={styles.scoreLeft}>
+                    <View style={styles.scoreBadge}>
+                      <Icon name="golf" size={11} color="#fbbf24" />
+                      <Text style={styles.scoreBadgeText}>NEET PREDICTED SCORE</Text>
+                    </View>
+                    <View style={styles.scoreNumRow}>
+                      {scoreData
+                        ? <><Text style={styles.scoreNum}>{scoreData.total}</Text><Text style={styles.scoreMax}> / 720</Text></>
+                        : <ActivityIndicator color="#fff" size="small" style={{ marginVertical: 10 }} />
+                      }
+                    </View>
+                    <Text style={styles.scoreNote}>Based on your recent test performance ✨</Text>
+                    <View style={styles.fullReportBtn}>
+                      <Text style={styles.fullReportText}>Full Report</Text>
+                      <Icon name="chevron-forward" size={13} color="#fff" />
+                    </View>
                   </View>
-                  <View style={styles.scoreNumRow}>
-                    {scoreData
-                      ? <><Text style={styles.scoreNum}>{scoreData.total}</Text><Text style={styles.scoreMax}> / 720</Text></>
-                      : <ActivityIndicator color="#fff" size="small" style={{ marginVertical: 10 }} />
-                    }
-                  </View>
-                  <Text style={styles.scoreNote}>Based on your recent test performance ✨</Text>
-                  <View style={styles.fullReportBtn}>
-                    <Text style={styles.fullReportText}>Full Report</Text>
-                    <Icon name="chevron-forward" size={13} color="#fff" />
-                  </View>
-                </View>
-                <View style={styles.scoreStats}>
-                  <View style={styles.scoreStatBox}>
-                    <Text style={styles.scoreStatVal}>{scoreData ? `${scoreData.meanAcc}%` : "—"}</Text>
-                    <Text style={styles.scoreStatLabel}>Accuracy</Text>
-                  </View>
-                  <View style={styles.scoreStatBox}>
-                    <Icon name="stats-chart" size={20} color="#fff" />
-                    <Text style={styles.scoreStatLabel}>Details</Text>
+                  <View style={styles.scoreStats}>
+                    <View style={styles.scoreStatBox}>
+                      <Text style={styles.scoreStatVal} numberOfLines={1} adjustsFontSizeToFit>{scoreData ? `${scoreData.meanAcc}%` : "—"}</Text>
+                      <Text style={styles.scoreStatLabel} numberOfLines={1}>Accuracy</Text>
+                    </View>
+                    <View style={styles.scoreStatBox}>
+                      <Icon name="stats-chart" size={20} color="#fff" />
+                      <Text style={styles.scoreStatLabel} numberOfLines={1}>Details</Text>
+                    </View>
                   </View>
                 </View>
               </View>
-            </LinearGradient>
+            </View>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -271,8 +278,9 @@ const styles = StyleSheet.create({
   resumeMeta: { fontFamily: 'Poppins-Regular', fontSize: 11, color: '#4B5563' },
 
   // ── Test Series card ────────────────────────────────────────
-  testSeriesCard: { borderRadius: 18, overflow: 'hidden', marginBottom: 10, ...SHADOWS.sm },
-  testSeriesGrad: { padding: 20, position: 'relative', overflow: 'hidden' },
+  testSeriesCardShadow: { borderRadius: 18, marginBottom: 10, ...SHADOWS.sm },
+  testSeriesCard: { borderRadius: 18, overflow: 'hidden' },
+  testSeriesGrad: { padding: 20, position: 'relative' },
   tsCircle1: {
     position: 'absolute', width: 140, height: 140, borderRadius: 70,
     backgroundColor: 'rgba(255,255,255,0.07)', right: -30, top: -40,
@@ -348,9 +356,11 @@ const styles = StyleSheet.create({
   },
 
   // ── Score Predictor ─────────────────────────────────────────
+  scoreCardShadow: { borderRadius: 18, ...SHADOWS.sm },
+  scoreCardClip: { borderRadius: 18, overflow: 'hidden' },
   scoreCard: {
     borderRadius: 18, padding: 20,
-    overflow: 'hidden', position: 'relative', ...SHADOWS.sm,
+    position: 'relative',
   },
   scoreCircle1: {
     position: 'absolute', width: 170, height: 170, borderRadius: 85,
@@ -361,6 +371,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.04)', right: 80, bottom: -30,
   },
   scoreRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  scoreLeft: { flex: 1, minWidth: 0 },
   scoreBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 },
   scoreBadgeText: {
     fontFamily: 'Poppins-Bold',
@@ -389,11 +400,11 @@ const styles = StyleSheet.create({
     fontFamily: 'Poppins-SemiBold',
     fontSize: 13, color: '#fff',
   },
-  scoreStats: { gap: 8, marginLeft: 12 },
+  scoreStats: { flexShrink: 0, gap: 8, marginLeft: 12 },
   scoreStatBox: {
     backgroundColor: 'rgba(255,255,255,0.15)',
-    borderRadius: 12, padding: 12,
-    alignItems: 'center', minWidth: 72,
+    borderRadius: 12, paddingHorizontal: 10, paddingVertical: 12,
+    alignItems: 'center', width: 76,
   },
   scoreStatVal: {
     fontFamily: 'Poppins-Bold',

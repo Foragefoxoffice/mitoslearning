@@ -1,14 +1,19 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  View, Text, FlatList, TouchableOpacity, ActivityIndicator,
-  StyleSheet, StatusBar, Modal, ScrollView, Linking,
+  View, Text, FlatList, TouchableOpacity, Pressable, ActivityIndicator,
+  StyleSheet, StatusBar, Modal, ScrollView, Linking, BackHandler, Image, Dimensions,
 } from 'react-native';
+import Swiper from 'react-native-swiper';
+
+const SCREEN_WIDTH = Dimensions.get('window').width;
+const SCREEN_HEIGHT = Dimensions.get('window').height;
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { WebView } from 'react-native-webview';
+import YoutubePlayer from 'react-native-youtube-iframe';
 import { fetchTestSeriesTests, getMyTestRanks } from '../utils/api';
+import { IMAGE_BASE_URL } from '../config';
 
 const PRIMARY = '#693f86';
 
@@ -18,54 +23,32 @@ const getYouTubeVideoId = (url) => {
   return match ? match[1] : null;
 };
 
-const buildYouTubeHtml = (videoId) => `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
-    #player { width: 100%; height: 100%; }
-  </style>
-</head>
-<body>
-  <div id="player"></div>
-  <script>
-    var tag = document.createElement('script');
-    tag.src = 'https://www.youtube.com/iframe_api';
-    document.head.appendChild(tag);
-    var player;
-    function onYouTubeIframeAPIReady() {
-      player = new YT.Player('player', {
-        videoId: '${videoId}',
-        width: '100%',
-        height: '100%',
-        playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, fs: 1 },
-        events: {
-          onReady: function(e) { e.target.playVideo(); },
-          onError: function(e) {
-            window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ytError', code: e.data }));
-          }
-        }
-      });
-    }
-  </script>
-</body>
-</html>
-`;
 
 /* ─── Instructions bottom sheet ───────────────────────────────────────────── */
 function InstructionsModal({ visible, test, onClose, onStart }) {
+  const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible, onClose]);
+
   if (!test) return null;
   const subjectConfigs = test.subjectConfigs ?? [];
+  // Available height minus: sheet paddingTop(20) + handle(24) + buttons(~76) + gap at top(60)
+  const scrollMaxHeight = SCREEN_HEIGHT - insets.top - insets.bottom - 60 - 20 - 24 - 76;
 
   return (
-    <Modal visible={visible} transparent animationType="slide">
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={modal.overlay}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={modal.sheet}>
           <View style={modal.handle} />
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: scrollMaxHeight }} contentContainerStyle={{ paddingBottom: 8 }}>
             <Text style={modal.title}>{test.name}</Text>
             <Text style={modal.subtitle}>Read all instructions before starting</Text>
 
@@ -86,7 +69,7 @@ function InstructionsModal({ visible, test, onClose, onStart }) {
             {subjectConfigs.length > 0 && (
               <View style={modal.section}>
                 <Text style={modal.sectionTitle}>Subject Distribution</Text>
-                {subjectConfigs.map((sc) => (
+                {subjectConfigs.filter(sc => sc.questionCount > 0).map((sc) => (
                   <View key={sc.id} style={modal.subjectRow}>
                     <View style={modal.subjectDot} />
                     <Text style={modal.subjectName}>{sc.subjectName}</Text>
@@ -127,7 +110,7 @@ function InstructionsModal({ visible, test, onClose, onStart }) {
             </View>
           </ScrollView>
 
-          <View style={modal.buttons}>
+          <View style={[modal.buttons, { paddingBottom: Math.max(insets.bottom, 12) }]}>
             <TouchableOpacity style={modal.cancelBtn} onPress={onClose}>
               <Text style={modal.cancelText}>Cancel</Text>
             </TouchableOpacity>
@@ -147,7 +130,11 @@ export default function TestSeriesTestsScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const insets = useSafeAreaInsets();
-  const { packageId, packageTitle, isFreeAccess = false, packagePrice, packageMrp, physicalPrice, physicalMrp, features, paymentSubtitle } = route.params;
+  const { packageId, packageTitle, bannerImage = null, bannerImages = [], isFreeAccess = false, packagePrice, packageMrp, physicalPrice, physicalMrp, features, paymentSubtitle } = route.params;
+  
+  // Normalize banners to always be objects [{imageUrl, redirectUrl}]
+  const finalBanners = (bannerImages.length > 0 ? bannerImages : (bannerImage ? [bannerImage] : []))
+    .map(b => typeof b === 'string' ? { imageUrl: b, redirectUrl: null } : b);
 
   const [tests, setTests]               = useState([]);
   const [loading, setLoading]           = useState(true);
@@ -155,9 +142,47 @@ export default function TestSeriesTestsScreen() {
   const [selectedTest, setSelectedTest] = useState(null);
   const [showInstructions, setShowInstructions] = useState(false);
   const [tsResults, setTsResults]       = useState({});   // { [testId]: resultRecord }
+  const [expandedSyllabus, setExpandedSyllabus] = useState(new Set());
   const [ranks, setRanks]               = useState({});   // { [testId]: { rank, total } }
   const [videoModal, setVideoModal]     = useState(null); // { url, title }
   const [videoEmbedError, setVideoEmbedError] = useState(false);
+  const [bannerHeight, setBannerHeight] = useState(200);
+
+  const handleBannerPress = (redirectUrl) => {
+    if (!redirectUrl) return;
+    try {
+      if (redirectUrl.startsWith('http://') || redirectUrl.startsWith('https://')) {
+        Linking.openURL(redirectUrl);
+      } else {
+        const [screenName, queryString] = redirectUrl.split('?');
+        let params = {};
+        if (queryString) {
+          queryString.split('&').forEach(param => {
+            const [key, value] = param.split('=');
+            params[decodeURIComponent(key)] = decodeURIComponent(value);
+          });
+        }
+        navigation.navigate(screenName, params);
+      }
+    } catch (error) {
+      console.error('Banner navigation error:', error);
+    }
+  };
+
+  // Update banner height based on first image's aspect ratio
+  useEffect(() => {
+    if (finalBanners.length > 0) {
+      const firstBanner = `${IMAGE_BASE_URL}${finalBanners[0].imageUrl}`;
+      Image.getSize(firstBanner, (w, h) => {
+        const displayWidth = SCREEN_WIDTH - 32;
+        const calculatedHeight = displayWidth * (h / w);
+        setBannerHeight(calculatedHeight);
+      }, () => {
+        // Fallback to 16:9 if loading fails
+        setBannerHeight((SCREEN_WIDTH - 32) * (9 / 16));
+      });
+    }
+  }, [finalBanners]);
 
   // Load tests once
   useEffect(() => {
@@ -178,7 +203,7 @@ export default function TestSeriesTestsScreen() {
   // Reload saved results + ranks every time screen is focused
   useFocusEffect(
     useCallback(() => {
-      const loadResults = async () => {
+      const loadResultsThenRanks = async () => {
         try {
           const allKeys = await AsyncStorage.getAllKeys();
           const tsKeys = allKeys.filter(k => k.startsWith('ts_result_'));
@@ -193,15 +218,17 @@ export default function TestSeriesTestsScreen() {
           });
           setTsResults(obj);
         } catch { /* ignore */ }
-      };
-      const loadRanks = async () => {
+
+        // Fetch ranks after results are confirmed
         try {
           const data = await getMyTestRanks();
-          setRanks(data);
+          // Normalize all keys to strings for consistent lookup
+          const normalized = {};
+          Object.keys(data).forEach(k => { normalized[String(k)] = data[k]; });
+          setRanks(normalized);
         } catch { /* ignore — ranks are optional */ }
       };
-      loadResults();
-      loadRanks();
+      loadResultsThenRanks();
     }, []),
   );
 
@@ -219,6 +246,7 @@ export default function TestSeriesTestsScreen() {
         isPhysicalPurchased: false,
         features: features || null,
         paymentSubtitle: paymentSubtitle || null,
+        bannerImages: finalBanners,
       });
       return;
     }
@@ -246,11 +274,18 @@ export default function TestSeriesTestsScreen() {
   /* ─── Test card ─────────────────────────────────────────────────────────── */
   const renderTest = ({ item, index }) => {
     const result = tsResults[String(item.id)];
-    const rankInfo = ranks[item.id];
+    const rankInfo = ranks[String(item.id)];
     const attempted = !!result;
     const isComingSoon = !item.isPublished;
     const isLocked = isFreeAccess && index > 0;
     const isFreeFirst = isFreeAccess && index === 0;
+
+    const syllabusOpen = expandedSyllabus.has(item.id);
+    const toggleSyllabus = () => setExpandedSyllabus((prev) => {
+      const next = new Set(prev);
+      next.has(item.id) ? next.delete(item.id) : next.add(item.id);
+      return next;
+    });
 
     if (isComingSoon) {
       return (
@@ -277,14 +312,25 @@ export default function TestSeriesTestsScreen() {
               <Text style={[styles.metaText, { color: '#D97706' }]}>Coming Soon</Text>
             </View>
           </View>
+          {!!item.syllabus && (
+            <TouchableOpacity style={[styles.syllabusToggle, syllabusOpen && styles.syllabusToggleOpen]} onPress={toggleSyllabus} activeOpacity={0.8}>
+              <Text style={[styles.syllabusToggleText, syllabusOpen && { color: '#fff' }]}>View Syllabus</Text>
+              <Icon name={syllabusOpen ? 'chevron-up' : 'chevron-down'} size={16} color={syllabusOpen ? '#fff' : PRIMARY} />
+            </TouchableOpacity>
+          )}
+          {syllabusOpen && !!item.syllabus && (
+            <View style={styles.syllabusBody}>
+              <Text style={styles.syllabusText}>{item.syllabus}</Text>
+            </View>
+          )}
         </View>
       );
     }
 
     return (
       <TouchableOpacity
-        activeOpacity={isLocked ? 0.7 : 1}
-        onPress={isLocked ? () => handleTestPress(item, index) : undefined}
+        activeOpacity={0.85}
+        onPress={() => handleTestPress(item, index)}
         style={[styles.testCard, isLocked && styles.lockedCard]}
       >
         {/* Free Trial banner on first test */}
@@ -309,7 +355,7 @@ export default function TestSeriesTestsScreen() {
             <Text style={[styles.testName, isLocked && { color: '#9CA3AF' }]}>{item.name}</Text>
 
             <View style={styles.subjectPills}>
-              {(item.subjectConfigs ?? []).map((sc) => (
+              {(item.subjectConfigs ?? []).filter(sc => sc.questionCount > 0).map((sc) => (
                 <View key={sc.id} style={[styles.pill, isLocked && { backgroundColor: '#F3F4F6' }]}>
                   <Text style={[styles.pillText, isLocked && { color: '#9CA3AF' }]}>{sc.subjectName}: {sc.questionCount}Q</Text>
                 </View>
@@ -329,7 +375,7 @@ export default function TestSeriesTestsScreen() {
                 <View style={styles.scorePill}>
                   <Icon name="podium-outline" size={12} color="#16A34A" />
                   <Text style={styles.scoreText}>
-                    {rankInfo ? `#${rankInfo.rank}/${rankInfo.total}` : `${result.score}/${result.totalMarks}`}
+                    {rankInfo ? `#${rankInfo.rank}/${rankInfo.total}` : `Score: ${result.score}`}
                   </Text>
                 </View>
               )}
@@ -370,6 +416,19 @@ export default function TestSeriesTestsScreen() {
                 <Text style={[styles.actionBtnText, { color: '#FF0000' }]}>Video</Text>
               </TouchableOpacity>
             )}
+          </View>
+        )}
+
+        {/* Syllabus expandable */}
+        {!!item.syllabus && (
+          <TouchableOpacity style={[styles.syllabusToggle, syllabusOpen && styles.syllabusToggleOpen]} onPress={toggleSyllabus} activeOpacity={0.8}>
+            <Text style={[styles.syllabusToggleText, syllabusOpen && { color: '#fff' }]}>View Syllabus</Text>
+            <Icon name={syllabusOpen ? 'chevron-up' : 'chevron-down'} size={16} color={syllabusOpen ? '#fff' : PRIMARY} />
+          </TouchableOpacity>
+        )}
+        {syllabusOpen && !!item.syllabus && (
+          <View style={styles.syllabusBody}>
+            <Text style={styles.syllabusText}>{item.syllabus}</Text>
           </View>
         )}
       </TouchableOpacity>
@@ -416,6 +475,35 @@ export default function TestSeriesTestsScreen() {
           data={tests}
           keyExtractor={(item) => String(item.id)}
           renderItem={renderTest}
+          ListHeaderComponent={
+            finalBanners.length > 0 ? (
+              <View style={styles.bannerContainer}>
+                <Swiper
+                  autoplay
+                  autoplayTimeout={5}
+                  height={bannerHeight}
+                  activeDotColor={PRIMARY}
+                  dotColor="rgba(255,255,255,0.5)"
+                  paginationStyle={{ bottom: 10 }}
+                  removeClippedSubviews={false}
+                >
+                  {finalBanners.map((img, idx) => (
+                    <TouchableOpacity 
+                      key={idx} 
+                      activeOpacity={0.9}
+                      onPress={() => handleBannerPress(img.redirectUrl)}
+                    >
+                      <Image
+                        source={{ uri: `${IMAGE_BASE_URL}${img.imageUrl}` }}
+                        style={[styles.packageBanner, { height: bannerHeight }]}
+                        resizeMode="cover"
+                      />
+                    </TouchableOpacity>
+                  ))}
+                </Swiper>
+              </View>
+            ) : null
+          }
           contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 20 }]}
           showsVerticalScrollIndicator={false}
         />
@@ -465,23 +553,15 @@ export default function TestSeriesTestsScreen() {
                   </TouchableOpacity>
                 </View>
               ) : (
-                <WebView
-                  source={{ html: buildYouTubeHtml(videoId), baseUrl: 'https://www.youtube.com' }}
-                  style={{ flex: 1, backgroundColor: '#000' }}
-                  allowsFullscreenVideo
-                  mediaPlaybackRequiresUserAction={false}
-                  javaScriptEnabled
-                  domStorageEnabled
-                  originWhitelist={['*']}
-                  mixedContentMode="always"
-                  userAgent="Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-                  onMessage={(e) => {
-                    try {
-                      const msg = JSON.parse(e.nativeEvent.data);
-                      if (msg.type === 'ytError') setVideoEmbedError(true);
-                    } catch {}
-                  }}
-                />
+                <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}>
+                  <YoutubePlayer
+                    height={SCREEN_WIDTH * 9 / 16}
+                    width={SCREEN_WIDTH}
+                    videoId={videoId}
+                    play
+                    webViewProps={{ allowsFullscreenVideo: true }}
+                  />
+                </View>
               )
             ) : (
               <View style={styles.videoError}>
@@ -532,6 +612,19 @@ const styles = StyleSheet.create({
   },
   headerBadgeText: { fontSize: 11, fontFamily: 'Poppins-Bold', color: PRIMARY },
   list: { padding: 16 },
+  bannerContainer: {
+    width: SCREEN_WIDTH - 32,
+    marginBottom: 16,
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: '#fff',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  packageBanner: { width: SCREEN_WIDTH - 32, borderRadius: 14 },
 
   testCard: {
     backgroundColor: '#fff', borderRadius: 16, marginBottom: 14,
@@ -574,6 +667,17 @@ const styles = StyleSheet.create({
   retakeBadge: { backgroundColor: '#6B7280' },
   lockedBadge: { backgroundColor: '#CBD5E1' },
   lockedCard: { opacity: 0.9 },
+  syllabusToggle: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 16, paddingVertical: 11,
+    borderTopWidth: 1, borderTopColor: '#F3F4F6',
+  },
+  syllabusToggleOpen: { backgroundColor: PRIMARY },
+  syllabusToggleText: { fontSize: 13, fontFamily: 'Poppins-SemiBold', color: PRIMARY },
+  syllabusBody: {
+    backgroundColor: PRIMARY, paddingHorizontal: 16, paddingBottom: 14, paddingTop: 2,
+  },
+  syllabusText: { fontSize: 13, fontFamily: 'Poppins-Regular', color: '#fff', lineHeight: 22 },
   numberBadgeLocked: { backgroundColor: '#94A3B8' },
   freeTrialBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
@@ -631,7 +735,7 @@ const modal = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    padding: 20, maxHeight: '90%',
+    paddingHorizontal: 20, paddingTop: 20,
   },
   handle: {
     width: 40, height: 4, backgroundColor: '#D1D5DB',
@@ -665,7 +769,7 @@ const modal = StyleSheet.create({
   insRow: { flexDirection: 'row', gap: 8, marginBottom: 6 },
   insBullet: { fontSize: 14, color: PRIMARY, marginTop: 1 },
   insText: { flex: 1, fontSize: 13, color: '#4B5563', lineHeight: 20 },
-  buttons: { flexDirection: 'row', gap: 12, paddingTop: 16 },
+  buttons: { flexDirection: 'row', gap: 12, paddingTop: 14 },
   cancelBtn: {
     flex: 1, paddingVertical: 13, borderRadius: 12,
     borderWidth: 1.5, borderColor: '#E5E7EB', alignItems: 'center',

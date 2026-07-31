@@ -914,7 +914,7 @@ export default function TestScreen() {
 
   /* --------------------------- MAIN TEST SCREEN --------------------------- */
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       {/* ✅ Header shows RAW subject */}
       <TestHeader
         title={current?.rawSubject || 'Test'}
@@ -1190,7 +1190,7 @@ export default function TestScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 

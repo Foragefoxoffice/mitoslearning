@@ -36,21 +36,29 @@ export default function BannerCarousel({ section = 'HOME' }) {
           const active = data.filter((b) => {
             if (!b.isActive) return false;
             if (b.platform !== 'MOBILE_APP') return false;
-            if (b.targetUser === 'ALL') return true;
 
-            if (b.targetUser === 'ACTIVE_TRIAL') return isTrialActive;
-            if (b.targetUser === 'TRIAL_EXPIRED') return isTrialExpired;
+            let targets;
+            try {
+              targets = Array.isArray(b.targetUsers)
+                ? b.targetUsers
+                : JSON.parse(b.targetUsers || '["ALL"]');
+            } catch {
+              targets = ['ALL'];
+            }
+
+            if (targets.includes('ALL')) return true;
+            if (targets.includes('ACTIVE_TRIAL') && isTrialActive) return true;
+            if (targets.includes('TRIAL_EXPIRED') && isTrialExpired) return true;
 
             const statusMap = {
               'PREMIUM': 'PREMIUM',
               'TRIAL': 'TRIALED',
               'TRIALED': 'TRIALED',
               'REGISTERED': 'REGISTERED',
-              'SUSPENDED': 'SUSPENDED'
+              'SUSPENDED': 'SUSPENDED',
             };
-
             const myStatus = statusMap[subscriptionStatus] || 'REGISTERED';
-            return b.targetUser === myStatus;
+            return targets.includes(myStatus);
           });
 
           const sorted = active.sort((a, b) => a.priority - b.priority);

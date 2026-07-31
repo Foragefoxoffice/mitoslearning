@@ -1,14 +1,12 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Alert, Platform, AppState } from "react-native";
+import { Platform, AppState } from "react-native";
 
 import {
     startFreeTrial as startTrialAPI,
     getMe,
     getActivePlans
 } from "../utils/api";
-
-import { verifyGoogleOneTimePurchase } from "../utils/api"; // 👈 your api.js method
 
 export const SubscriptionContext = createContext();
 export const useSubscription = () => useContext(SubscriptionContext);
@@ -106,11 +104,13 @@ export const SubscriptionProvider = ({ children }) => {
             setPlansLoading(true);
            
             const platform = Platform.OS === 'android' ? 'ANDROID' : Platform.OS === 'ios' ? 'IOS' : 'WEB';
-            const backendPlans = await getActivePlans(platform);
+            // Fetch without platform filter so all plans are returned regardless of platform pricing
+            const backendPlans = await getActivePlans();
             console.log("backendPlans", backendPlans);
             // Transform backend plans to UI format
             const transformedPlans = backendPlans.map(plan => {
-                const platformPrice = plan.prices?.[0]; // Get first price for this platform
+                // Prefer current platform price, fall back to any active price
+                const platformPrice = plan.prices?.find(p => p.platform === platform) || plan.prices?.[0];
                 if (!platformPrice) return null;
 
                 // Extract year from title or expiresAt
@@ -128,13 +128,14 @@ export const SubscriptionProvider = ({ children }) => {
                     id: (platformPrice.productId || `plan_${plan.id}`).trim(),
                     title: plan.title.replace(' Plan', ''),
                     year: year,
+                    code: plan.code,
                     subtitle: plan.code.includes('2026') ? 'Best for Class 12' :
                         plan.code.includes('2027') ? 'Class 11 + 12 Full Prep' :
                             'Foundation (Class 10+)',
-                    price: discountedPrice, // Using discounted price as base price reference
+                    price: discountedPrice,
                     originalPrice: originalPrice,
-                    discountedPrice: discountedPrice, // ✅ Expose discounted price
-                    popular: plan.code.includes('2027'), // Mark 2027 as popular
+                    discountedPrice: discountedPrice,
+                    popular: plan.code.includes('2027'),
                     offerPercent: offerPercent,
                     offerAmount: offerAmount,
                     finalPrice: finalPrice,
@@ -154,16 +155,6 @@ export const SubscriptionProvider = ({ children }) => {
             setPlans(yearlyPlans); // Only show yearly plans in main list
             setMonthlyPlan(monthlyPlans[0] || null); // Store first monthly plan for popup
 
-            // ✅ Extract product IDs and load them in PaymentService (include all plans)
-            const productIds = backendPlans
-                .map(plan => plan.prices?.[0]?.productId?.trim())
-                .filter(Boolean); // Remove nulls/undefined
-
-            if (productIds.length > 0) {
-                console.log('📦 Loading product IDs in PaymentService:', productIds);
-                const PaymentService = require('../utils/PaymentService').default;
-                await PaymentService.loadProducts(productIds);
-            }
         } catch (error) {
             console.error('❌ Failed to fetch plans from backend:', error);
             setPlans([]); // Set empty array on error - fully dynamic
@@ -312,36 +303,6 @@ export const SubscriptionProvider = ({ children }) => {
     };
 
     /* ======================================================
-       GOOGLE PLAY VERIFICATION (ONE-TIME PURCHASE)
-    ====================================================== */
-
-    const verifyGooglePurchase = async (purchase) => {
-        try {
-            if (Platform.OS !== "android") return false;
-
-            const payload = {
-                purchaseToken: purchase.purchaseToken,
-                productId: purchase.productId,
-                packageName: purchase.packageNameAndroid,
-            };
-
-            await verifyGoogleOneTimePurchase(payload);
-
-            // 🔄 Refresh status from backend
-            await checkStatus();
-
-            return true;
-        } catch (err) {
-            console.error("Google verify failed:", err);
-            Alert.alert(
-                "Verification Failed",
-                "Payment was received but verification failed. Please contact support."
-            );
-            return false;
-        }
-    };
-
-    /* ======================================================
        HELPERS
     ====================================================== */
 
@@ -409,7 +370,6 @@ export const SubscriptionProvider = ({ children }) => {
                 isTrialExpired: isTrialExpired(),
                 checkStatus,
                 activateTrial,
-                verifyGooglePurchase, // 🔥 USED BY PaymentService
                 getDaysRemaining,
                 NEET_PLANS,
                 plans, // ✅ Dynamic plans from backend

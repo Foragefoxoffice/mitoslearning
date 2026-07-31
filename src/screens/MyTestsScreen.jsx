@@ -38,7 +38,11 @@ const isTestSeries = test => String(test.testName || '').startsWith('[Test Serie
 
 const getTestLabel = test => {
   if (isTestSeries(test)) return String(test.testName).replace('[Test Series] ', '');
-  return TEST_LABELS[test.testName] || 'Test';
+  const base = TEST_LABELS[test.testName] || 'Test';
+  if (test.portionName && test.portionName !== 'Unknown Portion' && test.testName !== 'full-portion') {
+    return `${test.portionName} — ${base}`;
+  }
+  return base;
 };
 
 const getTestColor = test => {
@@ -85,7 +89,7 @@ function AnalyticsModal({ test, onClose }) {
           {/* Handle */}
           <View style={analyticsStyles.handle} />
 
-          <Text style={analyticsStyles.title}>Analytics Score</Text>
+          <Text style={analyticsStyles.title}>Score Analytics</Text>
           <Text style={analyticsStyles.date}>
             {new Date(test.date).toLocaleDateString('en-IN', {
               day: '2-digit', month: 'short', year: 'numeric',
@@ -150,6 +154,13 @@ function AnalyticsModal({ test, onClose }) {
 function ActionModal({ test, onReattempt, onViewAnswers, onAnalytics, onClose }) {
   const insets = useSafeAreaInsets();
   const color = getTestColor(test);
+  const [chaptersOpen, setChaptersOpen] = useState(false);
+
+  const chapters = test.allChapters && Object.keys(test.allChapters).length > 0
+    ? Object.values(test.allChapters).filter(ch => ch.chapterName)
+    : test.resultsByChapter
+      ? Object.values(test.resultsByChapter).filter(ch => ch.chapterName)
+      : [];
 
   return (
     <Modal visible animationType="slide" transparent>
@@ -164,6 +175,30 @@ function ActionModal({ test, onReattempt, onViewAnswers, onAnalytics, onClose })
           })}
         </Text>
 
+        {chapters.length > 0 && (
+          <View style={actionStyles.accordion}>
+            <TouchableOpacity
+              style={actionStyles.accordionHeader}
+              onPress={() => setChaptersOpen(o => !o)}
+              activeOpacity={0.75}
+            >
+              <Icon name="library-outline" size={15} color="#5B21B6" />
+              <Text style={actionStyles.accordionTitle}>Chapters ({chapters.length})</Text>
+              <Icon name={chaptersOpen ? 'chevron-up' : 'chevron-down'} size={15} color="#7C3AED" />
+            </TouchableOpacity>
+            {chaptersOpen && (
+              <ScrollView style={actionStyles.accordionBody} nestedScrollEnabled showsVerticalScrollIndicator={false}>
+                {chapters.map((ch, i) => (
+                  <View key={i} style={actionStyles.chapterRow}>
+                    <View style={actionStyles.chapterDot} />
+                    <Text style={actionStyles.chapterName}>{ch.chapterName}</Text>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+        )}
+
         <TouchableOpacity style={[actionStyles.btn, { backgroundColor: '#2563EB' }]} onPress={onReattempt}>
           <Icon name="refresh-circle" size={22} color="#fff" />
           <Text style={actionStyles.btnText}>Re-attempt Test</Text>
@@ -176,7 +211,7 @@ function ActionModal({ test, onReattempt, onViewAnswers, onAnalytics, onClose })
 
         <TouchableOpacity style={[actionStyles.btn, { backgroundColor: '#6366F1' }]} onPress={onAnalytics}>
           <Icon name="bar-chart" size={22} color="#fff" />
-          <Text style={actionStyles.btnText}>Analytics Score</Text>
+          <Text style={actionStyles.btnText}>Score Analytics</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={actionStyles.cancelBtn} onPress={onClose}>
@@ -218,15 +253,56 @@ export default function MyTestsScreen() {
           // Fetch from backend and merge
           const dbTests = await getUserTests();
           if (dbTests.length > 0) {
-            const localById = new Map(localTests.map(t => [String(t.id), t]));
-            const merged = [...localTests];
-            const seen = new Set(localTests.map(t => String(t.id)));
+            // Build a lookup of DB tests by id and by dedup key
+            const dbById = new Map();
+            const dbByDedupKey = new Map();
+            for (const t of dbTests) {
+              dbById.set(String(t.id), t);
+              const dateStr = (t.createdAt || '').slice(0, 16);
+              dbByDedupKey.set(`${dateStr}_${t.score}_${t.testName || ''}`, t);
+            }
+
+            const parseDbChapters = (t) => {
+              if (t.resultsByChapter && typeof t.resultsByChapter === 'string') {
+                try { t.resultsByChapter = JSON.parse(t.resultsByChapter); } catch { /* ignore */ }
+              }
+              return t;
+            };
+
+            // Enrich existing local tests with chapter data from DB if missing
+            const enriched = localTests.map(local => {
+              const dbMatch = dbById.get(String(local.id)) ||
+                dbByDedupKey.get(`${(local.date || local.createdAt || '').slice(0, 16)}_${local.score}_${local.testName || ''}`);
+              if (!dbMatch) return local;
+              const updates = {};
+              if (!local.resultsByChapter || !Object.keys(local.resultsByChapter).length) {
+                parseDbChapters(dbMatch);
+                updates.resultsByChapter = dbMatch.resultsByChapter;
+              }
+              if (!local.allChapters || !Object.keys(local.allChapters).length) {
+                if (dbMatch.allChapters && typeof dbMatch.allChapters === 'string') {
+                  try { dbMatch.allChapters = JSON.parse(dbMatch.allChapters); } catch { /* ignore */ }
+                }
+                updates.allChapters = dbMatch.allChapters;
+              }
+              return Object.keys(updates).length ? { ...local, ...updates } : local;
+            });
+
+            // Dedup key: prefer id match, fallback to createdAt+score+testName for old local records
+            const localDedupKeys = new Set(enriched.map(t => {
+              const dateStr = (t.date || t.createdAt || '').slice(0, 16);
+              return `${dateStr}_${t.score}_${t.testName || ''}`;
+            }));
+            const merged = [...enriched];
+            const seen = new Set(enriched.map(t => String(t.id)));
 
             for (const t of dbTests) {
-              if (!seen.has(String(t.id))) {
+              const dbDateStr = (t.createdAt || '').slice(0, 16);
+              const dbDedupKey = `${dbDateStr}_${t.score}_${t.testName || ''}`;
+              if (!seen.has(String(t.id)) && !localDedupKeys.has(dbDedupKey)) {
                 // ✅ If from DB, parse detailed responses into questions/answers
                 t.date = t.createdAt; // Unified field name
-                
+
                 try {
                   if (t.responses) {
                     const parsedResps = typeof t.responses === 'string' ? JSON.parse(t.responses) : t.responses;
@@ -236,12 +312,16 @@ export default function MyTestsScreen() {
                       if (r.id) t.userAnswers[r.id] = r.userOption;
                     });
                   }
-                  
+
                   if (t.resultsBySubject && typeof t.resultsBySubject === 'string') {
                     t.resultsBySubject = JSON.parse(t.resultsBySubject);
                   }
                   if (t.resultsByType && typeof t.resultsByType === 'string') {
                     t.resultsByType = JSON.parse(t.resultsByType);
+                  }
+                  parseDbChapters(t);
+                  if (t.allChapters && typeof t.allChapters === 'string') {
+                    try { t.allChapters = JSON.parse(t.allChapters); } catch { /* ignore */ }
                   }
                 } catch (e) {
                   console.log('Error parsing DB data for test:', t.id);
@@ -600,7 +680,20 @@ const actionStyles = StyleSheet.create({
     marginBottom: 20,
   },
   label: { fontSize: 18, fontFamily: 'Poppins-Bold', color: '#111827', marginBottom: 4 },
-  meta: { fontSize: 13, color: '#6B7280', marginBottom: 20 },
+  meta: { fontSize: 13, color: '#6B7280', marginBottom: 10 },
+  accordion: {
+    borderWidth: 1, borderColor: '#EDE9FE', borderRadius: 12,
+    overflow: 'hidden', marginBottom: 16,
+  },
+  accordionHeader: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: '#F5F3FF', paddingHorizontal: 14, paddingVertical: 10,
+  },
+  accordionTitle: { flex: 1, fontSize: 13, fontFamily: 'Poppins-SemiBold', color: '#5B21B6' },
+  accordionBody: { backgroundColor: '#fff', paddingHorizontal: 14, paddingVertical: 8, maxHeight: 200 },
+  chapterRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
+  chapterDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#7C3AED' },
+  chapterName: { flex: 1, fontSize: 13, color: '#374151', fontFamily: 'Poppins-Medium' },
   btn: {
     flexDirection: 'row',
     alignItems: 'center',

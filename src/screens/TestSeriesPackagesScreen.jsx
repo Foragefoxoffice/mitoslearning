@@ -44,6 +44,7 @@ export default function TestSeriesPackagesScreen() {
 
   const handleBundlePress = () => {
     if (!bundle) return;
+    const rawBanners = Array.isArray(bundle.bannerImages) ? bundle.bannerImages : [];
     navigation.navigate('TestSeriesPayment', {
       isBundle: true,
       packageId: null,
@@ -56,19 +57,26 @@ export default function TestSeriesPackagesScreen() {
       isPhysicalPurchased: false,
       features: bundle.features || null,
       paymentSubtitle: bundle.paymentSubtitle || null,
+      bannerImages: rawBanners,
       onSuccess: () => loadPackages(true),
     });
   };
 
   const handlePackagePress = (pkg) => {
     if (!pkg.isActive) return;
+    const navParams = { 
+      packageId: pkg.id, 
+      packageTitle: pkg.title, 
+      bannerImage: pkg.bannerImage || null,
+      bannerImages: pkg.bannerImages || (pkg.bannerImage ? [pkg.bannerImage] : []) 
+    };
+
     if (pkg.price === 0 || pkg.isPurchased) {
-      navigation.navigate('TestSeriesTests', { packageId: pkg.id, packageTitle: pkg.title });
+      navigation.navigate('TestSeriesTests', navParams);
     } else {
       // First test is free — let them in with free access flag
       navigation.navigate('TestSeriesTests', {
-        packageId: pkg.id,
-        packageTitle: pkg.title,
+        ...navParams,
         isFreeAccess: true,
         packagePrice: pkg.price,
         packageMrp: pkg.mrp,
@@ -103,7 +111,7 @@ export default function TestSeriesPackagesScreen() {
                 </View>
               )}
             </View>
-            <Text style={styles.bundleSubtitle}>Access every current & future test package</Text>
+            <Text style={styles.bundleSubtitle}>Get every test series at the best value</Text>
           </View>
         </View>
         <View style={styles.bundlePriceBox}>
@@ -156,9 +164,10 @@ export default function TestSeriesPackagesScreen() {
         onPress={() => handlePackagePress(item)}
         activeOpacity={0.85}
       >
-        <View style={[styles.iconBox, { backgroundColor: color + '15' }]}>
-          <Icon name="document-text-outline" size={26} color={color} />
-        </View>
+        <View style={styles.cardBody}>
+          <View style={[styles.iconBox, { backgroundColor: color + '15' }]}>
+            <Icon name="document-text-outline" size={26} color={color} />
+          </View>
 
         <View style={styles.packageInfo}>
           <Text style={styles.packageTitle}>{item.title}</Text>
@@ -182,11 +191,11 @@ export default function TestSeriesPackagesScreen() {
             )}
           </View>
 
-          {/* E-Test Series row */}
+          {/* Online Test Series row */}
           <View style={styles.typeRow}>
             <View style={styles.typeLabel}>
               <Icon name="phone-portrait-outline" size={13} color="#7C3AED" />
-              <Text style={styles.typeLabelText}>E-Test Series</Text>
+              <Text style={styles.typeLabelText}>Online Test Series</Text>
             </View>
             {isFree ? (
               <View style={[styles.metaBadge, { backgroundColor: '#DCFCE7' }]}>
@@ -196,7 +205,7 @@ export default function TestSeriesPackagesScreen() {
             ) : isPurchased ? (
               <View style={[styles.metaBadge, { backgroundColor: '#DCFCE7' }]}>
                 <Icon name="checkmark-circle-outline" size={12} color="#16A34A" />
-                <Text style={[styles.metaText, { color: '#16A34A' }]}>Purchased</Text>
+                <Text style={[styles.metaText, { color: '#16A34A' }]}>Paid</Text>
               </View>
             ) : (
               <View style={styles.typePriceBox}>
@@ -213,12 +222,12 @@ export default function TestSeriesPackagesScreen() {
             <View style={[styles.typeRow, { marginTop: 6 }]}>
               <View style={styles.typeLabel}>
                 <Icon name="cube-outline" size={13} color="#D97706" />
-                <Text style={[styles.typeLabelText, { color: '#92400E' }]}>Physical + E-Test</Text>
+                <Text style={[styles.typeLabelText, { color: '#92400E' }]}>Physical + Online Test</Text>
               </View>
               {isPhysicalPurchased ? (
                 <View style={[styles.metaBadge, { backgroundColor: '#DCFCE7' }]}>
                   <Icon name="checkmark-circle-outline" size={12} color="#16A34A" />
-                  <Text style={[styles.metaText, { color: '#16A34A' }]}>Purchased</Text>
+                  <Text style={[styles.metaText, { color: '#16A34A' }]}>Paid</Text>
                 </View>
               ) : (
                 <View style={styles.typePriceBox}>
@@ -232,7 +241,8 @@ export default function TestSeriesPackagesScreen() {
           )}
         </View>
 
-        <Icon name="chevron-forward" size={20} color="#9CA3AF" />
+          <Icon name="chevron-forward" size={20} color="#9CA3AF" />
+        </View>
       </TouchableOpacity>
     );
   };
@@ -331,6 +341,7 @@ const styles = StyleSheet.create({
   typeMrp: { fontSize: 11, color: '#9CA3AF', textDecorationLine: 'line-through' },
   typePrice: { fontSize: 14, fontFamily: 'Poppins-ExtraBold' },
   iconBox: { width: 50, height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  cardBody: { flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1 },
   packageInfo: { flex: 1 },
   packageTitle: { fontSize: 16, fontFamily: 'Poppins-Bold', color: '#111827', marginBottom: 3 },
   packageDesc: { fontSize: 13, color: '#6B7280', marginBottom: 8, lineHeight: 18 },

@@ -23,7 +23,8 @@ import TestNavigation from '../components/fulltest/TestNavigation';
 import TestTimer from '../components/fulltest/TestTimer';
 import TestResults from '../components/fulltest/TestResults';
 
-import { fetchTestSeriesPlay, saveTestResult } from '../utils/api';
+import { fetchTestSeriesPlay, saveTestResult, checkTsFavoriteStatus, addFavoriteTsQuestion, removeFavoriteTsQuestion, reportWrongQuestion } from '../utils/api';
+import ReportModal from '../components/fulltest/ReportModal';
 
 const PRIMARY = '#693f86';
 
@@ -52,6 +53,10 @@ export default function TestSeriesTestScreen() {
   const [showFinishConfirm, setShowFinishConfirm] = useState(false);
   const [viewAnswersMode, setViewAnswersMode] = useState(false);
 
+  const [userId, setUserId] = useState(null);
+  const [favoriteQuestions, setFavoriteQuestions] = useState({});
+  const [showReportModal, setShowReportModal] = useState(false);
+
   const [finalResults, setFinalResults] = useState({
     resultsBySubject: {},
     resultsByChapter: {},
@@ -61,6 +66,8 @@ export default function TestSeriesTestScreen() {
   const [timeLeft, setTimeLeft] = useState(0);
   const timerRef = useRef(null);
   const scrollViewRef = useRef(null);
+  const questionStartTimeRef = useRef(Date.now());
+  const subjectTimingRef = useRef({});
 
   /* --------------------------- BACK GUARD --------------------------- */
   useEffect(() => {
@@ -84,6 +91,23 @@ export default function TestSeriesTestScreen() {
     const load = async () => {
       try {
         setLoading(true);
+
+        const uid = await AsyncStorage.getItem("userId");
+        if (uid) setUserId(uid);
+
+        if (uid) {
+          try {
+            const fav = await checkTsFavoriteStatus(uid);
+            const favMap = {};
+            if (Array.isArray(fav)) {
+              fav.forEach(f => { favMap[f.questionId] = true; });
+            }
+            setFavoriteQuestions(favMap);
+          } catch (favErr) {
+            console.log('⚠ Favorite load failed:', favErr?.response?.data);
+          }
+        }
+
         const data = await fetchTestSeriesPlay(testId);
         const { duration, questions: rawQs } = data;
 
@@ -129,6 +153,8 @@ export default function TestSeriesTestScreen() {
         if (formatted.length > 0) {
           setVisited({ [formatted[0].id]: true });
         }
+        questionStartTimeRef.current = Date.now();
+        subjectTimingRef.current = {};
       } catch (err) {
         console.error('Failed to load test series test:', err);
         Alert.alert('Error', 'Failed to load test. Please try again.');
@@ -194,8 +220,39 @@ export default function TestSeriesTestScreen() {
     setVisited(prev => ({ ...prev, [qid]: true }));
   };
 
+  const toggleFavorite = async (questionId) => {
+    if (!userId) return;
+    try {
+      const isFav = favoriteQuestions[questionId];
+      // Optimistic update
+      setFavoriteQuestions(prev => ({ ...prev, [questionId]: !isFav }));
+      if (isFav) {
+         await removeFavoriteTsQuestion(userId, questionId);
+      } else {
+         await addFavoriteTsQuestion(userId, questionId);
+      }
+    } catch (err) {
+      // Revert on error
+      setFavoriteQuestions(prev => ({ ...prev, [questionId]: !prev[questionId] }));
+      console.log("Error toggling favorite:", err);
+    }
+  };
+
+  const handleReportSubmit = async (data) => {
+    try {
+      const combinedReason = data.reasons.join(", ") + (data.message ? " | " + data.message : "");
+      await reportWrongQuestion(data.questionId, combinedReason, "test-series");
+      Alert.alert("Reported", "Thank you for your feedback!");
+    } catch (err) {
+      Alert.alert("Error", "Failed to submit report. Try again.");
+    } finally {
+      setShowReportModal(false);
+    }
+  };
+
   /* --------------------------- NAVIGATION --------------------------- */
   const handleNext = () => {
+    recordCurrentQuestionTime();
     if (currentIndex < filteredQuestions.length - 1) {
       const next = currentIndex + 1;
       setCurrentIndex(next);
@@ -212,7 +269,7 @@ export default function TestSeriesTestScreen() {
           "You've completed all questions in this subject. Switch to All Subjects view?",
           [
             { text: 'Cancel', style: 'cancel' },
-            { text: 'Yes', onPress: () => { setActiveSubject(null); setCurrentIndex(0); } },
+            { text: 'Yes', onPress: () => { setActiveSubject(null); setCurrentIndex(0); questionStartTimeRef.current = Date.now(); } },
           ],
         );
         return;
@@ -224,7 +281,7 @@ export default function TestSeriesTestScreen() {
           `Do you want to move to ${nextSubject}?`,
           [
             { text: 'Cancel', style: 'cancel' },
-            { text: 'Yes', onPress: () => { setActiveSubject(nextSubject); setCurrentIndex(0); } },
+            { text: 'Yes', onPress: () => { setActiveSubject(nextSubject); setCurrentIndex(0); questionStartTimeRef.current = Date.now(); } },
           ],
         );
       }
@@ -232,6 +289,7 @@ export default function TestSeriesTestScreen() {
   };
 
   const handlePrevious = () => {
+    recordCurrentQuestionTime();
     if (currentIndex > 0) {
       const prev = currentIndex - 1;
       setCurrentIndex(prev);
@@ -241,6 +299,7 @@ export default function TestSeriesTestScreen() {
   };
 
   const handleJumpTo = index => {
+    recordCurrentQuestionTime();
     if (index >= 0 && index < filteredQuestions.length) {
       setCurrentIndex(index);
       setVisited(p => ({ ...p, [filteredQuestions[index].id]: true }));
@@ -257,6 +316,26 @@ export default function TestSeriesTestScreen() {
   const hasNextSubject = () => {
     if (!activeSubject || subjects.length === 0) return false;
     return true;
+  };
+
+  const recordCurrentQuestionTime = () => {
+    const q = filteredQuestions[currentIndex];
+    if (!q?.subjectId) return;
+    const elapsed = Math.round((Date.now() - questionStartTimeRef.current) / 1000);
+    subjectTimingRef.current[q.subjectId] = (subjectTimingRef.current[q.subjectId] || 0) + elapsed;
+    questionStartTimeRef.current = Date.now();
+  };
+
+  const formatSeconds = (s) => {
+    if (!s || s < 60) return '< 1m';
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    if (m >= 60) {
+      const h = Math.floor(m / 60);
+      const mins = m % 60;
+      return mins > 0 ? `${h}h ${mins}m` : `${h}h`;
+    }
+    return sec > 0 ? `${m}m ${sec}s` : `${m}m`;
   };
 
   /* --------------------------- FINISH TEST --------------------------- */
@@ -336,6 +415,20 @@ export default function TestSeriesTestScreen() {
           } else {
             resultsByType[tKey].wrong++;
             resultsByType[tKey].subjects[subjectName].wrong++;
+          }
+        }
+      });
+
+      // Merge subject timing into resultsBySubject
+      recordCurrentQuestionTime();
+      Object.entries(subjectTimingRef.current).forEach(([sid, secs]) => {
+        const sidNum = Number(sid);
+        if (resultsBySubject[sidNum]) {
+          resultsBySubject[sidNum].timeSpent = secs;
+        } else {
+          const q = filteredQuestions.find(item => item.subjectId === sidNum);
+          if (q) {
+            resultsBySubject[sidNum] = { subjectName: q.rawSubject, attempted: 0, correct: 0, wrong: 0, timeSpent: secs };
           }
         }
       });
@@ -481,6 +574,10 @@ export default function TestSeriesTestScreen() {
           }}
           resultsBySubject={finalResults.resultsBySubject}
           resultsByType={finalResults.resultsByType}
+          resultsByChapter={finalResults.resultsByChapter || {}}
+          isTestSeries={true}
+          testId={testId}
+          testName={testName}
           onShowAnswers={() => {
             setShowResults(false);
             setViewAnswersMode(true);
@@ -494,7 +591,7 @@ export default function TestSeriesTestScreen() {
 
   /* --------------------------- MAIN TEST SCREEN --------------------------- */
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <TestHeader
         title={current?.rawSubject || testName}
         subtitle={current?.chapter || packageTitle}
@@ -528,8 +625,10 @@ export default function TestSeriesTestScreen() {
             value={activeSubject}
             placeholder="All Subjects"
             onChange={item => {
+              recordCurrentQuestionTime();
               setActiveSubject(item.value);
               setCurrentIndex(0);
+              questionStartTimeRef.current = Date.now();
             }}
           />
         </View>
@@ -551,6 +650,9 @@ export default function TestSeriesTestScreen() {
           currentIndex={currentIndex}
           filteredQuestions={filteredQuestions}
           viewAnswersMode={viewAnswersMode}
+          isFavorite={current ? !!favoriteQuestions[current.id] : false}
+          onToggleFavorite={() => current && toggleFavorite(current.id)}
+          onReport={() => current && setShowReportModal(true)}
         />
       </ScrollView>
 
@@ -695,7 +797,17 @@ export default function TestSeriesTestScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+
+      {/* Report Modal */}
+      {showReportModal && current && (
+        <ReportModal 
+           questionId={current.id}
+           onClose={() => setShowReportModal(false)}
+           onSubmit={handleReportSubmit}
+        />
+      )}
+
+    </View>
   );
 }
 

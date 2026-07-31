@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import { fetchFreeMaterialsByChapter } from '../utils/api';
 import RunningLoader from "../components/RunningLoader";
+import { IMAGE_BASE_URL } from "../config";
 
 const SuccessModal = ({ visible, onClose, message }) => (
     <Modal
@@ -89,7 +90,7 @@ const FreeMaterialsListScreen = ({ route, navigation }) => {
         return true;
     };
 
-    const BASE_URL = 'https://mitoslearning.in';
+    const BASE_URL = IMAGE_BASE_URL;
 
     const getFileUrl = (url) => {
         if (!url) return '';

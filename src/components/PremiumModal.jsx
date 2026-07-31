@@ -8,6 +8,7 @@ import {
     ScrollView,
     ActivityIndicator,
     Alert,
+    Dimensions,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
@@ -16,6 +17,8 @@ import { startFreeTrial, getAppSettings } from '../utils/api';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 import TrialActivatedModal from './TrialActivatedModal'; // Import new modal
+
+const SCREEN_HEIGHT = Dimensions.get('window').height;
 
 const DEFAULT_MODAL = {
     title: '🎁 Start Your Free Trial',
@@ -103,16 +106,17 @@ const PremiumModal = ({ visible, onClose }) => {
             >
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
-                        <LinearGradient
-                            colors={['#10B981', '#059669']}
-                            style={styles.modalHeader}
-                        >
+                        <View style={styles.modalHeader}>
+                            <LinearGradient
+                                colors={['#10B981', '#059669']}
+                                style={StyleSheet.absoluteFill}
+                            />
                             <Text style={styles.modalTitle}>{modal.title}</Text>
                             <Text style={styles.modalSubtitle}>
                                 <Text style={{ fontFamily: 'Poppins-Bold', fontSize: 18, paddingBottom: 5 }}>{modal.boldLine}</Text>{"\n"} {"\n"}
                                 {modal.subLine.replace('{days}', trialDays)}
                             </Text>
-                        </LinearGradient>
+                        </View>
 
                         <ScrollView
                             style={styles.modalScroll}
@@ -128,8 +132,9 @@ const PremiumModal = ({ visible, onClose }) => {
                             >
                                 <LinearGradient
                                     colors={['#10B981', '#059669']}
-                                    style={styles.modalTrialButtonGradient}
-                                >
+                                    style={StyleSheet.absoluteFill}
+                                />
+                                <View style={styles.modalTrialButtonGradient}>
                                     {startingTrial ? (
                                         <ActivityIndicator color="#fff" />
                                     ) : (
@@ -140,7 +145,7 @@ const PremiumModal = ({ visible, onClose }) => {
                                             </Text>
                                         </>
                                     )}
-                                </LinearGradient>
+                                </View>
                             </TouchableOpacity>
 
                             <TouchableOpacity
@@ -166,10 +171,11 @@ const PremiumModal = ({ visible, onClose }) => {
         >
             <View style={styles.modalOverlay}>
                 <View style={styles.modalContent}>
-                    <LinearGradient
-                        colors={isTrial ? ['#F59E0B', '#D97706'] : ['#667eea', '#764ba2']}
-                        style={styles.modalHeader}
-                    >
+                    <View style={styles.modalHeader}>
+                        <LinearGradient
+                            colors={isTrial ? ['#F59E0B', '#D97706'] : ['#667eea', '#764ba2']}
+                            style={StyleSheet.absoluteFill}
+                        />
                         <Text style={styles.modalTitle}>
                             {isTrial ? 'Free Trial Active ⚡️' : '🚀 Upgrade to Premium'}
                         </Text>
@@ -178,7 +184,7 @@ const PremiumModal = ({ visible, onClose }) => {
                                 ? `You have ${daysLeft} days remaining in your trial`
                                 : 'Get unlimited access to all features'}
                         </Text>
-                    </LinearGradient>
+                    </View>
 
                     <ScrollView
                         style={styles.modalScroll}
@@ -193,12 +199,13 @@ const PremiumModal = ({ visible, onClose }) => {
                         >
                             <LinearGradient
                                 colors={['#667eea', '#764ba2']}
-                                style={styles.modalUpgradeButtonGradient}
-                            >
+                                style={StyleSheet.absoluteFill}
+                            />
+                            <View style={styles.modalUpgradeButtonGradient}>
                                 <Text style={styles.modalUpgradeButtonText}>
                                     View Plans
                                 </Text>
-                            </LinearGradient>
+                            </View>
                         </TouchableOpacity>
 
                         <TouchableOpacity
@@ -225,14 +232,14 @@ const styles = StyleSheet.create({
         borderTopLeftRadius: 30,
         borderTopRightRadius: 30,
         overflow: 'hidden',
-        maxHeight: '85%',
+        height: SCREEN_HEIGHT * 0.85,
     },
     modalHeader: {
         padding: 30,
         alignItems: 'center',
     },
     modalScroll: {
-        flexGrow: 0,
+        flexGrow: 1,
     },
     modalTitle: {
         fontSize: 28,

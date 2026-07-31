@@ -13,6 +13,7 @@ import {
 const { width } = Dimensions.get("window");
 const ITEMS_PER_PAGE = 6;
 import RunningLoader from "../components/RunningLoader";
+import { API_BASE_URL } from "../config";
 
 export default function NewsListScreen({ navigation }) {
   const [newsList, setNewsList] = useState([]);
@@ -27,7 +28,7 @@ export default function NewsListScreen({ navigation }) {
   const loadNews = async () => {
     try {
       setLoading(true);
-      const response = await fetch("https://mitoslearning.in/api/news");
+      const response = await fetch(`${API_BASE_URL}/news`);
 
       if (!response.ok) throw new Error("Failed to load news");
 
@@ -121,7 +122,7 @@ export default function NewsListScreen({ navigation }) {
                 <Text style={styles.excerpt} numberOfLines={3}>
                   {news.content
                     ? news.content.replace(/<[^>]+>/g, "").slice(0, 120) +
-                      "..."
+                    "..."
                     : "No content available"}
                 </Text>
 

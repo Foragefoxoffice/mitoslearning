@@ -82,12 +82,13 @@ export default function SubjectAccuracyCard({ weeks = [], cardStyle }) {
     return (
         <View style={[styles.card, cardStyle]}>
             {/* Header with Gradient */}
-            <LinearGradient
-                colors={['#5041BC', '#6D28D9']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.header}
-            >
+            <View style={styles.header}>
+                <LinearGradient
+                    colors={['#5041BC', '#6D28D9']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={StyleSheet.absoluteFill}
+                />
                 <View style={styles.headerContent}>
                     <View style={styles.titleRow}>
                         <Icon name="stats-chart" size={20} color="#fff" />
@@ -98,7 +99,7 @@ export default function SubjectAccuracyCard({ weeks = [], cardStyle }) {
                         <Text style={styles.avgValue}>{avg}%</Text>
                     </View>
                 </View>
-            </LinearGradient>
+            </View>
 
             {/* ✅ CHART */}
             <View style={styles.chartContainer}>

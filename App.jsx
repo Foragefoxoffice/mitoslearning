@@ -60,6 +60,7 @@ import TestSeriesTestScreen from "./src/screens/TestSeriesTestScreen";
 import TestSeriesPaymentScreen from "./src/screens/TestSeriesPaymentScreen";
 import TestSeriesResultDetailScreen from "./src/screens/TestSeriesResultDetailScreen";
 import TestSeriesReattemptScreen from "./src/screens/TestSeriesReattemptScreen";
+import TestSeriesUpsellScreen from "./src/screens/TestSeriesUpsellScreen";
 
 import messaging from "@react-native-firebase/messaging";
 import { registerPushToken } from "./src/services/notificationService";
@@ -333,6 +334,9 @@ function AppRoot() {
                         component={SubscriptionScreen}
                         options={{ headerShown: false }}
                       />
+
+                      {/* Post-purchase test series upsell */}
+                      <Stack.Screen name="TestSeriesUpsell" component={TestSeriesUpsellScreen} />
 
                       {/* ✅ All authenticated screens here */}
                       <Stack.Screen name="MainApp">

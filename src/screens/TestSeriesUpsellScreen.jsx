@@ -211,7 +211,7 @@ export default function TestSeriesUpsellScreen({ navigation, route }) {
           coupon: couponData?.code,
         });
       } else {
-        orderData = await createOrder(plan);
+        orderData = await createOrder(plan, couponData?.code);
       }
       setRazorpayOrder({ ...orderData, planTitle: plan.title, planCode: plan.code });
     } catch (e) {

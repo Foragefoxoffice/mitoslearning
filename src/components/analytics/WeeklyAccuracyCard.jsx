@@ -31,12 +31,13 @@ export default function WeeklyAccuracyCard({ monthLabel, weeks = [], cardStyle }
     <View style={[styles.card, cardStyle]}>
 
       {/* Header with Gradient */}
-      <LinearGradient
-        colors={['#BC41AA', '#9333EA']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.header}
-      >
+      <View style={styles.header}>
+        <LinearGradient
+          colors={['#BC41AA', '#9333EA']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={StyleSheet.absoluteFill}
+        />
         <View style={styles.headerContent}>
           <View style={styles.titleRow}>
             <Icon name="trending-up" size={20} color="#fff" />
@@ -47,7 +48,7 @@ export default function WeeklyAccuracyCard({ monthLabel, weeks = [], cardStyle }
             <Text style={styles.avgValue}>{avg}%</Text>
           </View>
         </View>
-      </LinearGradient>
+      </View>
 
       {/* Chart Container */}
       <View style={styles.chartContainer}>

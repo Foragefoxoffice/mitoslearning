@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
     View,
     Text,
@@ -7,17 +7,79 @@ import {
     TouchableOpacity,
     ActivityIndicator,
     Alert,
-    Linking,
     Modal,
     BackHandler,
+    StatusBar,
+    useWindowDimensions,
+    Image,
+    Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/Ionicons';
 import Fontisto from 'react-native-vector-icons/Fontisto';
 import { useSubscription } from '../contexts/SubscriptionContext';
-import { usePayment } from '../contexts/PaymentContext';
-import { startFreeTrial } from '../utils/api';
+import { startFreeTrial, fetchSubscriptionFeatures, fetchUpsellBanners } from '../utils/api';
+import { IMAGE_BASE_URL } from '../config';
+
+const SWIDTH = Dimensions.get('window').width;
+const SUB_BANNER_W = SWIDTH;
+const SUB_BANNER_H = Math.round(SUB_BANNER_W * 0.48);
+
+function SegmentBannerCarousel({ banners }) {
+    const [activeIndex, setActiveIndex] = useState(0);
+    const ref = useRef(null);
+    const valid = banners.filter(b => b?.imageUrl);
+    if (!valid.length) return null;
+    const onScroll = useCallback((e) => {
+        setActiveIndex(Math.round(e.nativeEvent.contentOffset.x / SUB_BANNER_W));
+    }, []);
+    return (
+        <View style={subBannerStyles.wrapper}>
+            <ScrollView
+                ref={ref}
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={onScroll}
+                snapToInterval={SUB_BANNER_W}
+                decelerationRate="fast"
+            >
+                {valid.map((b, i) => {
+                    const fullUrl = b.imageUrl.startsWith('http') ? b.imageUrl : `${IMAGE_BASE_URL}${b.imageUrl}`;
+                    return (
+                        <View key={i} style={subBannerStyles.slide}>
+                            <Image source={{ uri: fullUrl }} style={subBannerStyles.image} resizeMode="cover" />
+                        </View>
+                    );
+                })}
+            </ScrollView>
+            {valid.length > 1 && (
+                <View style={subBannerStyles.dots}>
+                    {valid.map((_, i) => (
+                        <View key={i} style={[subBannerStyles.dot, i === activeIndex && subBannerStyles.dotActive]} />
+                    ))}
+                </View>
+            )}
+        </View>
+    );
+}
+
+const subBannerStyles = StyleSheet.create({
+    wrapper: {
+        width: SWIDTH,
+        height: SUB_BANNER_H,
+        overflow: 'hidden',
+    },
+    slide: { width: SUB_BANNER_W, height: SUB_BANNER_H },
+    image: { width: SUB_BANNER_W, height: SUB_BANNER_H },
+    dots: {
+        position: 'absolute', bottom: 8, left: 0, right: 0,
+        flexDirection: 'row', justifyContent: 'center', gap: 6,
+    },
+    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.4)' },
+    dotActive: { width: 20, backgroundColor: '#fff' },
+});
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /* =======================
@@ -38,9 +100,9 @@ const premiumFeatures = [
 ];
 
 /* =======================
-   FEATURE COMPARISON
+   FEATURE COMPARISON (fallback if API not available)
 ======================= */
-const comparisonFeatures = [
+const FALLBACK_COMPARISON_FEATURES = [
     {
         category: 'NEET Mark Booster - Your personalized improvement plan',
         features: [
@@ -62,7 +124,7 @@ const comparisonFeatures = [
     {
         category: 'NCERT at Fingertips',
         features: [
-            { name: 'Line by Line NCERT Qs', free: '8000 Selected Qs', premium: '36000+ Complete Qs' },
+            { name: 'Line by Line NCERT Qs', free: '8000 Selected Qs', premium: '42000+ Complete Qs' },
             { name: 'Multiple Statement Qs', free: false, premium: true },
             { name: 'Correct-Incorrect Statement Qs', free: false, premium: true },
             { name: 'Theoretical and Analytical Qs', free: false, premium: true },
@@ -71,7 +133,8 @@ const comparisonFeatures = [
             { name: 'Picture Based Qs', free: false, premium: true },
             { name: 'Topic-Wise Qs from each Chapter', free: 'Limited', premium: true },
             { name: 'Assertion & Reason Qs', free: 'Limited', premium: true },
-            { name: '35 years PYQ', free: true, premium: true },
+            { name: '35 years NEET PYQs', free: true, premium: true },
+            { name: 'JEE Mains PYQs', free: false, premium: true },
         ]
     },
     {
@@ -137,19 +200,21 @@ const SubscriptionScreen = ({ navigation, route }) => {
         monthlyPlan, // ✅ Get monthly plan for exit popup
     } = useSubscription();
 
-    const { purchaseProduct } = usePayment();
 
     const [selectedPlan, setSelectedPlan] = useState(null);
     const [purchasing, setPurchasing] = useState(false);
-    const [acceptedPolicies, setAcceptedPolicies] = useState(false);
-    const [showMonthlyPopup, setShowMonthlyPopup] = useState(false); // ✅ Monthly plan exit popup
+    const [showMonthlyPopup, setShowMonthlyPopup] = useState(false);
     const [showPlanSelector, setShowPlanSelector] = useState(false);
-    const [allowBackNavigation, setAllowBackNavigation] = useState(false); // ✅ Flag to allow back navigation
-    const [isHeaderStuck, setIsHeaderStuck] = useState(false); // ✅ Track if header is stuck
-    const [showPolicyError, setShowPolicyError] = useState(false); // ✅ Show policy error highlight
-    const scrollViewRef = useRef(null); // ✅ Ref for ScrollView
-    const policyRef = useRef(null); // ✅ Ref for policy section
+    const [allowBackNavigation, setAllowBackNavigation] = useState(false);
+    const [isHeaderStuck, setIsHeaderStuck] = useState(false);
+    const [comparisonFeatures, setComparisonFeatures] = useState(FALLBACK_COMPARISON_FEATURES);
+    const [segmentBanners, setSegmentBanners] = useState([]);
+    const scrollViewRef = useRef(null);
     const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
+    const { height: windowHeight } = useWindowDimensions(); // ✅ For sheet scroll height
+
+    const availablePlans = plans;
+    const effectiveMonthlyPlan = monthlyPlan;
 
     useEffect(() => {
         checkStatus();
@@ -160,6 +225,27 @@ const SubscriptionScreen = ({ navigation, route }) => {
         }
     }, [route.params?.selectedPlan]);
 
+    // Fetch dynamic feature comparison from backend; fall back to hardcoded on error
+    useEffect(() => {
+        fetchSubscriptionFeatures()
+            .then((categories) => {
+                if (categories && categories.length > 0) {
+                    const mapped = categories.map((cat) => ({
+                        category: cat.name,
+                        features: cat.features.map((f) => ({
+                            name: f.name,
+                            free: f.freeValue === 'true' ? true : f.freeValue === 'false' ? false : f.freeValue,
+                            premium: f.premValue === 'true' ? true : f.premValue === 'false' ? false : f.premValue,
+                        })),
+                    }));
+                    setComparisonFeatures(mapped);
+                }
+            })
+            .catch(() => {
+                // keep fallback
+            });
+    }, []);
+
     // ✅ Handle hardware back button
     useEffect(() => {
         const backHandler = BackHandler.addEventListener(
@@ -168,7 +254,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
                 if (allowBackNavigation) {
                     return false; // Allow default back
                 }
-                if (monthlyPlan && !isPremium) {
+                if (effectiveMonthlyPlan && !isPremium) {
                     setShowMonthlyPopup(true);
                     return true; // Prevent default back
                 }
@@ -177,7 +263,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
         );
 
         return () => backHandler.remove();
-    }, [monthlyPlan, isPremium, allowBackNavigation]);
+    }, [effectiveMonthlyPlan, isPremium, allowBackNavigation]);
 
     // ✅ Handle header back button
     useEffect(() => {
@@ -185,22 +271,22 @@ const SubscriptionScreen = ({ navigation, route }) => {
             if (allowBackNavigation) {
                 return; // Allow navigation
             }
-            if (monthlyPlan && !isPremium) {
+            if (effectiveMonthlyPlan && !isPremium) {
                 e.preventDefault();
                 setShowMonthlyPopup(true);
             }
         });
 
         return unsubscribe;
-    }, [navigation, monthlyPlan, isPremium, allowBackNavigation]);
+    }, [navigation, effectiveMonthlyPlan, isPremium, allowBackNavigation]);
 
     // ✅ Auto-select plan based on User Class
     useEffect(() => {
         const autoSelect = async () => {
-            if (plans.length > 0 && !selectedPlan && !route.params?.selectedPlan) {
+            if (availablePlans.length > 0 && !selectedPlan && !route.params?.selectedPlan) {
                 try {
                     const cls = await AsyncStorage.getItem("userClass");
-                    const sortedPlans = [...plans].sort((a, b) => a.finalPrice - b.finalPrice);
+                    const sortedPlans = [...availablePlans].sort((a, b) => a.finalPrice - b.finalPrice);
 
                     if (sortedPlans.length === 0) return;
 
@@ -212,12 +298,9 @@ const SubscriptionScreen = ({ navigation, route }) => {
                         setSelectedPlan(sortedPlans[sortedPlans.length - 1]);
                     } else if (cls === "CLASS_12") {
                         // Middle
-                        // For 3 plans: index 1. For 2 plans: index 1. For 1 plan: index 0.
                         const midIndex = Math.floor(sortedPlans.length / 2);
                         setSelectedPlan(sortedPlans[midIndex]);
                     } else {
-                        // Default to middle or popular if known, or just none
-                        // Let's default to middle for safety if class not set
                         const midIndex = Math.floor(sortedPlans.length / 2);
                         setSelectedPlan(sortedPlans[midIndex]);
                     }
@@ -228,10 +311,10 @@ const SubscriptionScreen = ({ navigation, route }) => {
         };
 
         // Only run once when plans are loaded
-        if (plans.length > 0 && !selectedPlan) {
+        if (availablePlans.length > 0 && !selectedPlan) {
             autoSelect();
         }
-    }, [plans]);
+    }, [availablePlans]);
 
     /* =======================
        TRIAL LOGIC FIX
@@ -250,6 +333,19 @@ const SubscriptionScreen = ({ navigation, route }) => {
 
     const isPremium = subscriptionStatus === 'PREMIUM';
 
+    // Fetch upsell banners for this user's segment
+    useEffect(() => {
+        const segment = isPremium ? 'PREMIUM'
+            : isTrialRunning ? 'ACTIVE_TRIAL'
+            : isTrialExpired ? 'TRIAL_EXPIRED'
+            : subscriptionStatus === 'SUSPENDED' ? 'SUSPENDED'
+            : 'REGISTERED';
+        if (!segment) return;
+        fetchUpsellBanners(segment)
+            .then(data => setSegmentBanners(Array.isArray(data) ? data.filter(b => b.isActive) : []))
+            .catch(() => {});
+    }, [subscriptionStatus, isTrialRunning, isTrialExpired, isPremium]);
+
     const formatDate = (d) =>
         new Date(d).toLocaleDateString('en-IN', {
             day: 'numeric',
@@ -257,32 +353,9 @@ const SubscriptionScreen = ({ navigation, route }) => {
             year: 'numeric',
         });
 
-    const handlePurchase = async () => {
+    const handlePurchase = () => {
         if (!selectedPlan) return;
-        if (!acceptedPolicies) {
-            // Scroll to policy section and highlight it
-            setShowPolicyError(true);
-            policyRef.current?.measureLayout(
-                scrollViewRef.current,
-                (x, y) => {
-                    scrollViewRef.current?.scrollTo({ y: y - 100, animated: true });
-                },
-                () => { }
-            );
-            setTimeout(() => setShowPolicyError(false), 3000);
-            return;
-        }
-        try {
-            setPurchasing(true);
-            await purchaseProduct(selectedPlan.id);
-            await checkStatus();
-            navigation.navigate('MainApp');
-        } catch (e) {
-            console.error('Purchase error:', e);
-            Alert.alert('Purchase Failed', getSanitizedErrorMessage(e));
-        } finally {
-            setPurchasing(false);
-        }
+        navigation.navigate('TestSeriesUpsell', { plan: selectedPlan });
     };
 
     const handleStartTrial = async () => {
@@ -291,7 +364,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
             await startFreeTrial();
             await checkStatus();
             Alert.alert('Success', '🎉 Your 10-day free trial has been activated!');
-            navigation.navigate('MainApp');
+            navigation.replace('MainApp');
         } catch (e) {
             console.error('Trial activation error:', e);
             Alert.alert('Trial Activation Failed', getSanitizedErrorMessage(e));
@@ -300,21 +373,10 @@ const SubscriptionScreen = ({ navigation, route }) => {
         }
     };
 
-    // ✅ Handle monthly plan purchase from popup
-    const handleMonthlyPurchase = async () => {
-        if (!monthlyPlan) return;
-        try {
-            setShowMonthlyPopup(false);
-            setPurchasing(true);
-            await purchaseProduct(monthlyPlan.id);
-            await checkStatus();
-            navigation.navigate('MainApp');
-        } catch (e) {
-            console.error('Monthly purchase error:', e);
-            Alert.alert('Purchase Failed', getSanitizedErrorMessage(e));
-        } finally {
-            setPurchasing(false);
-        }
+    const handleMonthlyPurchase = () => {
+        if (!effectiveMonthlyPlan) return;
+        setShowMonthlyPopup(false);
+        navigation.navigate('TestSeriesUpsell', { plan: effectiveMonthlyPlan });
     };
 
     // ✅ Handle scroll to detect when header becomes sticky
@@ -331,14 +393,14 @@ const SubscriptionScreen = ({ navigation, route }) => {
             <ScrollView
                 ref={scrollViewRef}
                 style={styles.container}
-                contentContainerStyle={{ paddingBottom: 100 + insets.bottom }}
-                stickyHeaderIndices={[3]} // Index 3 is the header view
+                contentContainerStyle={{ paddingBottom: 220 + insets.bottom }}
+                stickyHeaderIndices={[3]} // Index 3 is the sticky comparison header
                 showsVerticalScrollIndicator={false}
                 onScroll={handleScroll}
                 scrollEventThrottle={16}
             >
 
-                {/* ================= BANNER (Index 0) ================= */}
+                {/* ================= TOP SECTION (Index 0) ================= */}
                 <LinearGradient
                     colors={
                         subscriptionStatus === 'REGISTERED'
@@ -349,48 +411,11 @@ const SubscriptionScreen = ({ navigation, route }) => {
                                     ? ['#ee6363', '#ee6363']
                                     : ['#667eea', '#764ba2']
                     }
-                    style={styles.banner}
+                    style={[styles.banner, { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, overflow: 'hidden' }]}
                 >
-                    {subscriptionStatus === 'REGISTERED' && (
-                        <>
-
-                            <Text style={styles.bannerTitle}>Serious NEET preparation needs more than practice</Text>
-                            <Text style={styles.bannerSub}>
-                                Without full access, test analysis and improvement tools remain limited.
-                                {"\n"}Start your free trial to experience the difference.
-                            </Text>
-                        </>
-                    )}
-
-                    {isTrialRunning && (
-                        <>
-                            <Text style={styles.bannerTitle}>Your Free Trial Is Active</Text>
-                            <Text style={styles.bannerSub}>
-                                Use this time to practise and understand how full access improves test performance.
-                                Upgrade anytime to continue without limits.
-                                {"\n\n"}Trial valid till: {formatDate(trialEndsAt)}
-                            </Text>
-                        </>
-                    )}
-
-                    {isTrialExpired && (
-                        <>
-                            <Text style={styles.bannerTitle}>Your Free Trial Has Ended</Text>
-                            <Text style={styles.bannerSub}>
-                                Improvement tools, practice and test analysis are now limited.
-                                {"\n"}Upgrade to continue preparing without gaps.
-                            </Text>
-                        </>
-                    )}
-
-                    {isPremium && (
-                        <>
-                            <Text style={styles.bannerTitle}>You Have Full Access</Text>
-                            <Text style={styles.bannerSub}>
-                                Continue practising with complete tests, improvement tools, analysis and Practice.
-                                {"\n"}Stay consistent to maximise your performance.
-                            </Text>
-                        </>
+                    {/* Banner carousel inside gradient */}
+                    {segmentBanners.length > 0 && (
+                        <SegmentBannerCarousel banners={segmentBanners} />
                     )}
                 </LinearGradient>
 
@@ -401,9 +426,9 @@ const SubscriptionScreen = ({ navigation, route }) => {
                 </View>
 
                 {/* Content Part 1: Comparison Title (Index 2) */}
-                <View style={[styles.content, { paddingBottom: 0 }]}>
+                <View style={[styles.content, { paddingBottom: 0, paddingTop: 8 }]}>
                     <View style={[styles.comparisonSection, { marginBottom: 0 }]}>
-                        <Text style={styles.comparisonTitle}>Get all this with Mitos Premium</Text>
+                        <Text style={styles.comparisonTitle}>Mitos Premium</Text>
                     </View>
                 </View>
 
@@ -528,50 +553,6 @@ const SubscriptionScreen = ({ navigation, route }) => {
                             )}
                             <Text style={styles.priceNote}>One-time payment • No auto-renewal</Text>
 
-                            {/* POLICY */}
-                            <View
-                                ref={policyRef}
-                                style={[
-                                    styles.policyContainer,
-                                    showPolicyError && styles.policyContainerError
-                                ]}
-                            >
-                                {showPolicyError && (
-                                    <View style={styles.policyErrorBanner}>
-                                        <Icon name="alert-circle" size={20} color="#EF4444" />
-                                        <Text style={styles.policyErrorText}>Please accept Terms & Privacy Policy to continue</Text>
-                                    </View>
-                                )}
-                                <TouchableOpacity
-                                    style={styles.policy}
-                                    onPress={() => {
-                                        setAcceptedPolicies(!acceptedPolicies);
-                                        setShowPolicyError(false);
-                                    }}
-                                >
-                                    <Icon
-                                        name={acceptedPolicies ? 'checkbox' : 'square-outline'}
-                                        size={20}
-                                        color="#667eea"
-                                    />
-                                    <Text style={styles.policyText}>
-                                        I accept{' '}
-                                        <Text
-                                            style={styles.link}
-                                            onPress={() => Linking.openURL('https://mitoslearning.in/terms')}
-                                        >
-                                            Terms
-                                        </Text>{' '}
-                                        &{' '}
-                                        <Text
-                                            style={styles.link}
-                                            onPress={() => Linking.openURL('https://mitoslearning.in/privacy')}
-                                        >
-                                            Privacy Policy
-                                        </Text>
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
                         </>
                     )}
                 </View>
@@ -595,25 +576,25 @@ const SubscriptionScreen = ({ navigation, route }) => {
                             </Text>
 
                             {/* Monthly Plan Card */}
-                            {monthlyPlan && (
+                            {effectiveMonthlyPlan && (
                                 <LinearGradient
                                     colors={['#667eea', '#764ba2']}
                                     start={{ x: 0, y: 0 }}
                                     end={{ x: 1, y: 1 }}
                                     style={styles.monthlyPlanCard}
                                 >
-                                    <Text style={styles.monthlyPlanTitle}>{monthlyPlan.title}</Text>
+                                    <Text style={styles.monthlyPlanTitle}>{effectiveMonthlyPlan.title}</Text>
 
                                     <View style={styles.monthlyPriceRow}>
-                                        <Text style={styles.monthlyFinalPrice}>₹{monthlyPlan.finalPrice}</Text>
-                                        {monthlyPlan.originalPrice > monthlyPlan.finalPrice && (
-                                            <Text style={styles.monthlyOriginalPrice}>₹{monthlyPlan.originalPrice}</Text>
+                                        <Text style={styles.monthlyFinalPrice}>₹{effectiveMonthlyPlan.finalPrice}</Text>
+                                        {effectiveMonthlyPlan.originalPrice > effectiveMonthlyPlan.finalPrice && (
+                                            <Text style={styles.monthlyOriginalPrice}>₹{effectiveMonthlyPlan.originalPrice}</Text>
                                         )}
                                     </View>
 
-                                    {monthlyPlan.offerPercent > 0 && (
+                                    {effectiveMonthlyPlan.offerPercent > 0 && (
                                         <View style={styles.monthlyOfferBadge}>
-                                            <Text style={styles.monthlyOfferText}>{monthlyPlan.offerPercent}% OFF</Text>
+                                            <Text style={styles.monthlyOfferText}>{effectiveMonthlyPlan.offerPercent}% OFF</Text>
                                         </View>
                                     )}
 
@@ -657,7 +638,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
                         activeOpacity={1}
                         onPress={() => setShowPlanSelector(false)}
                     >
-                        <View style={[styles.sheetContent, { paddingBottom: 150 + insets.bottom }]}>
+                        <View style={[styles.sheetContent, { paddingBottom: insets.bottom || 16 }]}>
                             <View style={styles.sheetHeader}>
                                 <Text style={styles.sheetTitle}>Choose a Plan</Text>
                                 <TouchableOpacity onPress={() => setShowPlanSelector(false)}>
@@ -665,8 +646,12 @@ const SubscriptionScreen = ({ navigation, route }) => {
                                 </TouchableOpacity>
                             </View>
 
-                            <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false}>
-                                {plans.map(plan => {
+                            <ScrollView
+                                style={{ maxHeight: windowHeight * 0.75 }}
+                                contentContainerStyle={{ paddingBottom: 24 }}
+                                showsVerticalScrollIndicator={false}
+                            >
+                                {availablePlans.map(plan => {
                                     const isSelected = selectedPlan?.id === plan.id;
                                     const discount = plan.offerPercent || (plan.originalPrice > plan.finalPrice ? Math.round(((plan.originalPrice - plan.finalPrice) / plan.originalPrice) * 100) : 0);
                                     return (
@@ -738,7 +723,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
             {/* ✅ UPDATED STICKY BOTTOM BUTTON */}
             {
                 !isPremium && selectedPlan && (
-                    <View style={[styles.stickyButtonContainer, { paddingBottom: insets.bottom || 20 }]}>
+                    <View style={[styles.stickyButtonContainer, { paddingBottom: insets.bottom || 12 }]}>
                         <TouchableOpacity
                             style={styles.priceSelector}
                             onPress={() => setShowPlanSelector(!showPlanSelector)}
@@ -747,7 +732,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
                             <View style={styles.stickyInfoRow}>
                                 {/* Left: Plan Details */}
                                 <View style={styles.stickyLeftInfo}>
-                                    <Text style={styles.stickyPlanName}>{selectedPlan.title}</Text>
+                                    <Text style={styles.stickyPlanName} numberOfLines={1} ellipsizeMode="tail">{selectedPlan.title}</Text>
                                     <Text style={styles.stickyPrice}>₹{selectedPlan.finalPrice}</Text>
                                     <Text style={styles.stickyValidity}>Valid until June 1 {selectedPlan.year}</Text>
                                 </View>
@@ -773,20 +758,6 @@ const SubscriptionScreen = ({ navigation, route }) => {
                         <TouchableOpacity
                             style={styles.stickyButton}
                             onPress={() => {
-                                if (!acceptedPolicies) {
-                                    // Scroll to policy section and highlight it
-                                    setShowPolicyError(true);
-                                    policyRef.current?.measureLayout(
-                                        scrollViewRef.current,
-                                        (x, y) => {
-                                            scrollViewRef.current?.scrollTo({ y: y - 100, animated: true });
-                                        },
-                                        () => { }
-                                    );
-                                    setTimeout(() => setShowPolicyError(false), 3000);
-                                    return;
-                                }
-                                // Proceed with purchase
                                 if (selectedPlan.id === 'FREE_TRIAL') {
                                     handleStartTrial();
                                 } else {
@@ -803,6 +774,8 @@ const SubscriptionScreen = ({ navigation, route }) => {
                     </View>
                 )
             }
+
+            {/* ✅ RAZORPAY WEBVIEW MODAL */}
         </View>
     );
 };
@@ -1032,7 +1005,7 @@ const styles = StyleSheet.create({
 
 
     policyContainer: {
-        marginVertical: 8,
+        marginVertical: 4,
     },
     policyContainerError: {
         padding: 2,
@@ -1052,7 +1025,7 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontFamily: 'Poppins-SemiBold',
     },
-    policy: { flexDirection: 'row', alignItems: 'center', marginVertical: 16, marginBottom: 60 },
+    policy: { flexDirection: 'row', alignItems: 'center', marginVertical: 8 },
     policyText: { marginLeft: 8, color: '#333' },
     link: { color: '#667eea', fontFamily: 'Poppins-Bold' },
 
@@ -1190,19 +1163,19 @@ const styles = StyleSheet.create({
     // ✅ Comparison Table Styles
     comparisonSection: {
         marginTop: 1,
-        marginBottom: 20,
+        marginBottom: 10,
     },
     comparisonTitle: {
         fontSize: 22,
         fontFamily: 'Poppins-ExtraBold',
         color: '#111',
-        marginBottom: 20,
+        marginBottom: 4,
         textAlign: 'center',
     },
     comparisonHeader: {
         flexDirection: 'row',
         backgroundColor: '#f8f9fa',
-        paddingVertical: 12,
+        paddingVertical: 8,
         paddingHorizontal: 16,
         borderTopLeftRadius: 12,
         borderTopRightRadius: 12,
@@ -1229,13 +1202,13 @@ const styles = StyleSheet.create({
         fontSize: 12,
         fontFamily: 'Poppins-Bold',
         color: '#A855F',
-        marginTop: 16,
-        marginBottom: 8,
+        marginTop: 6,
+        marginBottom: 3,
         paddingHorizontal: 16,
     },
     comparisonRow: {
         flexDirection: 'row',
-        paddingVertical: 12,
+        paddingVertical: 7,
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: '#f0f0f0',
@@ -1280,7 +1253,7 @@ const styles = StyleSheet.create({
         right: 0,
         backgroundColor: '#fff',
         paddingHorizontal: 20,
-        paddingTop: 16,
+        paddingTop: 8,
         borderTopWidth: 1,
         borderTopColor: '#F3F4F6',
         shadowColor: '#000',
@@ -1293,7 +1266,7 @@ const styles = StyleSheet.create({
         zIndex: 110, // Ensure it sits on top of sheet
     },
     priceSelector: {
-        marginBottom: 16,
+        marginBottom: 8,
     },
     stickyInfoRow: {
         flexDirection: 'row',
@@ -1301,16 +1274,15 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
     },
     stickyLeftInfo: {
-        flex: 2,
+        flex: 1,
         alignItems: 'flex-start',
     },
     stickyCenterArrow: {
-        flex: 1,
+        paddingHorizontal: 8,
         alignItems: 'center',
         justifyContent: 'center',
     },
     stickyRightInfo: {
-        flex: 2,
         alignItems: 'flex-end',
         justifyContent: 'center',
     },
@@ -1318,12 +1290,12 @@ const styles = StyleSheet.create({
         fontSize: 16,
         color: '#111',
         fontFamily: 'Poppins-Bold',
-        marginBottom: 2,
+        marginBottom: 0,
     },
     stickyValidity: {
         fontSize: 12,
         color: '#6B7280',
-        marginBottom: 4,
+        marginBottom: 2,
     },
     stickyPrice: {
         fontSize: 26,
@@ -1345,7 +1317,7 @@ const styles = StyleSheet.create({
     },
     stickyButton: {
         backgroundColor: '#111',
-        paddingVertical: 16,
+        paddingVertical: 12,
         borderRadius: 16,
         flexDirection: 'row',
         alignItems: 'center',
@@ -1367,14 +1339,15 @@ const styles = StyleSheet.create({
         bottom: 0,
         backgroundColor: 'rgba(0,0,0,0.5)',
         justifyContent: 'flex-end',
-        zIndex: 50, // Lower than sticky button
+        zIndex: 200, // Higher than sticky button (110)
+        elevation: 200, // Android: must be higher than sticky button (100)
     },
     sheetContent: {
         backgroundColor: '#fff',
         borderTopLeftRadius: 24,
         borderTopRightRadius: 24,
         padding: 20,
-        maxHeight: '85%',
+        maxHeight: '92%',
         elevation: 20,
         shadowColor: "#000",
         shadowOffset: { width: 0, height: -4 },
@@ -1392,9 +1365,29 @@ const styles = StyleSheet.create({
         fontFamily: 'Poppins-Bold',
         color: '#111',
     },
-    priceSelector: {
-        flex: 1,
-        paddingRight: 10,
+    webViewHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fff',
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        gap: 10,
+        borderBottomWidth: 1,
+        borderBottomColor: '#F3F4F6',
+        elevation: 2,
+    },
+    webViewBackBtn: {
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        backgroundColor: '#F3F4F6',
+        alignItems: 'center',
         justifyContent: 'center',
+    },
+    webViewTitle: {
+        flex: 1,
+        fontSize: 16,
+        fontFamily: 'Poppins-Bold',
+        color: '#111827',
     },
 });

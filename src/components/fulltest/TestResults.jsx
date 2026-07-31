@@ -13,6 +13,7 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Icon from "react-native-vector-icons/Ionicons";
+import { useSubscription } from "../../contexts/SubscriptionContext";
 
 const { width } = Dimensions.get("window");
 
@@ -31,11 +32,17 @@ export default function TestResults({
   resultsByType = {},
   onShowAnswers,
   onGoBack,
+  isTestSeries = false,
+  testId = null,
+  testName = '',
+  resultsByChapter = {},
 }) {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const { isPremium } = useSubscription();
 
   const [showTypeResults, setShowTypeResults] = useState(false);
+  const [showChapterResults, setShowChapterResults] = useState(false);
 
   /* ---------------- SUBJECT AGGREGATION ---------------- */
 
@@ -53,11 +60,23 @@ export default function TestResults({
     return null;
   };
 
+  const formatSeconds = (s) => {
+    if (!s || s < 60) return '< 1m';
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    if (m >= 60) {
+      const h = Math.floor(m / 60);
+      const mins = m % 60;
+      return mins > 0 ? `${h}h ${mins}m` : `${h}h`;
+    }
+    return sec > 0 ? `${m}m ${sec}s` : `${m}m`;
+  };
+
   const aggregateSubjects = () => {
     const agg = {
-      Physics: { correct: 0, wrong: 0 },
-      Chemistry: { correct: 0, wrong: 0 },
-      Biology: { correct: 0, wrong: 0 },
+      Physics: { correct: 0, wrong: 0, timeSpent: 0 },
+      Chemistry: { correct: 0, wrong: 0, timeSpent: 0 },
+      Biology: { correct: 0, wrong: 0, timeSpent: 0 },
     };
 
     let used = false;
@@ -68,6 +87,7 @@ export default function TestResults({
 
       agg[key].correct += Number(r?.correct || 0);
       agg[key].wrong += Number(r?.wrong || 0);
+      agg[key].timeSpent += Number(r?.timeSpent || 0);
 
       used = true;
     });
@@ -97,6 +117,9 @@ export default function TestResults({
 
     return { name, marks };
   });
+
+  const totalTimeSpent = subjects.reduce((sum, s) => sum + (subjectAgg[s]?.timeSpent || 0), 0);
+  const hasTimingData = totalTimeSpent > 0;
 
   /* ---------------- CALCULATIONS ---------------- */
 
@@ -181,32 +204,68 @@ export default function TestResults({
 
         {/* Improvement Card */}
 
-        <View style={styles.improvementCard}>
-          <View style={styles.improveHeader}>
-            <Text style={styles.targetIcon}>🎯</Text>
-
-            <View style={{ flex: 1 }}>
-              <Text style={styles.improveTitle}>
-                Personalized Improvement Plan
-              </Text>
-
-              <Text style={styles.improveSub}>
-                Based on your performance analysis
-              </Text>
+        {isTestSeries ? (
+          <View style={styles.improvementCard}>
+            <View style={styles.improveHeader}>
+              <Text style={styles.targetIcon}>📊</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.improveTitle}>Improve Your Score</Text>
+                <Text style={styles.improveSub}>Use your test series tools to get better</Text>
+              </View>
             </View>
+            <View style={styles.tsActionRow}>
+              <TouchableOpacity
+                style={[styles.tsActionBtn, { backgroundColor: '#EDE9FE' }]}
+                onPress={() => testId && navigation.navigate('TestSeriesResultDetail', { testId, testName, tab: 'errors' })}
+              >
+                <Icon name="close-circle-outline" size={22} color="#7C3AED" />
+                <Text style={[styles.tsActionLabel, { color: '#7C3AED' }]}>Error Book</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.tsActionBtn, { backgroundColor: '#FEF3C7' }]}
+                onPress={() => testId && navigation.navigate('TestSeriesReattempt', { testId, testName })}
+              >
+                <Icon name="refresh-circle-outline" size={22} color="#D97706" />
+                <Text style={[styles.tsActionLabel, { color: '#D97706' }]}>Reattempt</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.tsActionBtn, { backgroundColor: '#DBEAFE' }]}
+                onPress={() => testId && navigation.navigate('TestSeriesResultDetail', { testId, testName, tab: 'analytics' })}
+              >
+                <Icon name="bar-chart-outline" size={22} color="#2563EB" />
+                <Text style={[styles.tsActionLabel, { color: '#2563EB' }]}>Analytics</Text>
+              </TouchableOpacity>
+            </View>
+            {!isPremium && (
+              <TouchableOpacity
+                style={styles.premiumUpsellBanner}
+                onPress={() => navigation.navigate('Subscription')}
+                activeOpacity={0.85}
+              >
+                <Icon name="star" size={16} color="#FBBF24" />
+                <Text style={styles.premiumUpsellText}>Unlock personalized study plans & more with Premium</Text>
+                <Icon name="arrow-forward" size={14} color="#fff" />
+              </TouchableOpacity>
+            )}
           </View>
-
-          <TouchableOpacity
-            style={styles.improveBtn}
-            onPress={() => navigation.navigate("UserAnalytics")}
-          >
-            <Text style={styles.improveBtnText}>
-              Improve My Score
-            </Text>
-
-            <Icon name="arrow-forward" size={18} color="#fff" />
-          </TouchableOpacity>
-        </View>
+        ) : (
+          <View style={styles.improvementCard}>
+            <View style={styles.improveHeader}>
+              <Text style={styles.targetIcon}>🎯</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.improveTitle}>Personalized Improvement Plan</Text>
+                <Text style={styles.improveSub}>Based on your performance analysis</Text>
+              </View>
+            </View>
+            <TouchableOpacity
+              style={styles.improveBtn}
+              onPress={() => navigation.navigate("UserAnalytics")}
+            >
+              <Text style={styles.improveBtnText}>Improve My Score</Text>
+              <Icon name="arrow-forward" size={18} color="#fff" />
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Subjects */}
 
@@ -234,6 +293,32 @@ export default function TestResults({
             </View>
           ))}
         </ScrollView>
+
+        {hasTimingData && (
+          <View style={styles.timeCard}>
+            <Text style={styles.sectionTitle}>Subject Time</Text>
+            {subjects.map((name) => {
+              const secs = subjectAgg[name]?.timeSpent || 0;
+              const pct = totalTimeSpent > 0 ? Math.round((secs / totalTimeSpent) * 100) : 0;
+              const subjectColors = { Physics: '#4F46E5', Chemistry: '#D97706', Biology: '#16A34A' };
+              const color = subjectColors[name] || '#6B7280';
+              return (
+                <View key={name} style={styles.timeRow}>
+                  <View style={styles.timeRowHeader}>
+                    <View style={[styles.timeDot, { backgroundColor: color }]} />
+                    <Text style={styles.timeSubjectName}>{name}</Text>
+                    <Text style={styles.timeValue}>{formatSeconds(secs)}</Text>
+                    <Text style={styles.timePct}>{pct}%</Text>
+                  </View>
+                  <View style={styles.timeBarBg}>
+                    <View style={[styles.timeBarFill, { width: `${pct}%`, backgroundColor: color }]} />
+                  </View>
+                </View>
+              );
+            })}
+            <Text style={styles.timeTotalLine}>Total tracked: {formatSeconds(totalTimeSpent)}</Text>
+          </View>
+        )}
 
         {/* Grid */}
 
@@ -276,13 +361,22 @@ export default function TestResults({
         {/* Buttons */}
 
         <View style={styles.actionSection}>
-          <TouchableOpacity
-            onPress={() => setShowTypeResults(true)}
-            style={[styles.actionBtn, styles.outlineBtn]}
-          >
-            <Icon name="pie-chart-outline" size={20} color="#4F46E5" />
-            <Text style={styles.outlineText}>Type Analysis</Text>
-          </TouchableOpacity>
+          <View style={styles.analysisRow}>
+            <TouchableOpacity
+              onPress={() => setShowChapterResults(true)}
+              style={[styles.actionBtn, styles.outlineBtn, { flex: 1 }]}
+            >
+              <Icon name="book-outline" size={20} color="#059669" />
+              <Text style={[styles.outlineText, { color: '#059669' }]}>Chapter Analysis</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setShowTypeResults(true)}
+              style={[styles.actionBtn, styles.outlineBtn, { flex: 1 }]}
+            >
+              <Icon name="pie-chart-outline" size={20} color="#4F46E5" />
+              <Text style={styles.outlineText}>Type Analysis</Text>
+            </TouchableOpacity>
+          </View>
 
           <TouchableOpacity
             onPress={() => onShowAnswers?.()}
@@ -300,6 +394,93 @@ export default function TestResults({
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* ================= CHAPTER MODAL ================= */}
+
+      <Modal visible={showChapterResults} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { height: Dimensions.get('window').height * 0.85 }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: '#000' }]}>Chapter Analysis</Text>
+              <TouchableOpacity onPress={() => setShowChapterResults(false)}>
+                <Icon name="close-circle" size={28} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            {Object.keys(resultsByChapter).length === 0 ? (
+              <View style={{ alignItems: 'center', paddingTop: 40 }}>
+                <Text style={{ color: '#9CA3AF', fontFamily: 'Poppins-Regular', fontSize: 14 }}>
+                  No chapter data available
+                </Text>
+              </View>
+            ) : (
+              <FlatList
+                data={Object.entries(resultsByChapter)}
+                keyExtractor={([id]) => String(id)}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 + insets.bottom }}
+                style={{ flex: 1 }}
+                renderItem={({ item: [id, ch] }) => {
+                  const marks = (ch.correct || 0) * 4 - (ch.wrong || 0);
+                  const total = (ch.correct || 0) + (ch.wrong || 0);
+                  const subjectColor =
+                    (ch.subject || '').toLowerCase().includes('phys') ? '#818CF8' :
+                    (ch.subject || '').toLowerCase().includes('chem') ? '#FBBF24' : '#34D399';
+                  return (
+                    <View style={styles.chapterCard}>
+                      <View style={styles.chapterCardHeader}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.chapterName}>{ch.chapterName || 'Unknown Chapter'}</Text>
+                          <View style={[styles.subjectPill, { backgroundColor: subjectColor + '22' }]}>
+                            <Text style={[styles.subjectPillText, { color: subjectColor === '#FBBF24' ? '#92400E' : subjectColor }]}>
+                              {ch.subject || '—'}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={styles.chapterMarksBadge}>
+                          <Text style={[styles.chapterMarksValue, { color: marks >= 0 ? '#059669' : '#DC2626' }]}>
+                            {marks >= 0 ? '+' : ''}{marks}
+                          </Text>
+                          <Text style={styles.chapterMarksLabel}>marks</Text>
+                        </View>
+                      </View>
+                      <View style={styles.chapterStatsRow}>
+                        <View style={styles.chapterStatItem}>
+                          <View style={styles.statBadgeGreen}>
+                            <Text style={styles.statBadgeText}>{ch.correct || 0}</Text>
+                          </View>
+                          <Text style={styles.chapterStatLabel}>Correct</Text>
+                        </View>
+                        <View style={styles.chapterStatItem}>
+                          <View style={styles.statBadgeRed}>
+                            <Text style={styles.statBadgeText}>{ch.wrong || 0}</Text>
+                          </View>
+                          <Text style={styles.chapterStatLabel}>Wrong</Text>
+                        </View>
+                        <View style={styles.chapterStatItem}>
+                          <View style={[styles.statBadgeGreen, { backgroundColor: '#F3F4F6' }]}>
+                            <Text style={[styles.statBadgeText, { color: '#6B7280' }]}>
+                              {(ch.attempted || 0) - total}
+                            </Text>
+                          </View>
+                          <Text style={styles.chapterStatLabel}>Skipped</Text>
+                        </View>
+                        <View style={styles.chapterStatItem}>
+                          <View style={[styles.statBadgeGreen, { backgroundColor: '#EEF2FF' }]}>
+                            <Text style={[styles.statBadgeText, { color: '#4F46E5' }]}>
+                              {ch.attempted || 0 > 0 ? Math.round(((ch.correct || 0) / (ch.attempted || 1)) * 100) : 0}%
+                            </Text>
+                          </View>
+                          <Text style={styles.chapterStatLabel}>Accuracy</Text>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                }}
+              />
+            )}
+          </View>
+        </View>
+      </Modal>
 
       {/* ================= TYPE MODAL ================= */}
 
@@ -519,6 +700,39 @@ const styles = StyleSheet.create({
     fontFamily: 'Poppins-Bold',
   },
 
+  tsActionRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 12,
+  },
+  tsActionBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 6,
+  },
+  tsActionLabel: {
+    fontSize: 11,
+    fontFamily: 'Poppins-Bold',
+  },
+  premiumUpsellBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#693f86',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  premiumUpsellText: {
+    flex: 1,
+    fontSize: 12,
+    fontFamily: 'Poppins-SemiBold',
+    color: '#fff',
+  },
+
   sectionTitle: {
     fontSize: 16,
     fontFamily: 'Poppins-Bold',
@@ -730,20 +944,22 @@ const styles = StyleSheet.create({
 
   statBadgeGreen: {
     backgroundColor: "#DEF7EC",
-    width: 28,
+    minWidth: 28,
     height: 24,
     borderRadius: 6,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 6,
   },
 
   statBadgeRed: {
     backgroundColor: "#FDE8E8",
-    width: 28,
+    minWidth: 28,
     height: 24,
     borderRadius: 6,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 6,
   },
 
   statBadgeText: {
@@ -751,4 +967,86 @@ const styles = StyleSheet.create({
     fontFamily: 'Poppins-Bold',
     color: "#1F2937",
   },
+
+  analysisRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+
+  chapterCard: {
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 10,
+    elevation: 1,
+  },
+  chapterCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 12,
+    gap: 10,
+  },
+  chapterName: {
+    fontSize: 14,
+    fontFamily: 'Poppins-Bold',
+    color: '#111827',
+    marginBottom: 4,
+    flexShrink: 1,
+  },
+  subjectPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 20,
+  },
+  subjectPillText: {
+    fontSize: 11,
+    fontFamily: 'Poppins-SemiBold',
+  },
+  chapterMarksBadge: {
+    alignItems: 'center',
+    minWidth: 48,
+  },
+  chapterMarksValue: {
+    fontSize: 22,
+    fontFamily: 'Poppins-ExtraBold',
+  },
+  chapterMarksLabel: {
+    fontSize: 10,
+    color: '#9CA3AF',
+    fontFamily: 'Poppins-Regular',
+  },
+  chapterStatsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+    paddingTop: 10,
+  },
+  chapterStatItem: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  chapterStatLabel: {
+    fontSize: 10,
+    color: '#6B7280',
+    fontFamily: 'Poppins-Regular',
+  },
+  timeCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 8,
+    marginBottom: 8,
+    elevation: 1,
+  },
+  timeRow: { marginBottom: 14 },
+  timeRowHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 6, gap: 6 },
+  timeDot: { width: 8, height: 8, borderRadius: 4 },
+  timeSubjectName: { flex: 1, fontSize: 13, fontFamily: 'Poppins-SemiBold', color: '#374151' },
+  timeValue: { fontSize: 13, fontFamily: 'Poppins-Bold', color: '#111827' },
+  timePct: { fontSize: 12, color: '#9CA3AF', marginLeft: 4, minWidth: 32, textAlign: 'right' },
+  timeBarBg: { height: 6, backgroundColor: '#F3F4F6', borderRadius: 3, overflow: 'hidden' },
+  timeBarFill: { height: 6, borderRadius: 3 },
+  timeTotalLine: { fontSize: 12, color: '#9CA3AF', textAlign: 'right', marginTop: 4 },
 });

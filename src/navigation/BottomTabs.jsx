@@ -47,7 +47,6 @@ export default function BottomTabs() {
       label: "Booster",
       icon: "rocket",
       component: UserAnalyticsScreen,
-      emoji: "🚀",
     },
   {
           name: "TestSeriesPackages",

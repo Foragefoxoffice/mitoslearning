@@ -22,31 +22,31 @@ const COLORS = {
 export default function LeaderboardScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [list, setList] = useState([]);
+  const [totalUsers, setTotalUsers] = useState(0);
   const [currentUserId, setCurrentUserId] = useState(null);
   const [visibleCount, setVisibleCount] = useState(10);
   const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
 
   useEffect(() => {
     (async () => {
-      const uid = await AsyncStorage.getItem("userId");
-      setCurrentUserId(uid);
+      try {
+        const uid = await AsyncStorage.getItem("userId");
+        setCurrentUserId(uid);
 
-      const data = await fetchLeaderBoard();
-      let arr = Array.isArray(data) ? data : [];
+        const data = await fetchLeaderBoard(uid);
+        const raw = Array.isArray(data?.entries) ? data.entries : (Array.isArray(data) ? data : []);
+        setTotalUsers(data?.totalUsers ?? raw.length);
 
-      arr = arr
-        .map((u, i) => ({
-          ...u,
-          totalScore: u.totalScore || 0,
-        }))
-        .sort((a, b) => b.totalScore - a.totalScore)
-        .map((u, idx) => ({
-          ...u,
-          rank: idx + 1,
-        }));
+        const arr = raw
+          .map((u) => ({ ...u, totalScore: u.totalScore || 0 }))
+          .sort((a, b) => b.totalScore - a.totalScore);
 
-      setList(arr);
-      setLoading(false);
+        setList(arr);
+      } catch (e) {
+        console.error('Leaderboard fetch error:', e);
+      } finally {
+        setLoading(false);
+      }
     })();
   }, []);
 
@@ -73,7 +73,7 @@ export default function LeaderboardScreen({ navigation }) {
           <View style={{ width: 34 }} />
         </View>
         <Text style={styles.headerSubtitle}>
-          Compete with {list.length.toLocaleString()} students
+          Compete with {totalUsers.toLocaleString()} students
         </Text>
       </View>
 
@@ -95,7 +95,7 @@ export default function LeaderboardScreen({ navigation }) {
               <View style={styles.userRankRow}>
                 {/* Rank Circle */}
                 <View style={styles.rankCircle}>
-                  <Text style={styles.rankNumber}>{currentUserRank.rank}</Text>
+                  <Text style={styles.rankNumber} adjustsFontSizeToFit numberOfLines={1}>{currentUserRank.rank}</Text>
                 </View>
 
                 {/* YOU Badge */}
@@ -295,13 +295,14 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   rankCircle: {
-    width: 36,
+    minWidth: 36,
     height: 36,
     borderRadius: 18,
     borderWidth: 2,
     borderColor: "#546E7A",
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 6,
     marginRight: 8,
     backgroundColor: "#fff",
   },
@@ -309,6 +310,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: 'Poppins-ExtraBold',
     color: "#37474F",
+    textAlign: "center",
   },
   youBadge: {
     backgroundColor: "#FFB300",

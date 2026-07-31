@@ -21,9 +21,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import {
   removeFavoriteQuestion,
+  removeFavoriteTsQuestion,
+  checkFavoriteStatus,
+  checkTsFavoriteStatus,
 } from "../utils/api";
 
 import RunningLoader from "../components/RunningLoader";
+import { IMAGE_BASE_URL } from "../config";
 
 export default function FavoriteQuestionsScreen({ navigation }) {
   const [favoriteQuestions, setFavoriteQuestions] = useState([]);
@@ -37,13 +41,11 @@ export default function FavoriteQuestionsScreen({ navigation }) {
   const QUESTIONS_PER_PAGE = 5;
 
   const [userId, setUserId] = useState(null);
-  const [token, setToken] = useState(null);
 
   /* --------------------------- LOAD USER --------------------------- */
   useEffect(() => {
     const loadUser = async () => {
       setUserId(await AsyncStorage.getItem("userId"));
-      setToken(await AsyncStorage.getItem("token"));
     };
     loadUser();
   }, []);
@@ -51,23 +53,22 @@ export default function FavoriteQuestionsScreen({ navigation }) {
   /* --------------------------- FETCH FAVORITES --------------------------- */
   useFocusEffect(
     useCallback(() => {
-      if (!userId || !token) return;
+      if (!userId) return;
 
       const fetchFavs = async () => {
         try {
           setLoading(true);
 
-          const res = await fetch(
-            `https://mitoslearning.in/api/fav-questions/${userId}?t=${Date.now()}`,
-            {
-              headers: { Authorization: `Bearer ${token}` },
-            }
-          );
+          const [regular, ts] = await Promise.all([
+            checkFavoriteStatus(userId).catch(() => []),
+            checkTsFavoriteStatus(userId).catch(() => []),
+          ]);
 
-          if (!res.ok) throw new Error("Failed");
-
-          const data = await res.json();
-          setFavoriteQuestions(Array.isArray(data) ? data : []);
+          const combined = [
+            ...(Array.isArray(regular) ? regular.map(q => ({ ...q, _source: 'regular' })) : []),
+            ...(Array.isArray(ts) ? ts.map(q => ({ ...q, _source: 'ts' })) : []),
+          ];
+          setFavoriteQuestions(combined);
         } catch (err) {
           Alert.alert("Error", "Unable to load favorite questions.");
         } finally {
@@ -76,15 +77,19 @@ export default function FavoriteQuestionsScreen({ navigation }) {
       };
 
       fetchFavs();
-    }, [userId, token])
+    }, [userId])
   );
 
   /* --------------------------- REMOVE FAVORITE --------------------------- */
-  const handleRemove = async (questionId) => {
+  const handleRemove = async (questionId, source) => {
     try {
-      await removeFavoriteQuestion(userId, questionId);
+      if (source === 'ts') {
+        await removeFavoriteTsQuestion(userId, questionId);
+      } else {
+        await removeFavoriteQuestion(userId, questionId);
+      }
       setFavoriteQuestions((prev) =>
-        prev.filter((q) => q.questionId !== questionId)
+        prev.filter((q) => !(q.questionId === questionId && q._source === source))
       );
     } catch {
       Alert.alert("Error", "Failed to remove from favorites.");
@@ -105,7 +110,7 @@ export default function FavoriteQuestionsScreen({ navigation }) {
 
   if (loading)
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.header}>
           <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
             <Icon name="arrow-back" size={20} color="#111827" />
@@ -115,12 +120,12 @@ export default function FavoriteQuestionsScreen({ navigation }) {
         <View style={styles.center}>
           <RunningLoader />
         </View>
-      </SafeAreaView>
+      </View>
     );
 
   /* --------------------------- MAIN UI --------------------------- */
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* HEADER */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
@@ -157,7 +162,7 @@ export default function FavoriteQuestionsScreen({ navigation }) {
               {/* Top row */}
               <View style={styles.cardHeader}>
                 <Text style={styles.cardIndex}>#{(currentPage - 1) * QUESTIONS_PER_PAGE + index + 1}</Text>
-                <TouchableOpacity onPress={() => handleRemove(item.questionId)}>
+                <TouchableOpacity onPress={() => handleRemove(item.questionId, item._source)}>
                   <Icon name="heart" size={22} color="red" />
                 </TouchableOpacity>
               </View>
@@ -179,12 +184,12 @@ export default function FavoriteQuestionsScreen({ navigation }) {
                   <TouchableOpacity
                     style={{ marginTop: 8 }}
                     onPress={() => {
-                      setSelectedImage(`https://mitoslearning.in/${q.image}`);
+                      setSelectedImage(`${IMAGE_BASE_URL}/${q.image}`);
                       setImageViewerVisible(true);
                     }}
                   >
                     <Image
-                      source={{ uri: `https://mitoslearning.in/${q.image}` }}
+                      source={{ uri: `${IMAGE_BASE_URL}/${q.image}` }}
                       style={styles.image}
                     />
                   </TouchableOpacity>
@@ -272,7 +277,7 @@ export default function FavoriteQuestionsScreen({ navigation }) {
 
       )}
       <View style={{ height: 80 + insets.bottom }} />
-    </SafeAreaView>
+    </View>
   );
 }
 

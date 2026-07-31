@@ -724,9 +724,13 @@ export const validateSubscription = async () => {
 };
 
 // ⭐ Create Razorpay order — backend expects { plan: "NEET_2026" }
-export const createRazorpayOrder = async (planCode, priceId) => {
+export const createRazorpayOrder = async (planCode, priceId, coupon) => {
   try {
-    const { data } = await API.post("/subscription/razorpay/create-order", { plan: planCode, priceId });
+    const { data } = await API.post("/subscription/razorpay/create-order", {
+      plan: planCode,
+      priceId,
+      ...(coupon ? { coupon } : {}),
+    });
     return data;
   } catch (error) {
     console.error("Error creating Razorpay order:", error.response?.data || error.message);

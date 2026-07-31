@@ -11,18 +11,18 @@
 
 // Current environment: 'development' | 'production'
 const ENVIRONMENT = 'development'; // Change this to switch environments
-
+// const IP_ADDRESS = '192.168.0.102:5008';
 /**
  * API Base URLs for different environments
  */
 const API_URLS = {
     development: {
-        baseURL: 'https://mitoslearning.in/api',
-        imageBaseURL: 'https://mitoslearning.in',
+        baseURL: `https://mitoslearning.in/api`,
+        imageBaseURL: `https://mitoslearning.in`,
     },
     production: {
-        baseURL: 'https://mitoslearning.in/api',
-        imageBaseURL: 'https://mitoslearning.in',
+        baseURL: `https://mitoslearning.in/api`,
+        imageBaseURL: `https://mitoslearning.in`,
     },
 };
 

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
     View,
     Text,
+    Image,
     FlatList,
     TouchableOpacity,
     StyleSheet,
@@ -231,8 +232,15 @@ const NotificationCard = ({ notification, onPress, index }) => {
                         {notification.title}
                     </Text>
                     <Text style={styles.message} numberOfLines={expanded ? undefined : 2}>
-                        {notification.message}
+                        {notification.finalMessage || notification.message}
                     </Text>
+                    {notification.imageUrl ? (
+                        <Image
+                            source={{ uri: notification.imageUrl }}
+                            style={styles.notifImage}
+                            resizeMode="cover"
+                        />
+                    ) : null}
                     <View style={styles.footer}>
                         <Icon name="time-outline" size={14} color="#9CA3AF" />
                         <Text style={styles.timestamp}>
@@ -254,6 +262,14 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: '#F9FAFB',
+    },
+    notifImage: {
+        width: '100%',
+        height: 160,
+        borderRadius: 10,
+        marginTop: 8,
+        marginBottom: 4,
+        backgroundColor: '#F3F4F6',
     },
     header: {
         paddingBottom: 16,

@@ -19,6 +19,7 @@ import Icon from "react-native-vector-icons/Ionicons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import RunningLoader from "../components/RunningLoader";
 import PremiumModal from "../components/PremiumModal";
+import { IMAGE_BASE_URL } from "../config";
 
 export default function StudyMaterialsScreen() {
   const navigation = useNavigation();
@@ -59,7 +60,7 @@ export default function StudyMaterialsScreen() {
           throw new Error("No PDF found for this topic.");
         }
 
-        const remotePdfUrl = `https://mitoslearning.in${pdfs[0].url}`;
+        const remotePdfUrl = `${IMAGE_BASE_URL}${pdfs[0].url}`;
 
         // Use Pdf component's internal caching and networking
         setPdfSource({
