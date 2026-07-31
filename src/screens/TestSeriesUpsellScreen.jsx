@@ -11,6 +11,7 @@ import { usePayment } from '../contexts/PaymentContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { fetchTestSeriesPackages, fetchBundlePrice, createCombinedOrder, verifyCombinedPayment, validateCoupon, fetchUpsellBanners } from '../utils/api';
 import { IMAGE_BASE_URL } from '../config';
+import { shouldUseAppleIAP } from '../utils/purchaseRouting';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const UPSELL_BANNER_WIDTH = SCREEN_WIDTH - 32;
@@ -86,7 +87,7 @@ const upsellBannerStyles = StyleSheet.create({
 export default function TestSeriesUpsellScreen({ navigation, route }) {
   const { plan } = route.params || {};
   const insets = useSafeAreaInsets();
-  const { createOrder, verifyPayment } = usePayment();
+  const { createOrder, verifyPayment, purchaseWithApple } = usePayment();
   const { subscriptionStatus, isTrialActive, isTrialExpired, checkStatus } = useSubscription();
 
   const [packages, setPackages] = useState([]);
@@ -199,6 +200,9 @@ export default function TestSeriesUpsellScreen({ navigation, route }) {
       setTimeout(() => setShowPolicyError(false), 3000);
       return;
     }
+    if (shouldUseAppleIAP(isCombined)) {
+      return handleApplePurchase();
+    }
     try {
       setPurchasing(true);
       let orderData;
@@ -216,6 +220,21 @@ export default function TestSeriesUpsellScreen({ navigation, route }) {
       setRazorpayOrder({ ...orderData, planTitle: plan.title, planCode: plan.code });
     } catch (e) {
       Alert.alert('Payment Failed', e?.response?.data?.message || 'Could not start payment. Please try again.');
+    } finally {
+      setPurchasing(false);
+    }
+  };
+
+  const handleApplePurchase = async () => {
+    setPurchasing(true);
+    try {
+      await purchaseWithApple(plan);
+      await checkStatus();
+      navigation.replace('MainApp');
+    } catch (e) {
+      if (e?.code !== 'E_USER_CANCELLED') {
+        Alert.alert('Purchase Failed', e?.response?.data?.message || 'Could not complete purchase. Please try again.');
+      }
     } finally {
       setPurchasing(false);
     }
