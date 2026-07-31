@@ -1,0 +1,62 @@
+{
+  "identifier": "F3C6A9F1-0000-0000-0000-000000000001",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "1999.00",
+      "familyShareable": false,
+      "internalID": "6740000000002",
+      "localizations": [
+        {
+          "description": "Full access to NEET 2027 prep content until June 2027",
+          "displayName": "NEET 2027 Plan",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.mitoslearning.app.neet2027",
+      "referenceName": "NEET 2027 Plan",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "2299.00",
+      "familyShareable": false,
+      "internalID": "6740000000003",
+      "localizations": [
+        {
+          "description": "Full access to NEET 2028 prep content until June 2028",
+          "displayName": "NEET 2028 Plan",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.mitoslearning.app.neet2028",
+      "referenceName": "NEET 2028 Plan",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "399.00",
+      "familyShareable": false,
+      "internalID": "6740000000004",
+      "localizations": [
+        {
+          "description": "1 month of NEET prep content access",
+          "displayName": "NEET Monthly Plan",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.mitoslearning.app.neetmonth",
+      "referenceName": "NEET Monthly Plan",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}
