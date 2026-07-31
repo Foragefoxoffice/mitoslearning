@@ -795,6 +795,9 @@ export const verifyRazorpayPayment = async ({ orderId, paymentId, signature, pla
 // Profile
 export const getMe = () => API.get("/users/me");
 
+// Delete my account (self-service — permanently anonymizes and closes the account)
+export const deleteAccount = () => API.delete("/users/me");
+
 // Upload Profile Image
 export const uploadProfileImage = async (userId, imageUri) => {
   try {
