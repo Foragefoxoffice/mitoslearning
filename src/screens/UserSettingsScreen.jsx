@@ -13,7 +13,7 @@ import {
 } from "react-native";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import API, { getMe, logout, uploadProfileImage } from "../utils/api";
+import API, { getMe, logout, uploadProfileImage, deleteAccount } from "../utils/api";
 import { clearAllCache, getCacheStats } from "../utils/cache";
 import { useNavigation } from "@react-navigation/native";
 import Icon from "react-native-vector-icons/Ionicons";
@@ -67,6 +67,7 @@ export default function UserSettingsScreen() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [cacheStats, setCacheStats] = useState(null);
   const [clearingCache, setClearingCache] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const isInTrial = isTrialActive;  // Use helper from context
   const isTrialExpired = contextIsTrialExpired;  // Use helper from context
@@ -318,6 +319,52 @@ export default function UserSettingsScreen() {
             }
           },
         },
+      ]
+    );
+  };
+
+  /* ------------------- DELETE ACCOUNT ------------------- */
+  const handleDeleteAccount = async () => {
+    try {
+      setDeletingAccount(true);
+      await deleteAccount();
+
+      await AsyncStorage.multiRemove([
+        "token",
+        "refreshToken",
+        "userId",
+        "role",
+      ]);
+
+      navigation.reset({
+        index: 0,
+        routes: [{ name: "Login" }],
+      });
+
+      Alert.alert("Account Deleted", "Your account has been deleted.");
+    } catch (error) {
+      console.error("Delete account error:", error);
+      Alert.alert(
+        "Error",
+        error.response?.data?.message || "Failed to delete account. Please try again."
+      );
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
+  const confirmDeleteAccount = () => {
+    const subscriptionWarning =
+      isInTrial || isPremiumUser
+        ? "\n\nYou have an active subscription. Deleting your account won't cancel billing — manage or cancel it from the App Store or Play Store first if you don't want to keep being charged."
+        : "";
+
+    Alert.alert(
+      "Delete Account",
+      `This will permanently delete your account and personal data. This cannot be undone.${subscriptionWarning}`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: handleDeleteAccount },
       ]
     );
   };
@@ -669,6 +716,23 @@ export default function UserSettingsScreen() {
           </Pressable>
           <Hint text="Clearing cache will free up storage but may slow down the app temporarily." />
         </View>
+
+        {/* Danger Zone */}
+        <View style={styles.dangerZone}>
+          <Text style={styles.dangerZoneTitle}>⚠️ Danger Zone</Text>
+          <Pressable
+            onPress={confirmDeleteAccount}
+            disabled={deletingAccount}
+            style={[styles.deleteAccountBtn, deletingAccount && { opacity: 0.6 }]}
+          >
+            {deletingAccount ? (
+              <ActivityIndicator color="#DC2626" />
+            ) : (
+              <Text style={styles.deleteAccountText}>🗑️ Delete Account</Text>
+            )}
+          </Pressable>
+          <Hint text="Permanently deletes your account and personal data. This cannot be undone." />
+        </View>
       </View>
       <View style={{ height: 80 }} />
     </ScrollView>
@@ -999,6 +1063,29 @@ const styles = StyleSheet.create({
   },
   clearCacheText: {
     color: "#DC2626",
+    fontFamily: 'Poppins-ExtraBold',
+    fontSize: 15,
+  },
+  dangerZone: {
+    marginTop: 20,
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: "#E5E7EB",
+  },
+  dangerZoneTitle: {
+    fontSize: 16,
+    fontFamily: 'Poppins-Bold',
+    color: "#DC2626",
+    marginBottom: 12,
+  },
+  deleteAccountBtn: {
+    backgroundColor: "#DC2626",
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: "center",
+  },
+  deleteAccountText: {
+    color: "#fff",
     fontFamily: 'Poppins-ExtraBold',
     fontSize: 15,
   },
