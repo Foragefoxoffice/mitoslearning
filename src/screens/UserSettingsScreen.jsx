@@ -10,6 +10,7 @@ import {
   StyleSheet,
   ScrollView,
   Linking,
+  Platform,
 } from "react-native";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -20,6 +21,7 @@ import Icon from "react-native-vector-icons/Ionicons";
 import DocumentPicker from 'react-native-document-picker';
 import RunningLoader from "../components/RunningLoader";
 import { useSubscription } from "../contexts/SubscriptionContext";
+import { usePayment } from "../contexts/PaymentContext";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { resetRatingPopup } from "../utils/ratingUtils";
 import { IMAGE_BASE_URL } from "../config";
@@ -46,6 +48,8 @@ const IMG_BASE = IMAGE_BASE_URL;
 export default function UserSettingsScreen() {
   const navigation = useNavigation();
   const { subscriptionStatus: realSubscriptionStatus, premiumExpiry, isTrialActive, isTrialExpired: contextIsTrialExpired, isPremium } = useSubscription();
+  const { restoreApplePurchases } = usePayment();
+  const [restoringPurchases, setRestoringPurchases] = useState(false);
   const insets = useSafeAreaInsets(); // ✅ Get safe area insets
 
 
@@ -321,6 +325,24 @@ export default function UserSettingsScreen() {
         },
       ]
     );
+  };
+
+  /* ------------------- RESTORE PURCHASES (iOS) ------------------- */
+  const handleRestorePurchases = async () => {
+    setRestoringPurchases(true);
+    try {
+      const restored = await restoreApplePurchases();
+      Alert.alert(
+        restored ? 'Purchases Restored' : 'Nothing to Restore',
+        restored
+          ? 'Your purchase has been restored.'
+          : 'No previous purchases were found for this Apple ID.'
+      );
+    } catch (e) {
+      Alert.alert('Error', 'Failed to restore purchases. Please try again.');
+    } finally {
+      setRestoringPurchases(false);
+    }
   };
 
   /* ------------------- DELETE ACCOUNT ------------------- */
@@ -742,6 +764,27 @@ export default function UserSettingsScreen() {
           <Hint text="Clearing cache will free up storage but may slow down the app temporarily." />
         </View>
 
+        {Platform.OS === 'ios' && (
+          <View style={styles.restoreSection}>
+            <Text style={styles.restoreSectionTitle}>🔄 Restore Purchases</Text>
+            <Pressable
+              onPress={handleRestorePurchases}
+              disabled={restoringPurchases}
+              style={[styles.restoreBtn, restoringPurchases && { opacity: 0.6 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Restore purchases"
+              accessibilityState={{ disabled: restoringPurchases }}
+            >
+              {restoringPurchases ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.restoreBtnText}>Restore Purchases</Text>
+              )}
+            </Pressable>
+            <Hint text="If you've already purchased a plan on this Apple ID, tap this to restore access." />
+          </View>
+        )}
+
         {/* Danger Zone */}
         <View style={styles.dangerZone}>
           <Text style={styles.dangerZoneTitle}>⚠️ Danger Zone</Text>
@@ -1091,6 +1134,29 @@ const styles = StyleSheet.create({
   },
   clearCacheText: {
     color: "#DC2626",
+    fontFamily: 'Poppins-ExtraBold',
+    fontSize: 15,
+  },
+  restoreSection: {
+    marginTop: 20,
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: "#E5E7EB",
+  },
+  restoreSectionTitle: {
+    fontSize: 16,
+    fontFamily: 'Poppins-Bold',
+    color: "#111827",
+    marginBottom: 12,
+  },
+  restoreBtn: {
+    backgroundColor: "#693f86",
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: "center",
+  },
+  restoreBtnText: {
+    color: "#fff",
     fontFamily: 'Poppins-ExtraBold',
     fontSize: 15,
   },
