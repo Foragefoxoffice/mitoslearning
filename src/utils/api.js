@@ -118,6 +118,18 @@ function scheduleProactiveRefresh(accessToken) {
 }
 
 /** =======================
+ *  AUTH STATE TEARDOWN
+ *  Stops the proactive-refresh timer and removes the bearer token from
+ *  the shared Axios instance's default headers. Does NOT touch
+ *  AsyncStorage or navigation — callers (e.g. account deletion) that need
+ *  storage cleared are responsible for that themselves.
+ *  ======================= */
+export function clearAuthState() {
+  clearRefreshTimer();
+  setAuthHeader(null);
+}
+
+/** =======================
  *  TOKEN MANAGEMENT
  *  ======================= */
 export async function setTokens(accessToken, refreshToken, extra = {}) {

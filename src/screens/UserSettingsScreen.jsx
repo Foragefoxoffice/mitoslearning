@@ -13,7 +13,7 @@ import {
 } from "react-native";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import API, { getMe, logout, uploadProfileImage, deleteAccount } from "../utils/api";
+import API, { getMe, logout, uploadProfileImage, deleteAccount, clearAuthState } from "../utils/api";
 import { clearAllCache, getCacheStats } from "../utils/cache";
 import { useNavigation } from "@react-navigation/native";
 import Icon from "react-native-vector-icons/Ionicons";
@@ -325,35 +325,60 @@ export default function UserSettingsScreen() {
 
   /* ------------------- DELETE ACCOUNT ------------------- */
   const handleDeleteAccount = async () => {
-    try {
-      setDeletingAccount(true);
-      await deleteAccount();
+    setDeletingAccount(true);
 
+    try {
+      await deleteAccount();
+    } catch (error) {
+      // The api.js response interceptor auto-retries ERR_NETWORK/ECONNABORTED
+      // failures. DELETE /users/me isn't idempotent, so a retried call after
+      // a real success can hit the backend's "already deleted" guard and
+      // come back as a 404. From the user's point of view the account is
+      // gone either way, so treat 404 as success and fall through to
+      // cleanup instead of showing an error.
+      if (error.response?.status !== 404) {
+        console.error("Delete account error:", error);
+        setDeletingAccount(false);
+        Alert.alert(
+          "Error",
+          error.response?.data?.message || "Failed to delete account. Please try again."
+        );
+        return;
+      }
+    }
+
+    // Account is confirmed gone server-side (200 or 404) — clean up local
+    // state and navigate away unconditionally from here. A failure in this
+    // cleanup step is NOT a delete failure and must never be reported as one.
+    try {
+      clearAuthState();
       await AsyncStorage.multiRemove([
         "token",
         "refreshToken",
         "userId",
         "role",
+        "userName",
+        "userEmail",
+        "userPhone",
+        "userClass",
+        "userProfileImage",
       ]);
-
-      navigation.reset({
-        index: 0,
-        routes: [{ name: "Login" }],
-      });
-
-      Alert.alert("Account Deleted", "Your account has been deleted.");
-    } catch (error) {
-      console.error("Delete account error:", error);
-      Alert.alert(
-        "Error",
-        error.response?.data?.message || "Failed to delete account. Please try again."
-      );
-    } finally {
-      setDeletingAccount(false);
+      await clearAllCache();
+    } catch (cleanupError) {
+      console.log("Post-deletion cleanup error:", cleanupError);
     }
+
+    setDeletingAccount(false);
+    navigation.reset({
+      index: 0,
+      routes: [{ name: "Login" }],
+    });
+    Alert.alert("Account Deleted", "Your account has been deleted.");
   };
 
   const confirmDeleteAccount = () => {
+    if (deletingAccount) return;
+
     const subscriptionWarning =
       isInTrial || isPremiumUser
         ? "\n\nYou have an active subscription. Deleting your account won't cancel billing — manage or cancel it from the App Store or Play Store first if you don't want to keep being charged."
@@ -724,11 +749,14 @@ export default function UserSettingsScreen() {
             onPress={confirmDeleteAccount}
             disabled={deletingAccount}
             style={[styles.deleteAccountBtn, deletingAccount && { opacity: 0.6 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Delete account"
+            accessibilityState={{ disabled: deletingAccount }}
           >
             {deletingAccount ? (
-              <ActivityIndicator color="#DC2626" />
+              <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.deleteAccountText}>🗑️ Delete Account</Text>
+              <Text style={styles.deleteAccountText}>🚫 Delete Account</Text>
             )}
           </Pressable>
           <Hint text="Permanently deletes your account and personal data. This cannot be undone." />
