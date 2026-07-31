@@ -53,11 +53,26 @@ export const PaymentProvider = ({ children }) => {
     const purchaseWithApple = async (plan) => {
         setIsLoading(true);
         try {
-            const purchase = await AppleIAPService.purchase(plan.id);
-            const result = await verifyAppleSubscription({
-                receiptData: purchase.transactionReceipt,
-                productId: purchase.productId,
-            });
+            let purchase;
+            try {
+                purchase = await AppleIAPService.purchase(plan.id);
+            } catch (e) {
+                console.error('purchaseWithApple: AppleIAPService.purchase failed', e?.code, e?.message);
+                throw e;
+            }
+
+            console.log('purchaseWithApple: got purchase, verifying with backend', purchase.productId, purchase.transactionId);
+            let result;
+            try {
+                result = await verifyAppleSubscription({
+                    receiptData: purchase.transactionReceipt,
+                    productId: purchase.productId,
+                });
+            } catch (e) {
+                console.error('purchaseWithApple: backend verifyAppleSubscription failed', e?.response?.status, JSON.stringify(e?.response?.data));
+                throw e;
+            }
+
             await AppleIAPService.finish(purchase);
             await checkStatus();
             return result;

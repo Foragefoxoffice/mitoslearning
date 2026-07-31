@@ -232,6 +232,7 @@ export default function TestSeriesUpsellScreen({ navigation, route }) {
       await checkStatus();
       navigation.replace('MainApp');
     } catch (e) {
+      console.error('handleApplePurchase: purchase failed', e?.code, e?.message, JSON.stringify(e?.response?.data));
       if (e?.code !== 'E_USER_CANCELLED') {
         Alert.alert('Purchase Failed', e?.response?.data?.message || 'Could not complete purchase. Please try again.');
       }

@@ -24,12 +24,14 @@ let pendingPurchase = null; // { productId, resolve, reject }
 async function initialize() {
   await initConnection();
   try {
-    await getProducts({ skus: IOS_PRODUCT_IDS });
+    const products = await getProducts({ skus: IOS_PRODUCT_IDS });
+    console.log('AppleIAPService: loaded products', products.map((p) => p.productId));
   } catch (e) {
     console.error('AppleIAPService: failed to preload products', e);
   }
 
   purchaseUpdateSubscription = purchaseUpdatedListener((purchase) => {
+    console.log('AppleIAPService: purchaseUpdatedListener fired', purchase.productId, purchase.transactionId);
     if (pendingPurchase && purchase.productId === pendingPurchase.productId) {
       const { resolve } = pendingPurchase;
       pendingPurchase = null;
@@ -38,6 +40,7 @@ async function initialize() {
   });
 
   purchaseErrorSubscription = purchaseErrorListener((error) => {
+    console.error('AppleIAPService: purchaseErrorListener fired', JSON.stringify(error));
     if (pendingPurchase) {
       const { reject } = pendingPurchase;
       pendingPurchase = null;
@@ -55,12 +58,14 @@ function teardown() {
 }
 
 function purchase(productId) {
+  console.log('AppleIAPService: requesting purchase for', productId);
   if (pendingPurchase) {
     return Promise.reject(new Error('A purchase is already in progress.'));
   }
   return new Promise((resolve, reject) => {
     pendingPurchase = { productId, resolve, reject };
     requestPurchase({ sku: productId }).catch((err) => {
+      console.error('AppleIAPService: requestPurchase() rejected', JSON.stringify(err), err?.message);
       if (pendingPurchase?.productId === productId) {
         pendingPurchase = null;
         reject(err);
