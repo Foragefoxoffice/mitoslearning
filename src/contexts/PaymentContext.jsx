@@ -1,5 +1,8 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { Platform } from 'react-native';
 import PaymentService from '../utils/PaymentService';
+import AppleIAPService from '../utils/AppleIAPService';
+import { verifyAppleSubscription } from '../utils/api';
 import { useSubscription } from './SubscriptionContext';
 
 const PaymentContext = createContext();
@@ -15,6 +18,14 @@ export const usePayment = () => {
 export const PaymentProvider = ({ children }) => {
     const { checkStatus, isPremium } = useSubscription();
     const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        if (Platform.OS === 'ios') {
+            AppleIAPService.initialize().catch((e) => {
+                console.error('AppleIAPService failed to initialize:', e);
+            });
+        }
+    }, []);
 
     // plan must be the full plan object from SubscriptionContext (includes planId, priceId)
     const createOrder = async (plan, coupon) => {
@@ -38,11 +49,47 @@ export const PaymentProvider = ({ children }) => {
         }
     };
 
+    // plan.id is the Apple product ID on iOS (see SubscriptionContext.fetchPlans)
+    const purchaseWithApple = async (plan) => {
+        setIsLoading(true);
+        try {
+            const purchase = await AppleIAPService.purchase(plan.id);
+            const result = await verifyAppleSubscription({
+                receiptData: purchase.transactionReceipt,
+                productId: purchase.productId,
+            });
+            await AppleIAPService.finish(purchase);
+            await checkStatus();
+            return result;
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const restoreApplePurchases = async () => {
+        setIsLoading(true);
+        try {
+            const purchases = await AppleIAPService.restorePurchases();
+            for (const purchase of purchases) {
+                await verifyAppleSubscription({
+                    receiptData: purchase.transactionReceipt,
+                    productId: purchase.productId,
+                });
+            }
+            await checkStatus();
+            return purchases.length > 0;
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
     const value = {
         isPremium,
         isLoading,
         createOrder,
         verifyPayment,
+        purchaseWithApple,
+        restoreApplePurchases,
     };
 
     return (

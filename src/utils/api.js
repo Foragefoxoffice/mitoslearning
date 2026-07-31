@@ -680,12 +680,12 @@ export const verifyGoogleOneTimePurchase = async ({
 // ⭐ Apple: verify subscription purchase
 export const verifyAppleSubscription = async ({
   receiptData,
-  isSandbox,
+  productId,
 }) => {
   try {
     const { data } = await API.post("/subscription/apple/verify", {
       receiptData,
-      isSandbox,
+      productId,
     });
     return data;
   } catch (error) {
