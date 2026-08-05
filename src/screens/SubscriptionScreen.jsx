@@ -14,6 +14,7 @@ import {
     Image,
     Dimensions,
     Platform,
+    Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
@@ -207,6 +208,8 @@ const SubscriptionScreen = ({ navigation, route }) => {
     const [selectedPlan, setSelectedPlan] = useState(null);
     const [purchasing, setPurchasing] = useState(false);
     const [showMonthlyPopup, setShowMonthlyPopup] = useState(false);
+    const [showPolicyConfirm, setShowPolicyConfirm] = useState(false);
+    const [pendingPurchasePlan, setPendingPurchasePlan] = useState(null);
     const [showPlanSelector, setShowPlanSelector] = useState(false);
     const [allowBackNavigation, setAllowBackNavigation] = useState(false);
     const [isHeaderStuck, setIsHeaderStuck] = useState(false);
@@ -377,14 +380,8 @@ const SubscriptionScreen = ({ navigation, route }) => {
     // skips TestSeriesUpsellScreen entirely), so it's asked for here instead.
     // Android is unaffected — its checkbox stays on TestSeriesUpsellScreen.
     const confirmPoliciesThenPurchase = (plan) => {
-        Alert.alert(
-            'Terms & Privacy Policy',
-            'By continuing, you agree to our Terms of Service and Privacy Policy.',
-            [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Continue', onPress: () => purchaseNow(plan) },
-            ]
-        );
+        setPendingPurchasePlan(plan);
+        setShowPolicyConfirm(true);
     };
 
     const handlePurchase = () => {
@@ -596,6 +593,54 @@ const SubscriptionScreen = ({ navigation, route }) => {
                         </>
                     )}
                 </View>
+
+                {/* ✅ iOS-ONLY: TERMS & PRIVACY POLICY CONFIRM (before Apple IAP) */}
+                <Modal
+                    visible={showPolicyConfirm}
+                    transparent
+                    animationType="fade"
+                    onRequestClose={() => setShowPolicyConfirm(false)}
+                >
+                    <View style={styles.modalOverlay}>
+                        <View style={styles.modalContent}>
+                            <Text style={styles.modalTitle}>Terms & Privacy Policy</Text>
+                            <Text style={styles.policyModalText}>
+                                By continuing, you agree to our{' '}
+                                <Text
+                                    style={styles.policyModalLink}
+                                    onPress={() => Linking.openURL(`${IMAGE_BASE_URL}/terms`)}
+                                >
+                                    Terms of Service
+                                </Text>
+                                {' '}and{' '}
+                                <Text
+                                    style={styles.policyModalLink}
+                                    onPress={() => Linking.openURL(`${IMAGE_BASE_URL}/privacy`)}
+                                >
+                                    Privacy Policy
+                                </Text>
+                                .
+                            </Text>
+                            <View style={styles.policyModalButtonRow}>
+                                <TouchableOpacity
+                                    style={styles.policyModalCancelBtn}
+                                    onPress={() => setShowPolicyConfirm(false)}
+                                >
+                                    <Text style={styles.policyModalCancelText}>Cancel</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={styles.policyModalContinueBtn}
+                                    onPress={() => {
+                                        setShowPolicyConfirm(false);
+                                        purchaseNow(pendingPurchasePlan);
+                                    }}
+                                >
+                                    <Text style={styles.policyModalContinueText}>Continue</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    </View>
+                </Modal>
 
                 {/* ✅ MONTHLY PLAN EXIT POPUP */}
                 <Modal
@@ -1132,6 +1177,45 @@ const styles = StyleSheet.create({
         color: '#666',
         textAlign: 'center',
         marginBottom: 24,
+    },
+    policyModalText: {
+        fontSize: 15,
+        color: '#444',
+        textAlign: 'center',
+        lineHeight: 22,
+        marginBottom: 24,
+    },
+    policyModalLink: {
+        color: '#667eea',
+        fontFamily: 'Poppins-SemiBold',
+    },
+    policyModalButtonRow: {
+        flexDirection: 'row',
+        gap: 12,
+    },
+    policyModalCancelBtn: {
+        flex: 1,
+        paddingVertical: 14,
+        borderRadius: 14,
+        alignItems: 'center',
+        backgroundColor: '#F3F4F6',
+    },
+    policyModalCancelText: {
+        color: '#374151',
+        fontFamily: 'Poppins-SemiBold',
+        fontSize: 15,
+    },
+    policyModalContinueBtn: {
+        flex: 1,
+        paddingVertical: 14,
+        borderRadius: 14,
+        alignItems: 'center',
+        backgroundColor: '#667eea',
+    },
+    policyModalContinueText: {
+        color: '#fff',
+        fontFamily: 'Poppins-ExtraBold',
+        fontSize: 15,
     },
     monthlyPlanCard: {
         padding: 20,
