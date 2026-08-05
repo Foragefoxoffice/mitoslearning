@@ -61,12 +61,13 @@ const NotificationScreen = ({ navigation }) => {
     return (
         <View style={styles.container}>
             {/* Header */}
-            <LinearGradient
-                colors={['#667eea', '#764ba2']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={[styles.header, { paddingTop: insets.top + 16 }]}
-            >
+            <View style={styles.headerShadowWrapper}>
+                <LinearGradient
+                    colors={['#667eea', '#764ba2']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={[styles.header, { paddingTop: insets.top + 16 }]}
+                >
                 <View style={styles.headerContent}>
                     <TouchableOpacity
                         onPress={() => navigation.goBack()}
@@ -121,7 +122,8 @@ const NotificationScreen = ({ navigation }) => {
                         </Text>
                     </TouchableOpacity>
                 </View>
-            </LinearGradient>
+                </LinearGradient>
+            </View>
 
             {/* Notifications List */}
             {isLoading && notifications.length === 0 ? (
@@ -271,15 +273,18 @@ const styles = StyleSheet.create({
         marginBottom: 4,
         backgroundColor: '#F3F4F6',
     },
-    header: {
-        paddingBottom: 16,
-        borderBottomLeftRadius: 24,
-        borderBottomRightRadius: 24,
+    headerShadowWrapper: {
         shadowColor: '#667eea',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,
         elevation: 8,
+    },
+    header: {
+        paddingBottom: 16,
+        borderBottomLeftRadius: 24,
+        borderBottomRightRadius: 24,
+        overflow: 'hidden',
     },
     headerContent: {
         flexDirection: 'row',
