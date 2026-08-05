@@ -422,7 +422,12 @@ const SubscriptionScreen = ({ navigation, route }) => {
         if (!effectiveMonthlyPlan) return;
         setShowMonthlyPopup(false);
         if (Platform.OS === 'ios') {
-            return confirmPoliciesThenPurchase(effectiveMonthlyPlan);
+            // iOS won't reliably present a second native Modal while the
+            // first is still mid-dismiss-animation — wait for the slide-out
+            // to finish before opening the policy confirm modal, otherwise
+            // it silently never appears and the purchase never starts.
+            setTimeout(() => confirmPoliciesThenPurchase(effectiveMonthlyPlan), 350);
+            return;
         }
         navigation.navigate('TestSeriesUpsell', { plan: effectiveMonthlyPlan });
     };
@@ -643,7 +648,10 @@ const SubscriptionScreen = ({ navigation, route }) => {
                                     style={styles.policyModalContinueBtn}
                                     onPress={() => {
                                         setShowPolicyConfirm(false);
-                                        purchaseNow(pendingPurchasePlan);
+                                        // Let this modal finish dismissing before presenting
+                                        // the native StoreKit sheet — same iOS modal-overlap
+                                        // issue as the monthly-popup handoff above.
+                                        setTimeout(() => purchaseNow(pendingPurchasePlan), 350);
                                     }}
                                 >
                                     <Text style={styles.policyModalContinueText}>Continue</Text>
