@@ -17,6 +17,7 @@ import {
     Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePreventRemove } from '@react-navigation/native';
 import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/Ionicons';
 import Fontisto from 'react-native-vector-icons/Fontisto';
@@ -285,6 +286,16 @@ const SubscriptionScreen = ({ navigation, route }) => {
 
         return unsubscribe;
     }, [navigation, effectiveMonthlyPlan, isPremium, allowBackNavigation]);
+
+    // ✅ iOS-only: the listener above doesn't reliably block native-stack's
+    // interactive swipe-back gesture on iOS (only a discrete back-button
+    // tap), so the monthly-plan popup could be skipped entirely. Android is
+    // unaffected — this hook is inert there since preventRemove is always
+    // false on Android.
+    usePreventRemove(
+        Platform.OS === 'ios' && !allowBackNavigation && !!effectiveMonthlyPlan && !isPremium,
+        () => setShowMonthlyPopup(true)
+    );
 
     // ✅ Auto-select plan based on User Class
     useEffect(() => {
