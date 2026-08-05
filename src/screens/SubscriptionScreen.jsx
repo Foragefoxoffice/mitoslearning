@@ -373,10 +373,24 @@ const SubscriptionScreen = ({ navigation, route }) => {
         }
     };
 
+    // iOS has no screen of its own to host a Terms/Privacy checkbox (it
+    // skips TestSeriesUpsellScreen entirely), so it's asked for here instead.
+    // Android is unaffected — its checkbox stays on TestSeriesUpsellScreen.
+    const confirmPoliciesThenPurchase = (plan) => {
+        Alert.alert(
+            'Terms & Privacy Policy',
+            'By continuing, you agree to our Terms of Service and Privacy Policy.',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Continue', onPress: () => purchaseNow(plan) },
+            ]
+        );
+    };
+
     const handlePurchase = () => {
         if (!selectedPlan) return;
         if (Platform.OS === 'ios') {
-            return purchaseNow(selectedPlan);
+            return confirmPoliciesThenPurchase(selectedPlan);
         }
         navigation.navigate('TestSeriesUpsell', { plan: selectedPlan });
     };
@@ -400,7 +414,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
         if (!effectiveMonthlyPlan) return;
         setShowMonthlyPopup(false);
         if (Platform.OS === 'ios') {
-            return purchaseNow(effectiveMonthlyPlan);
+            return confirmPoliciesThenPurchase(effectiveMonthlyPlan);
         }
         navigation.navigate('TestSeriesUpsell', { plan: effectiveMonthlyPlan });
     };
