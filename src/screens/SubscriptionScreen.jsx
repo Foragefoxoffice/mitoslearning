@@ -13,12 +13,14 @@ import {
     useWindowDimensions,
     Image,
     Dimensions,
+    Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/Ionicons';
 import Fontisto from 'react-native-vector-icons/Fontisto';
 import { useSubscription } from '../contexts/SubscriptionContext';
+import { usePayment } from '../contexts/PaymentContext';
 import { startFreeTrial, fetchSubscriptionFeatures, fetchUpsellBanners } from '../utils/api';
 import { IMAGE_BASE_URL } from '../config';
 
@@ -199,6 +201,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
         plansLoading, // ✅ Get loading state
         monthlyPlan, // ✅ Get monthly plan for exit popup
     } = useSubscription();
+    const { purchaseWithApple } = usePayment();
 
 
     const [selectedPlan, setSelectedPlan] = useState(null);
@@ -353,8 +356,28 @@ const SubscriptionScreen = ({ navigation, route }) => {
             year: 'numeric',
         });
 
+    // iOS skips the Test Series upsell screen entirely (no Razorpay add-ons
+    // are offered there) and purchases the plan directly via Apple IAP.
+    const purchaseNow = async (plan) => {
+        try {
+            setPurchasing(true);
+            await purchaseWithApple(plan);
+            await checkStatus();
+            navigation.replace('MainApp');
+        } catch (e) {
+            if (e?.code !== 'E_USER_CANCELLED') {
+                Alert.alert('Purchase Failed', getSanitizedErrorMessage(e));
+            }
+        } finally {
+            setPurchasing(false);
+        }
+    };
+
     const handlePurchase = () => {
         if (!selectedPlan) return;
+        if (Platform.OS === 'ios') {
+            return purchaseNow(selectedPlan);
+        }
         navigation.navigate('TestSeriesUpsell', { plan: selectedPlan });
     };
 
@@ -376,6 +399,9 @@ const SubscriptionScreen = ({ navigation, route }) => {
     const handleMonthlyPurchase = () => {
         if (!effectiveMonthlyPlan) return;
         setShowMonthlyPopup(false);
+        if (Platform.OS === 'ios') {
+            return purchaseNow(effectiveMonthlyPlan);
+        }
         navigation.navigate('TestSeriesUpsell', { plan: effectiveMonthlyPlan });
     };
 
