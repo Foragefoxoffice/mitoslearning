@@ -3,6 +3,7 @@ import {
   View, Text, TouchableOpacity, FlatList,
   ActivityIndicator, StyleSheet, StatusBar,
   Modal, Alert, TextInput, ScrollView, Image, Dimensions, Linking,
+  Platform,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -165,6 +166,10 @@ export default function TestSeriesUpsellScreen({ navigation, route }) {
       return next;
     });
   };
+
+  // Test series add-ons stay Razorpay-only, which iOS can't use (Apple
+  // Guideline 3.1.1) — so iOS users never see the option to add them here.
+  const showTestSeries = Platform.OS !== 'ios';
 
   // Must be computed before isCombined/testSeriesAddOn reference it
   const totalPrice = packages
@@ -421,7 +426,7 @@ export default function TestSeriesUpsellScreen({ navigation, route }) {
         </View>
       </View>
 
-      {(bundle || packages.length > 0) && (
+      {showTestSeries && (bundle || packages.length > 0) && (
         <>
           <View style={styles.sectionHeaderRow}>
             <View>
@@ -454,7 +459,7 @@ export default function TestSeriesUpsellScreen({ navigation, route }) {
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
       <FlatList
-        data={packages}
+        data={showTestSeries ? packages : []}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderPackage}
         ListHeaderComponent={<ListHeader />}
@@ -470,7 +475,7 @@ export default function TestSeriesUpsellScreen({ navigation, route }) {
 
       {/* Footer */}
       <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
-        {(bundleSelected || selected.size > 0) && (
+        {showTestSeries && (bundleSelected || selected.size > 0) && (
           <View style={styles.selectionSummary}>
             <Icon name="checkmark-circle" size={16} color="#16A34A" />
             <Text style={styles.selectionText}>
@@ -572,7 +577,7 @@ export default function TestSeriesUpsellScreen({ navigation, route }) {
           )}
         </TouchableOpacity>
 
-        {packages.length > 0 && selected.size === 0 ? (
+        {showTestSeries && packages.length > 0 && selected.size === 0 ? (
           <Text style={styles.skipHint}>
             Test series can be added later from the app
           </Text>
