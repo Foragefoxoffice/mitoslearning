@@ -15,6 +15,13 @@ import { useNotifications } from '../contexts/NotificationContext';
 import Icon from 'react-native-vector-icons/Ionicons';
 import LinearGradient from 'react-native-linear-gradient';
 
+// Matches LeaderboardScreen's palette for a consistent white-header look.
+const COLORS = {
+    indigo: '#35095E',
+    pageBg: '#F1F8FF',
+    muted: '#6B7280',
+};
+
 const NotificationScreen = ({ navigation }) => {
     const {
         notifications,
@@ -61,22 +68,17 @@ const NotificationScreen = ({ navigation }) => {
     return (
         <View style={styles.container}>
             {/* Header */}
-            <View style={styles.headerShadowWrapper}>
-                <LinearGradient
-                    colors={['#667eea', '#764ba2']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={[styles.header, { paddingTop: insets.top + 16 }]}
-                >
-                <View style={styles.headerContent}>
+            <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+                <View style={styles.headerTop}>
                     <TouchableOpacity
                         onPress={() => navigation.goBack()}
                         style={styles.backButton}
                     >
-                        <Icon name="arrow-back" size={24} color="#FFFFFF" />
+                        <Icon name="arrow-back" size={22} color={COLORS.indigo} />
                     </TouchableOpacity>
 
                     <View style={styles.headerTitleContainer}>
+                        <Icon name="notifications" size={24} color={COLORS.indigo} />
                         <Text style={styles.headerTitle}>Notifications</Text>
                         {unreadCount > 0 && (
                             <View style={styles.headerBadge}>
@@ -85,15 +87,23 @@ const NotificationScreen = ({ navigation }) => {
                         )}
                     </View>
 
-                    {unreadCount > 0 && (
+                    {unreadCount > 0 ? (
                         <TouchableOpacity
                             onPress={markAllAsRead}
                             style={styles.markAllButton}
                         >
-                            <Icon name="checkmark-done" size={24} color="#FFFFFF" />
+                            <Icon name="checkmark-done" size={22} color={COLORS.indigo} />
                         </TouchableOpacity>
+                    ) : (
+                        <View style={styles.markAllButtonSpacer} />
                     )}
                 </View>
+
+                <Text style={styles.headerSubtitle}>
+                    {unreadCount > 0
+                        ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`
+                        : "You're all caught up"}
+                </Text>
 
                 {/* Filter Tabs */}
                 <View style={styles.filterContainer}>
@@ -122,7 +132,6 @@ const NotificationScreen = ({ navigation }) => {
                         </Text>
                     </TouchableOpacity>
                 </View>
-                </LinearGradient>
             </View>
 
             {/* Notifications List */}
@@ -273,47 +282,45 @@ const styles = StyleSheet.create({
         marginBottom: 4,
         backgroundColor: '#F3F4F6',
     },
-    headerShadowWrapper: {
-        shadowColor: '#667eea',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-        elevation: 8,
-    },
     header: {
-        paddingBottom: 16,
-        borderBottomLeftRadius: 24,
-        borderBottomRightRadius: 24,
-        overflow: 'hidden',
+        paddingBottom: 20,
+        paddingHorizontal: 20,
+        backgroundColor: '#fff',
+        borderBottomLeftRadius: 20,
+        borderBottomRightRadius: 20,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+        elevation: 3,
     },
-    headerContent: {
+    headerTop: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 16,
-        marginBottom: 16,
+        justifyContent: 'space-between',
+        marginBottom: 6,
     },
     backButton: {
-        padding: 8,
-        borderRadius: 12,
-        backgroundColor: 'rgba(255,255,255,0.2)',
+        padding: 6,
+        width: 34,
     },
     headerTitleContainer: {
         flex: 1,
         flexDirection: 'row',
+        justifyContent: 'center',
         alignItems: 'center',
-        marginLeft: 12,
+        gap: 8,
     },
     headerTitle: {
-        fontSize: 24,
-        fontFamily: 'Poppins-Bold',
-        color: '#FFFFFF',
+        fontSize: 22,
+        fontFamily: 'Poppins-ExtraBold',
+        color: COLORS.indigo,
     },
     headerBadge: {
         backgroundColor: '#FF6B6B',
         borderRadius: 12,
         paddingHorizontal: 8,
         paddingVertical: 2,
-        marginLeft: 8,
     },
     headerBadgeText: {
         color: '#FFFFFF',
@@ -321,31 +328,41 @@ const styles = StyleSheet.create({
         fontFamily: 'Poppins-Bold',
     },
     markAllButton: {
-        padding: 8,
-        borderRadius: 12,
-        backgroundColor: 'rgba(255,255,255,0.2)',
+        padding: 6,
+        width: 34,
+        alignItems: 'flex-end',
+    },
+    markAllButtonSpacer: {
+        width: 34,
+    },
+    headerSubtitle: {
+        fontSize: 14,
+        color: COLORS.muted,
+        textAlign: 'center',
+        fontFamily: 'Poppins-SemiBold',
+        marginBottom: 14,
     },
     filterContainer: {
         flexDirection: 'row',
-        paddingHorizontal: 16,
+        justifyContent: 'center',
         gap: 8,
     },
     filterTab: {
         paddingHorizontal: 16,
         paddingVertical: 8,
         borderRadius: 20,
-        backgroundColor: 'rgba(255,255,255,0.2)',
+        backgroundColor: '#F3F4F6',
     },
     filterTabActive: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.indigo,
     },
     filterText: {
-        color: '#FFFFFF',
+        color: COLORS.muted,
         fontSize: 14,
         fontFamily: 'Poppins-SemiBold',
     },
     filterTextActive: {
-        color: '#667eea',
+        color: '#FFFFFF',
     },
     listContent: {
         padding: 16,
