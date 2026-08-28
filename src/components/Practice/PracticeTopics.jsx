@@ -228,7 +228,8 @@ export default function PracticeTopics({ navigation }) {
         </View>
         <Text style={styles.infoText}>
           <Text style={{ fontFamily: 'Poppins-Bold' }}>Key Info:</Text> NEET repeats concepts in different
-          question formats - practice all to avoid surprises.
+          question formats - practice all to avoid surprises. Tap any term or ask{" "}
+          <Text style={{ fontFamily: 'Poppins-Bold' }}>Mitos AI</Text> for instant help.
         </Text>
       </View>
 

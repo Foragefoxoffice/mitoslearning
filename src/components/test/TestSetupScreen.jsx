@@ -150,7 +150,7 @@ export default function TestSetupScreen() {
       <View style={styles.notificationBanner}>
         <Icon name="information-circle" size={20} color="#2563eb" />
         <Text style={styles.notificationText}>
-          Evaluate your NEET readiness with structured tests
+          Evaluate your NEET readiness with structured tests — tap any term or ask Mitos AI for help along the way
         </Text>
       </View>
 

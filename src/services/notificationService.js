@@ -1,7 +1,8 @@
 import messaging from "@react-native-firebase/messaging";
-import { Alert, Platform, PermissionsAndroid } from "react-native";
+import { Platform, PermissionsAndroid } from "react-native";
 import { saveFcmToken } from "../utils/api";
 import { processNotificationContent } from "../utils/stringUtils";
+import { showForegroundNotification } from "./foregroundNotificationBanner";
 
 let notificationContext = null;
 
@@ -79,6 +80,10 @@ export async function registerPushToken() {
             return false;
         }
 
+        // iOS requires explicit APNs registration before getToken() will work;
+        // this is a no-op that resolves immediately on Android.
+        await messaging().registerDeviceForRemoteMessages();
+
         // Get token
         const fcmToken = await messaging().getToken();
         console.log("✅ FCM Token:", fcmToken);
@@ -113,6 +118,8 @@ export async function registerPushToken() {
             console.log("  Processed Title:", title);
             console.log("  Processed Body:", body);
 
+            const imageUrl = remoteMessage.notification?.imageUrl || remoteMessage.data?.imageUrl || null;
+
             // Add to notification context
             if (notificationContext?.addNotification) {
                 const notification = {
@@ -120,32 +127,25 @@ export async function registerPushToken() {
                     title: title,
                     message: body,
                     finalMessage: body,
-                    imageUrl: remoteMessage.notification?.imageUrl || remoteMessage.data?.imageUrl || null,
+                    imageUrl,
                     isRead: false,
                     createdAt: new Date().toISOString(),
+                    deepLinkScreen: remoteMessage.data?.screen || null,
                     data: remoteMessage.data,
                 };
                 notificationContext.addNotification(notification);
                 console.log("✅ Added to notification list");
             }
 
-            // Show alert with processed text
-            Alert.alert(
+            // Alert.alert is text-only and can't show imageUrl — this banner
+            // can, and still deep-links (or falls back to the notification
+            // list) on tap the same way the old "View" button did.
+            showForegroundNotification({
                 title,
                 body,
-                [
-                    {
-                        text: "View",
-                        onPress: () => {
-                            // Navigate to notifications screen if navigation is available
-                            if (notificationContext?.navigation) {
-                                notificationContext.navigation.navigate('Notifications');
-                            }
-                        },
-                    },
-                    { text: "Dismiss", style: "cancel" },
-                ]
-            );
+                imageUrl,
+                screen: remoteMessage.data?.screen || "Notifications",
+            });
         });
 
         console.log("✅ Notification handlers registered");

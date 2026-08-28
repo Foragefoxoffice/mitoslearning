@@ -169,7 +169,9 @@ export default function TestSubjectsScreen({ route, navigation }) {
       <View style={styles.infoBox}>
         <Icon name="information-circle" size={20} color="#6D28D9" />
         <Text style={styles.infoText}>
-          Each NCERT detail is framed in <Text style={{ fontFamily: 'Poppins-Bold' }}>10+</Text> question types.
+          Each NCERT detail is framed in <Text style={{ fontFamily: 'Poppins-Bold' }}>10+</Text> question types.{" "}
+          <Text style={{ fontFamily: 'Poppins-Bold' }}>AI Dictionary</Text> and{" "}
+          <Text style={{ fontFamily: 'Poppins-Bold' }}>Ask AI</Text> are also available while you take your test.
         </Text>
       </View>
 

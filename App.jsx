@@ -1,5 +1,5 @@
 import React, { useEffect, useState, Component } from "react";
-import { ActivityIndicator, View, StatusBar, Platform, Text, TextInput, TouchableOpacity } from "react-native";
+import { ActivityIndicator, View, StatusBar, Text, TextInput, TouchableOpacity } from "react-native";
 
 // ─── Apply Poppins globally to all Text and TextInput ───────────────────────
 Text.defaultProps = Text.defaultProps || {};
@@ -11,7 +11,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import SystemNavigationBar from "react-native-system-navigation-bar";
 
 import OnboardingScreen from "./src/screens/OnboardingScreen";
 import WelcomeScreen from "./src/screens/WelcomeScreen";
@@ -28,6 +27,7 @@ import TestHomeScreen from "./src/screens/TestHomeScreen";
 import PracticeTopics from "./src/components/Practice/PracticeTopics";
 import PracticeQuestionTypes from "./src/components/Practice/PracticeQuestionTypes";
 import PracticeScreen from "./src/screens/PracticeScreen";
+import AiChatScreen from "./src/screens/AiChatScreen";
 import PracticeChapters from "./src/components/Practice/PracticeChapters";
 import TestSubjectsScreen from "./src/components/test/TestSubjectsScreen";
 import TestScreen from "./src/screens/TestScreen";
@@ -63,13 +63,15 @@ import TestSeriesReattemptScreen from "./src/screens/TestSeriesReattemptScreen";
 import TestSeriesUpsellScreen from "./src/screens/TestSeriesUpsellScreen";
 
 import messaging from "@react-native-firebase/messaging";
+import notifee, { EventType } from "@notifee/react-native";
 import { registerPushToken } from "./src/services/notificationService";
 
 import UpdateChecker from "./src/utils/UpdateChecker";
 import UpdateModal from "./src/components/UpdateModal";
 import SystemSafeWrapper from "./src/components/SystemSafeWrapper";
-import { navigationRef } from "./src/navigation/RootNavigation";
+import { navigationRef, navigateToDeepLink } from "./src/navigation/RootNavigation";
 import RatingPopup from "./src/components/RatingPopup";
+import ForegroundNotificationBanner from "./src/components/ForegroundNotificationBanner";
 import { preloadCache } from "./src/utils/cachePreloader";
 
 const Stack = createNativeStackNavigator();
@@ -96,6 +98,7 @@ function MainAppStack() {
       <MainStack.Screen name="PracticeTopics" component={PracticeTopics} />
       <MainStack.Screen name="PracticeQuestionTypes" component={PracticeQuestionTypes} />
       <MainStack.Screen name="Practice" component={PracticeScreen} />
+      <MainStack.Screen name="AiChat" component={AiChatScreen} options={{ headerShown: false }} />
       <MainStack.Screen name="TestSubjectsScreen" component={TestSubjectsScreen} />
       <MainStack.Screen name="TestScreen" component={TestScreen} />
       <MainStack.Screen name="StudyMaterials" component={StudyMaterialsScreen} />
@@ -215,16 +218,11 @@ function AppRoot() {
     latestVersion: '',
   });
 
-  useEffect(() => {
-    if (Platform.OS === "android") {
-      // ✅ Make bottom system navigation WHITE (gesture + buttons)
-      SystemNavigationBar.setNavigationColor("#ffffff", false);
-
-      // ✅ Dark icons (back / home / recent)
-      SystemNavigationBar.setBarMode("dark");
-    }
-  }, []);
-
+  // White system nav bar + dark icons is now set natively in
+  // MainActivity.onCreate() via enableEdgeToEdge() — doing it again here via
+  // react-native-system-navigation-bar was redundant and, on Android 15/SDK
+  // 35, called the same deprecated Window.setNavigationBarColor API Play
+  // Console flags (it fights edge-to-edge rather than using it).
 
   // Check for mandatory updates on app launch
   useEffect(() => {
@@ -281,16 +279,29 @@ function AppRoot() {
         .then((remoteMessage) => {
           if (remoteMessage) {
             console.log("Opened from Quit State:", remoteMessage);
+            navigateToDeepLink(remoteMessage.data?.screen);
           }
         });
 
       // When app opened from background
       messaging().onNotificationOpenedApp((remoteMessage) => {
         console.log("Opened from Background:", remoteMessage);
+        navigateToDeepLink(remoteMessage.data?.screen);
       });
     }
 
     initFCM();
+
+    // Tapping a Notifee-displayed notification (index.js's background
+    // handler — see notifee.onBackgroundEvent there for the killed/
+    // backgrounded case) while the JS engine is already running fires here
+    // instead, since RNFirebase's onNotificationOpenedApp above only knows
+    // about FCM's own auto-displayed notifications.
+    return notifee.onForegroundEvent(({ type, detail }) => {
+      if (type === EventType.PRESS) {
+        navigateToDeepLink(detail.notification?.data?.screen);
+      }
+    });
   }, [initialRoute]);
 
 
@@ -351,6 +362,7 @@ function AppRoot() {
                     </Stack.Navigator>
                   </SystemSafeWrapper>
                 </NavigationContainer>
+                <ForegroundNotificationBanner />
               </SafeAreaProvider>
               {/* Mandatory Update Modal - Blocks app until user updates */}
               <UpdateModal

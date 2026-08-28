@@ -176,7 +176,7 @@ const PremiumModal = ({ visible, onClose }) => {
                             colors={isTrial ? ['#F59E0B', '#D97706'] : ['#667eea', '#764ba2']}
                             style={StyleSheet.absoluteFill}
                         />
-                        <Text style={styles.modalTitle}>
+                        <Text style={styles.modalTitle} numberOfLines={1} adjustsFontSizeToFit>
                             {isTrial ? 'Free Trial Active ⚡️' : '🚀 Upgrade to Premium'}
                         </Text>
                         <Text style={styles.modalSubtitle}>

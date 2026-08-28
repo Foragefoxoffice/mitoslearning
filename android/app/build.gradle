@@ -82,8 +82,8 @@ android {
         applicationId "com.mitoslearning"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 117
-        versionName "2.7"
+        versionCode 127
+        versionName "3.0"
         missingDimensionStrategy 'store', 'play'
         
         // Add 16KB page size support - exclude x86 architectures as workaround
@@ -165,6 +165,11 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+
+    // enableEdgeToEdge()/SystemBarStyle (MainActivity, Android 15/SDK 35
+    // edge-to-edge) need 1.8.0+ — RN's own transitive androidx.activity
+    // dependency resolves to 1.7.2, which doesn't have them.
+    implementation("androidx.activity:activity-ktx:1.9.3")
 }
 
 apply plugin: 'com.google.gms.google-services'

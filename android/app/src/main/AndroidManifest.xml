@@ -54,10 +54,18 @@
             </intent-filter>
         </service>
 
-        <!-- Default notification channel -->
+        <!-- Default notification channel — v2, not the original
+             "mitos_default_channel": Android locks in a channel's
+             importance/behavior from whenever it was first created on a
+             device and ignores any later change, so old installs were
+             stuck on a channel that silently drops notification images.
+             A fresh id (created explicitly in index.js with HIGH
+             importance, at app startup) makes every device — including
+             ones just updating, no reinstall needed — pick up the fixed
+             behavior the first time the updated app runs. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="mitos_default_channel"
+            android:value="mitos_default_channel_v2"
             tools:replace="android:value" />
 
         <!-- Default notification icon -->

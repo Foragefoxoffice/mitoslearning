@@ -25,7 +25,7 @@ const getYouTubeVideoId = (url) => {
 
 
 /* ─── Instructions bottom sheet ───────────────────────────────────────────── */
-function InstructionsModal({ visible, test, onClose, onStart }) {
+function InstructionsModal({ visible, test, onClose, onStart, onViewNotes }) {
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -76,6 +76,21 @@ function InstructionsModal({ visible, test, onClose, onStart }) {
                     <Text style={modal.subjectCount}>{sc.questionCount} Questions</Text>
                   </View>
                 ))}
+              </View>
+            )}
+
+            {!!test.notesUrl && (
+              <View style={modal.section}>
+                <Text style={modal.sectionTitle}>Test Notes</Text>
+                <TouchableOpacity
+                  style={modal.notesRow}
+                  activeOpacity={0.8}
+                  onPress={() => onViewNotes(test)}
+                >
+                  <Icon name="document-text-outline" size={18} color={PRIMARY} />
+                  <Text style={modal.notesText} numberOfLines={1}>{test.notesFileName || 'View Notes (PDF)'}</Text>
+                  <Icon name="chevron-forward" size={18} color={PRIMARY} />
+                </TouchableOpacity>
               </View>
             )}
 
@@ -130,7 +145,7 @@ export default function TestSeriesTestsScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const insets = useSafeAreaInsets();
-  const { packageId, packageTitle, bannerImage = null, bannerImages = [], isFreeAccess = false, packagePrice, packageMrp, physicalPrice, physicalMrp, features, paymentSubtitle } = route.params;
+  const { packageId, packageTitle, bannerImage = null, bannerImages = [], isFreeAccess = false, packagePrice, packageMrp, physicalPrice, physicalMrp, features, paymentSubtitle, openTestId } = route.params;
   
   // Normalize banners to always be objects [{imageUrl, redirectUrl}]
   const finalBanners = (bannerImages.length > 0 ? bannerImages : (bannerImage ? [bannerImage] : []))
@@ -232,7 +247,7 @@ export default function TestSeriesTestsScreen() {
     }, []),
   );
 
-  const handleTestPress = (test, index) => {
+  const handleTestPress = useCallback((test, index) => {
     if (isFreeAccess && index > 0) {
       // Locked — go to payment
       navigation.navigate('TestSeriesPayment', {
@@ -252,7 +267,19 @@ export default function TestSeriesTestsScreen() {
     }
     setSelectedTest(test);
     setShowInstructions(true);
-  };
+  }, [isFreeAccess, navigation, packageId, packageTitle, packagePrice, packageMrp, physicalPrice, physicalMrp, features, paymentSubtitle, finalBanners]);
+
+  // Deep-linked from Home's Daily Challenge card — auto-open that test's
+  // instructions modal once the list has loaded, instead of jumping straight in.
+  const autoOpenedRef = React.useRef(false);
+  useEffect(() => {
+    if (autoOpenedRef.current || !openTestId || tests.length === 0) return;
+    const index = tests.findIndex((t) => t.id === openTestId);
+    if (index !== -1) {
+      autoOpenedRef.current = true;
+      handleTestPress(tests[index], index);
+    }
+  }, [openTestId, tests, handleTestPress]);
 
   const handleStartTest = () => {
     setShowInstructions(false);
@@ -514,6 +541,16 @@ export default function TestSeriesTestsScreen() {
         test={selectedTest}
         onClose={() => setShowInstructions(false)}
         onStart={handleStartTest}
+        onViewNotes={(test) => {
+          setShowInstructions(false);
+          navigation.navigate('PDFViewer', {
+            url: test.notesUrl.startsWith('http') ? test.notesUrl : `${IMAGE_BASE_URL}/${test.notesUrl.replace(/^\//, '')}`,
+            title: test.notesFileName || test.name,
+            testId: test.id,
+            testName: test.name,
+            packageTitle,
+          });
+        }}
       />
 
       {/* ─── Video Player Modal ─── */}
@@ -760,6 +797,12 @@ const modal = StyleSheet.create({
   subjectDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: PRIMARY },
   subjectName: { flex: 1, fontSize: 14, color: '#374151', fontFamily: 'Poppins-SemiBold' },
   subjectCount: { fontSize: 14, color: PRIMARY, fontFamily: 'Poppins-Bold' },
+  notesRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: '#f3eaff', borderRadius: 12,
+    paddingHorizontal: 14, paddingVertical: 12,
+  },
+  notesText: { flex: 1, fontSize: 13.5, color: '#374151', fontFamily: 'Poppins-SemiBold' },
   markRow: {
     flexDirection: 'row', justifyContent: 'space-between',
     paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F9FAFB',

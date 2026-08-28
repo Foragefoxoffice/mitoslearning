@@ -25,6 +25,10 @@ import TestResults from '../components/fulltest/TestResults';
 
 import { fetchTestSeriesPlay, saveTestResult, checkTsFavoriteStatus, addFavoriteTsQuestion, removeFavoriteTsQuestion, reportWrongQuestion } from '../utils/api';
 import ReportModal from '../components/fulltest/ReportModal';
+import TermExplanationModal from '../components/Practice/TermExplanationModal';
+import { useAiDictionaryTerms } from '../components/Practice/useAiDictionaryTerms';
+import PremiumModal from '../components/PremiumModal';
+import { useSubscription } from '../contexts/SubscriptionContext';
 
 const PRIMARY = '#693f86';
 
@@ -174,6 +178,18 @@ export default function TestSeriesTestScreen() {
   }, [questions, activeSubject]);
 
   const current = filteredQuestions[currentIndex];
+
+  const { terms: aiTerms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } =
+    useAiDictionaryTerms(current?.id);
+  const { isPremium } = useSubscription();
+  const [showTermPremiumModal, setShowTermPremiumModal] = useState(false);
+  const handleTermPress = (term) => {
+    if (!isPremium) {
+      setShowTermPremiumModal(true);
+      return;
+    }
+    openTerm(term);
+  };
 
   /* --------------------------- TIMER --------------------------- */
   useEffect(() => {
@@ -653,6 +669,8 @@ export default function TestSeriesTestScreen() {
           isFavorite={current ? !!favoriteQuestions[current.id] : false}
           onToggleFavorite={() => current && toggleFavorite(current.id)}
           onReport={() => current && setShowReportModal(true)}
+          terms={aiTerms}
+          onTermPress={handleTermPress}
         />
       </ScrollView>
 
@@ -806,6 +824,16 @@ export default function TestSeriesTestScreen() {
            onSubmit={handleReportSubmit}
         />
       )}
+
+      <TermExplanationModal
+        visible={!!selectedTerm}
+        term={selectedTerm}
+        explanation={explanation}
+        loading={loadingExplanation}
+        onClose={closeTerm}
+      />
+
+      <PremiumModal visible={showTermPremiumModal} onClose={() => setShowTermPremiumModal(false)} />
 
     </View>
   );

@@ -6,10 +6,9 @@ import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnable
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 import android.os.Bundle
-import android.os.Build
 import android.graphics.Color
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsControllerCompat
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 
 class MainActivity : ReactActivity() {
 
@@ -19,27 +18,14 @@ class MainActivity : ReactActivity() {
     DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    // White system bars with dark icons (YouTube-style), via the
+    // non-deprecated androidx.activity edge-to-edge API — replaces the old
+    // manual window.statusBarColor/navigationBarColor + WindowInsetsController
+    // setup, which Play Console flags as deprecated on Android 15/SDK 35.
+    // Must run before super.onCreate() (docs: before setContentView).
+    val whiteBarStyle = SystemBarStyle.light(Color.WHITE, Color.WHITE)
+    enableEdgeToEdge(statusBarStyle = whiteBarStyle, navigationBarStyle = whiteBarStyle)
+
     super.onCreate(null)
-
-    // ✅ ENABLE edge-to-edge (SDK 35 requirement)
-    WindowCompat.setDecorFitsSystemWindows(window, false)
-
-    // ✅ FORCE white system bars
-    window.apply {
-      statusBarColor = Color.WHITE
-      navigationBarColor = Color.WHITE
-
-      // 🔥 THIS IS THE KEY FOR GESTURE MODE
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        isNavigationBarContrastEnforced = true
-      }
-    }
-
-    // ✅ Dark icons (YouTube-style)
-    val controller = WindowCompat.getInsetsController(window, window.decorView)
-    controller?.apply {
-      isAppearanceLightStatusBars = true
-      isAppearanceLightNavigationBars = true
-    }
   }
 }

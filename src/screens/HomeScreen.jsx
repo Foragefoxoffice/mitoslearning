@@ -17,16 +17,19 @@ import { COLORS, FONTS, SPACING, SHADOWS, LAYOUT, TAB_BAR_HEIGHT } from "../cons
 import ScorePredictorPopup from "../components/ScorePredictorPopup";
 import ImprovementPlanPopup from "../components/ImprovementPlanPopup";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useSubscription } from "../contexts/SubscriptionContext";
+import { fetchChatQuota, fetchTodaysDailyChallenge } from "../utils/api";
 
 const FEATURES = [
-  { id: "practice",     title: "Practice",       subtitle: "Chapter-wise",     iconName: "flash",         iconBg: ["#d1fae5","#6ee7b7"], iconColor: "#059669", accentColor: "#059669", screen: "PracticeHome" },
-  { id: "test",         title: "Test",            subtitle: "Custom Test",      iconName: "clipboard",     iconBg: ["#fef3c7","#fde68a"], iconColor: "#D97706", accentColor: "#D97706", screen: "TestHome" },
-  { id: "errorbook",    title: "Error Book",      subtitle: "Rectify Error",    iconName: "book",          iconBg: ["#fee2e2","#fca5a5"], iconColor: "#DC2626", accentColor: "#DC2626", screen: "ErrorBook" },
-  { id: "prevtests",    title: "Past Tests",      subtitle: "Past results",     iconName: "time",          iconBg: ["#fce7f3","#f9a8d4"], iconColor: "#DB2777", accentColor: "#DB2777", screen: "MyTests" },
-  { id: "leaderboard",  title: "Leaderboard",     subtitle: "Your rank",        iconName: "trophy",        iconBg: ["#ede9fe","#c4b5fd"], iconColor: "#7C3AED", accentColor: "#7C3AED", screen: "Leaderboard" },
-  { id: "studymaterial",title: "Study Material",  subtitle: "Notes & PDFs",     iconName: "document-text",        iconBg: ["#cffafe","#67e8f9"], iconColor: "#0891B2", accentColor: "#0891B2", screen: "StudyHome" },
-  { id: "freematerial", title: "Free Material",   subtitle: "Open resources",   iconName: "gift",          iconBg: ["#d1fae5","#6ee7b7"], iconColor: "#059669", accentColor: "#059669", screen: "FreeMaterialsSubject" },
-  { id: "favquestions", title: "Favourites",      subtitle: "Saved questions",  iconName: "heart",         iconBg: ["#fee2e2","#fca5a5"], iconColor: "#DC2626", accentColor: "#DC2626", screen: "FavoriteQuestions" },
+  { id: "markbooster",  title: "Mark Booster",    subtitle: "AI-Powered Weak Analysis", iconName: "rocket",        iconBg: ["#ede9fe","#ddd6fe"], iconColor: "#7C3AED", accentColor: "#7C3AED", screen: "UserAnalytics" },
+  { id: "practice",     title: "Practice",       subtitle: "Your Personal AI Tutor",   iconName: "flash",         iconBg: ["#d1fae5","#6ee7b7"], iconColor: "#059669", accentColor: "#059669", screen: "PracticeHome" },
+  { id: "test",         title: "Test",            subtitle: "Custom Tests & Analysis",  iconName: "clipboard",     iconBg: ["#fef3c7","#fde68a"], iconColor: "#D97706", accentColor: "#D97706", screen: "TestHome" },
+  { id: "errorbook",    title: "Error Book",      subtitle: "Learn From Your Mistakes", iconName: "book",          iconBg: ["#fee2e2","#fca5a5"], iconColor: "#DC2626", accentColor: "#DC2626", screen: "ErrorBook" },
+  { id: "prevtests",    title: "Past Tests",      subtitle: "Revisit & Retake Tests",   iconName: "time",          iconBg: ["#fce7f3","#f9a8d4"], iconColor: "#DB2777", accentColor: "#DB2777", screen: "MyTests" },
+  { id: "leaderboard",  title: "Leaderboard",     subtitle: "Your NEET Rank May Be",    iconName: "trophy",        iconBg: ["#ede9fe","#c4b5fd"], iconColor: "#7C3AED", accentColor: "#7C3AED", screen: "Leaderboard" },
+  { id: "studymaterial",title: "Study Material",  subtitle: "Complete Study Materials", iconName: "document-text",        iconBg: ["#cffafe","#67e8f9"], iconColor: "#0891B2", accentColor: "#0891B2", screen: "StudyHome" },
+  { id: "freematerial", title: "Free Material",   subtitle: "Downloadable DPP Material",iconName: "gift",          iconBg: ["#d1fae5","#6ee7b7"], iconColor: "#059669", accentColor: "#059669", screen: "FreeMaterialsSubject" },
+  { id: "favquestions", title: "Favourites",      subtitle: "Save & Revisit Questions", iconName: "heart",         iconBg: ["#fee2e2","#fca5a5"], iconColor: "#DC2626", accentColor: "#DC2626", screen: "FavoriteQuestions" },
 ];
 
 function FeatureCard({ item, onPress }) {
@@ -52,6 +55,9 @@ export default function HomeScreen({ route, navigation }) {
   const [showScorePredictor, setShowScorePredictor] = useState(false);
   const [scoreData, setScoreData] = useState(null);
   const [practiceResume, setPracticeResume] = useState(null);
+  const [chatQuota, setChatQuota] = useState(null);
+  const [dailyChallenge, setDailyChallenge] = useState(null);
+  const { isPremium } = useSubscription();
 
   useFocusEffect(
     useCallback(() => {
@@ -62,13 +68,34 @@ export default function HomeScreen({ route, navigation }) {
         if (val) { try { setPracticeResume(JSON.parse(val)); } catch { setPracticeResume(null); } }
         else setPracticeResume(null);
       });
-    }, [])
+      // Only premium/trial students can actually use AI Chat — skip the
+      // fetch entirely for everyone else rather than let it 403 silently.
+      if (isPremium) {
+        fetchChatQuota()
+          .then((data) => setChatQuota(data))
+          .catch(() => setChatQuota(null));
+      } else {
+        setChatQuota(null);
+      }
+      fetchTodaysDailyChallenge()
+        .then((data) => setDailyChallenge(data?.test ? data : null))
+        .catch(() => setDailyChallenge(null));
+    }, [isPremium])
   );
 
   const handleResumePractice = () => {
     if (!practiceResume) return;
     updatePracticeData(practiceResume.practiceData);
     navigation.navigate("Practice", { resumeData: practiceResume });
+  };
+
+  const handleStartDailyChallenge = () => {
+    if (!dailyChallenge?.test) return;
+    navigation.navigate("TestSeriesTests", {
+      packageId: dailyChallenge.packageId,
+      packageTitle: dailyChallenge.packageTitle,
+      openTestId: dailyChallenge.test.id,
+    });
   };
 
   return (
@@ -81,36 +108,47 @@ export default function HomeScreen({ route, navigation }) {
         {/* Banner */}
         <BannerCarousel />
 
-        {/* Continue Learning */}
-        {practiceResume && (() => {
-          const total = practiceResume.totalQuestions || 1;
-          const answered = practiceResume.answeredCount || 0;
-          const percent = Math.round((answered / total) * 100);
-          const left = total - answered;
-          const label = practiceResume.practiceData?.topicName || "Practice Session";
-          return (
-            <View style={{ ...styles.section, marginTop: 0 }}>
-              <Text style={styles.sectionTitle}>Continue Learning</Text>
-              <TouchableOpacity style={styles.resumeCard} onPress={handleResumePractice} activeOpacity={0.85}>
-                <LinearGradient colors={["#eff6ff", "#dbeafe"]} style={StyleSheet.absoluteFill} />
-                <View style={styles.resumeGradient}>
-                  <View style={styles.resumeIconWrap}>
-                    <Icon name="flash" size={22} color={COLORS.primary} />
-                  </View>
-                  <View style={styles.resumeInfo}>
-                    <Text style={styles.resumeLabel}>RESUME WHERE YOU LEFT OFF</Text>
-                    <Text style={styles.resumeTitle} numberOfLines={1}>{label}</Text>
-                    <View style={styles.progressBg}>
-                      <View style={[styles.progressFill, { width: `${percent}%` }]} />
+        {/* Today's Daily Challenge */}
+        {dailyChallenge?.test && (
+          <View style={{ ...styles.section, marginTop: 0 }}>
+            <Text style={styles.sectionTitle}>Daily Challenge</Text>
+            <TouchableOpacity
+              onPress={handleStartDailyChallenge}
+              activeOpacity={0.88}
+              style={styles.dailyCardShadow}
+            >
+              <View style={styles.dailyCard}>
+                <LinearGradient
+                  colors={["#c2410c", "#ea580c", "#f97316"]}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View style={styles.dailyGrad}>
+                  <View style={styles.dailyCircle1} />
+                  <View style={styles.dailyRow}>
+                    <View style={styles.dailyIconWrap}>
+                      <Icon name="flame" size={22} color="#fff" />
                     </View>
-                    <Text style={styles.resumeMeta}>{percent}% complete · {left} questions left</Text>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={styles.dailyBadge}>
+                        <Text style={styles.dailyBadgeText}>
+                          {dailyChallenge.isToday ? "TODAY'S CHALLENGE" : "DAILY CHALLENGE"}
+                        </Text>
+                      </View>
+                      <Text style={styles.dailyTitle} numberOfLines={1}>{dailyChallenge.test.name}</Text>
+                      <Text style={styles.dailyMeta}>
+                        {dailyChallenge.test.totalQuestions} Questions · {dailyChallenge.test.duration} min
+                      </Text>
+                    </View>
+                    <View style={styles.dailyArrow}>
+                      <Icon name="chevron-forward" size={18} color="#fff" />
+                    </View>
                   </View>
-                  <Icon name="chevron-forward" size={18} color={COLORS.primary} />
                 </View>
-              </TouchableOpacity>
-            </View>
-          );
-        })()}
+              </View>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* All Features */}
         <View style={styles.section}>
@@ -148,29 +186,52 @@ export default function HomeScreen({ route, navigation }) {
             </View>
           </TouchableOpacity>
 
-          {/* Mark Booster */}
-          <TouchableOpacity
-            onPress={() => navigation.navigate("UserAnalytics")}
-            activeOpacity={0.88}
-            style={styles.markBoosterCard}
-          >
-            <View style={[styles.featureAccentBar, { backgroundColor: "#7C3AED" }]} />
-            <View style={styles.markBoosterRow}>
-              <LinearGradient colors={["#ede9fe", "#ddd6fe"]} style={styles.markBoosterIcon}>
-                <Icon name="rocket" size={20} color="#7C3AED" />
-              </LinearGradient>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.markBoosterTitle}>Mark Booster</Text>
-                <Text style={styles.markBoosterSub}>AI-powered weak area focus</Text>
-              </View>
-              <View style={[styles.featureArrow, { backgroundColor: "#7C3AED18" }]}>
-                <Icon name="chevron-forward" size={14} color="#7C3AED" />
-              </View>
-            </View>
-          </TouchableOpacity>
-
           {/* Feature Grid — 2 columns */}
           <View style={styles.grid}>
+            {chatQuota && (
+              <FeatureCard
+                item={{
+                  id: "askai",
+                  title: "Ask Mitos AI",
+                  // Trial users get a fixed lifetime allowance, not a daily
+                  // reset — showing a countdown mid-trial reads as a paywall
+                  // clock, so only premium's daily credit count is shown.
+                  subtitle: chatQuota.resets === "daily"
+                    ? `${chatQuota.remaining}/${chatQuota.limit} credits today`
+                    : "Your Personal AI Tutor",
+                  iconName: "sparkles",
+                  iconBg: ["#f3eaff", "#e9d5ff"],
+                  iconColor: "#693f86",
+                  accentColor: "#693f86",
+                  screen: "AiChat",
+                }}
+                // push, not navigate — this call passes NO question params
+                // at all (general chat), so if "AiChat" were already
+                // mounted from a specific-question visit, navigate() would
+                // merge onto it and leave the old questionId/question in
+                // place instead of clearing them. push always mounts fresh.
+                onPress={() => navigation.push("AiChat")}
+              />
+            )}
+            {/* Registered/expired-trial users get zero AI Chat access
+                (requirePremium blocks them entirely, backend-side) — show
+                the card anyway so they know the feature exists and what
+                they currently have (nothing), tapping straight into the
+                upgrade flow instead of a screen that would just 403. */}
+            {!isPremium && (
+              <FeatureCard
+                item={{
+                  id: "askai-locked",
+                  title: "Ask Mitos AI",
+                  subtitle: "0 credits — Premium feature",
+                  iconName: "sparkles",
+                  iconBg: ["#f3eaff", "#e9d5ff"],
+                  iconColor: "#693f86",
+                  accentColor: "#693f86",
+                }}
+                onPress={() => navigation.navigate("Subscription")}
+              />
+            )}
             {FEATURES.map((item) => (
               <FeatureCard
                 key={item.id}
@@ -180,6 +241,37 @@ export default function HomeScreen({ route, navigation }) {
             ))}
           </View>
         </View>
+
+        {/* Continue Learning */}
+        {practiceResume && (() => {
+          const total = practiceResume.totalQuestions || 1;
+          const answered = practiceResume.answeredCount || 0;
+          const percent = Math.round((answered / total) * 100);
+          const left = total - answered;
+          const label = practiceResume.practiceData?.topicName || "Practice Session";
+          return (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Continue Learning</Text>
+              <TouchableOpacity style={styles.resumeCard} onPress={handleResumePractice} activeOpacity={0.85}>
+                <LinearGradient colors={["#eff6ff", "#dbeafe"]} style={StyleSheet.absoluteFill} />
+                <View style={styles.resumeGradient}>
+                  <View style={styles.resumeIconWrap}>
+                    <Icon name="flash" size={22} color={COLORS.primary} />
+                  </View>
+                  <View style={styles.resumeInfo}>
+                    <Text style={styles.resumeLabel}>RESUME WHERE YOU LEFT OFF</Text>
+                    <Text style={styles.resumeTitle} numberOfLines={1}>{label}</Text>
+                    <View style={styles.progressBg}>
+                      <View style={[styles.progressFill, { width: `${percent}%` }]} />
+                    </View>
+                    <Text style={styles.resumeMeta}>{percent}% complete · {left} questions left</Text>
+                  </View>
+                  <Icon name="chevron-forward" size={18} color={COLORS.primary} />
+                </View>
+              </TouchableOpacity>
+            </View>
+          );
+        })()}
 
         {/* Score Predictor */}
         <View style={styles.section}>
@@ -277,6 +369,33 @@ const styles = StyleSheet.create({
   progressFill: { height: 5, backgroundColor: COLORS.primary, borderRadius: 3 },
   resumeMeta: { fontFamily: 'Poppins-Regular', fontSize: 11, color: '#4B5563' },
 
+  // ── Daily Challenge card ────────────────────────────────────
+  dailyCardShadow: { borderRadius: 16, ...SHADOWS.sm },
+  dailyCard: { borderRadius: 16, overflow: 'hidden' },
+  dailyGrad: { padding: 14, position: 'relative' },
+  dailyCircle1: {
+    position: 'absolute', width: 100, height: 100, borderRadius: 50,
+    backgroundColor: 'rgba(255,255,255,0.08)', right: -20, top: -30,
+  },
+  dailyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  dailyIconWrap: {
+    width: 44, height: 44, borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  dailyBadge: {
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 8, paddingVertical: 3,
+    borderRadius: 20, alignSelf: 'flex-start', marginBottom: 4,
+  },
+  dailyBadgeText: { fontFamily: 'Poppins-Bold', fontSize: 9, color: '#fff', letterSpacing: 0.6 },
+  dailyTitle: { fontFamily: 'Poppins-Bold', fontSize: 14, color: '#fff', marginBottom: 2 },
+  dailyMeta: { fontFamily: 'Poppins-Regular', fontSize: 11, color: 'rgba(255,255,255,0.82)' },
+  dailyArrow: {
+    width: 32, height: 32, borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center',
+  },
+
   // ── Test Series card ────────────────────────────────────────
   testSeriesCardShadow: { borderRadius: 18, marginBottom: 10, ...SHADOWS.sm },
   testSeriesCard: { borderRadius: 18, overflow: 'hidden' },
@@ -303,19 +422,6 @@ const styles = StyleSheet.create({
     width: 36, height: 36, borderRadius: 18,
     backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center',
   },
-
-  // ── Mark Booster card ───────────────────────────────────────
-  markBoosterCard: {
-    backgroundColor: '#fff', borderRadius: 16,
-    padding: 14, marginBottom: 12, overflow: 'hidden', ...SHADOWS.sm,
-  },
-  markBoosterRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
-  markBoosterIcon: {
-    width: 44, height: 44, borderRadius: 12,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  markBoosterTitle: { fontFamily: 'Poppins-Bold', fontSize: 15, color: COLORS.text.primary },
-  markBoosterSub: { fontFamily: 'Poppins-Regular', fontSize: 12, color: COLORS.text.secondary, marginTop: 1 },
 
   // ── Feature Grid ────────────────────────────────────────────
   grid: {

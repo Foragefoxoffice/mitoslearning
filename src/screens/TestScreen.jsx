@@ -26,6 +26,10 @@ import TestNavigation from '../components/fulltest/TestNavigation';
 import TestTimer from '../components/fulltest/TestTimer';
 import TestResults from '../components/fulltest/TestResults';
 import ReportModal from '../components/fulltest/ReportModal';
+import TermExplanationModal from '../components/Practice/TermExplanationModal';
+import { useAiDictionaryTerms } from '../components/Practice/useAiDictionaryTerms';
+import PremiumModal from '../components/PremiumModal';
+import { useSubscription } from '../contexts/SubscriptionContext';
 
 // API
 import {
@@ -336,6 +340,18 @@ export default function TestScreen() {
   }, [questions, activeSubject]);
 
   const current = filteredQuestions[currentIndex];
+
+  const { terms: aiTerms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } =
+    useAiDictionaryTerms(current?.id);
+  const { isPremium } = useSubscription();
+  const [showTermPremiumModal, setShowTermPremiumModal] = useState(false);
+  const handleTermPress = (term) => {
+    if (!isPremium) {
+      setShowTermPremiumModal(true);
+      return;
+    }
+    openTerm(term);
+  };
 
   /* --------------------------- TIMER --------------------------- */
   useEffect(() => {
@@ -986,6 +1002,8 @@ export default function TestScreen() {
           isFavorite={current ? !!favoriteQuestions[current.id] : false}
           onToggleFavorite={() => current && toggleFavorite(current.id)}
           onReport={() => current && openReportForQuestion(current.id)}
+          terms={aiTerms}
+          onTermPress={handleTermPress}
         />
       </ScrollView>
 
@@ -1137,6 +1155,16 @@ export default function TestScreen() {
           onSubmit={payload => submitReport(payload)}
         />
       )}
+
+      <TermExplanationModal
+        visible={!!selectedTerm}
+        term={selectedTerm}
+        explanation={explanation}
+        loading={loadingExplanation}
+        onClose={closeTerm}
+      />
+
+      <PremiumModal visible={showTermPremiumModal} onClose={() => setShowTermPremiumModal(false)} />
 
       {/* ✅ Submit confirm modal */}
       <Modal visible={showFinishConfirm && !viewAnswersMode} transparent animationType="fade">

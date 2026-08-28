@@ -9,6 +9,10 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import TestQuestion from '../components/fulltest/TestQuestion';
 import { updateReattemptAnswers } from '../utils/api';
+import TermExplanationModal from '../components/Practice/TermExplanationModal';
+import { useAiDictionaryTerms } from '../components/Practice/useAiDictionaryTerms';
+import PremiumModal from '../components/PremiumModal';
+import { useSubscription } from '../contexts/SubscriptionContext';
 
 const PRIMARY = '#693f86';
 
@@ -27,6 +31,18 @@ export default function TestSeriesReattemptScreen() {
   const total = wrongQuestions.length;
   const answered = Object.keys(userAnswers).length;
   const currentQ = wrongQuestions[currentIndex];
+
+  const { terms: aiTerms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } =
+    useAiDictionaryTerms(currentQ?.id);
+  const { isPremium } = useSubscription();
+  const [showTermPremiumModal, setShowTermPremiumModal] = useState(false);
+  const handleTermPress = (term) => {
+    if (!isPremium) {
+      setShowTermPremiumModal(true);
+      return;
+    }
+    openTerm(term);
+  };
 
   const handleAnswer = (qId, letter) => {
     setUserAnswers(prev => ({ ...prev, [qId]: letter }));
@@ -217,8 +233,20 @@ export default function TestSeriesReattemptScreen() {
           currentIndex={currentIndex}
           filteredQuestions={wrongQuestions}
           viewAnswersMode={false}
+          terms={aiTerms}
+          onTermPress={handleTermPress}
         />
       </ScrollView>
+
+      <TermExplanationModal
+        visible={!!selectedTerm}
+        term={selectedTerm}
+        explanation={explanation}
+        loading={loadingExplanation}
+        onClose={closeTerm}
+      />
+
+      <PremiumModal visible={showTermPremiumModal} onClose={() => setShowTermPremiumModal(false)} />
 
       {/* Prev / Next footer */}
       <View style={[st.footer, { paddingBottom: insets.bottom + 12 }]}>

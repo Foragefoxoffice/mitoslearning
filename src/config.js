@@ -14,15 +14,29 @@ const ENVIRONMENT = 'development'; // Change this to switch environments
 // const IP_ADDRESS = '192.168.0.102:5008';
 /**
  * API Base URLs for different environments
- */
-const API_URLS = {
+ * const API_URLS = {
     development: {
-        baseURL: `https://mitoslearning.in/api`,
-        imageBaseURL: `https://mitoslearning.in`,
+        // 10.0.2.2 is the Android Emulator's special alias for the host
+        // machine's localhost — plain "localhost" here would point at the
+        // emulator itself, not your Mac running backend on :5008.
+        baseURL: `http://10.0.2.2:5008/api`,
+        imageBaseURL: `http://10.0.2.2:5008`,
     },
     production: {
         baseURL: `https://mitoslearning.in/api`,
         imageBaseURL: `https://mitoslearning.in`,
+    },
+};
+
+ */
+const API_URLS = {
+    development: {
+        baseURL: `http://10.0.2.2:5008/api`,
+        imageBaseURL: `http://10.0.2.2:5008`,
+    },
+    production: {
+        baseURL: `http://10.0.2.2:5008/api`,
+        imageBaseURL: `http://10.0.2.2:5008`,
     },
 };
 

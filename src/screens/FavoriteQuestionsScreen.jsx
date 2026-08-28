@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback } from "react";
 import {
@@ -6,14 +6,10 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  Image,
-  Modal,
   Alert,
-  SafeAreaView,
   StyleSheet,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import MathJax from "react-native-mathjax";
 import ImageViewing from "react-native-image-viewing";
 import Icon from "react-native-vector-icons/Ionicons";
 import AntDesign from "react-native-vector-icons/AntDesign";
@@ -27,7 +23,7 @@ import {
 } from "../utils/api";
 
 import RunningLoader from "../components/RunningLoader";
-import { IMAGE_BASE_URL } from "../config";
+import FavoriteQuestionCard from "../components/Favorites/FavoriteQuestionCard";
 
 export default function FavoriteQuestionsScreen({ navigation }) {
   const [favoriteQuestions, setFavoriteQuestions] = useState([]);
@@ -39,6 +35,7 @@ export default function FavoriteQuestionsScreen({ navigation }) {
 
   const [currentPage, setCurrentPage] = useState(1);
   const QUESTIONS_PER_PAGE = 5;
+  const [selectedSubject, setSelectedSubject] = useState("All");
 
   const [userId, setUserId] = useState(null);
 
@@ -96,9 +93,42 @@ export default function FavoriteQuestionsScreen({ navigation }) {
     }
   };
 
+  /* --------------------------- SUBJECT FILTER --------------------------- */
+  const subjects = useMemo(
+    () => [
+      "All",
+      ...new Set(
+        favoriteQuestions
+          .map((item) => item.question?.subject?.name)
+          .filter(Boolean)
+      ),
+    ],
+    [favoriteQuestions]
+  );
+  const filteredQuestions =
+    selectedSubject === "All"
+      ? favoriteQuestions
+      : favoriteQuestions.filter((item) => item.question?.subject?.name === selectedSubject);
+
+  const selectSubject = (subject) => {
+    setSelectedSubject(subject);
+    setCurrentPage(1);
+    setExpandedId(null);
+  };
+
+  // Removing the last favorite in a subject (e.g. unheart from the results
+  // list) would otherwise leave the tab selected but gone from the bar,
+  // showing an empty list with no visible way back — fall back to "All".
+  useEffect(() => {
+    if (selectedSubject !== "All" && !subjects.includes(selectedSubject)) {
+      setSelectedSubject("All");
+      setCurrentPage(1);
+    }
+  }, [subjects, selectedSubject]);
+
   /* --------------------------- PAGINATION --------------------------- */
-  const totalPages = Math.ceil(favoriteQuestions.length / QUESTIONS_PER_PAGE);
-  const currentQuestions = favoriteQuestions.slice(
+  const totalPages = Math.ceil(filteredQuestions.length / QUESTIONS_PER_PAGE);
+  const currentQuestions = filteredQuestions.slice(
     (currentPage - 1) * QUESTIONS_PER_PAGE,
     currentPage * QUESTIONS_PER_PAGE
   );
@@ -137,6 +167,28 @@ export default function FavoriteQuestionsScreen({ navigation }) {
         </Text>
       </View>
 
+      {/* SUBJECT FILTER TABS */}
+      {favoriteQuestions.length > 0 && subjects.length > 1 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterScroll}
+          contentContainerStyle={styles.filterContainer}
+        >
+          {subjects.map((subject) => (
+            <TouchableOpacity
+              key={subject}
+              style={[styles.filterTab, selectedSubject === subject && styles.filterTabActive]}
+              onPress={() => selectSubject(subject)}
+            >
+              <Text style={[styles.filterText, selectedSubject === subject && styles.filterTextActive]}>
+                {subject}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      )}
+
       {/* EMPTY */}
       {!favoriteQuestions.length && (
         <View style={styles.center}>
@@ -153,110 +205,33 @@ export default function FavoriteQuestionsScreen({ navigation }) {
       {/* LIST */}
       <ScrollView contentContainerStyle={{ padding: 14, paddingTop: 16 }}>
         {currentQuestions.map((item, index) => {
-          const q = item.question;
-
           const isExpanded = expandedId === item.questionId;
 
           return (
-            <View key={item.questionId} style={styles.card}>
-              {/* Top row */}
-              <View style={styles.cardHeader}>
-                <Text style={styles.cardIndex}>#{(currentPage - 1) * QUESTIONS_PER_PAGE + index + 1}</Text>
-                <TouchableOpacity onPress={() => handleRemove(item.questionId, item._source)}>
-                  <Icon name="heart" size={22} color="red" />
-                </TouchableOpacity>
-              </View>
-
-              {/* QUESTION */}
-              <TouchableOpacity
-                onPress={() => setExpandedId(isExpanded ? null : item.questionId)}
-              >
-                <MathJax
-                  html={cleanHTML(q.question)}
-                  style={styles.questionText}
-                  MathJaxOptions={mjOptions}
-                />
-              </TouchableOpacity>
-
-              {/* IMAGE */}
-              {q.image && (
-                <>
-                  <TouchableOpacity
-                    style={{ marginTop: 8 }}
-                    onPress={() => {
-                      setSelectedImage(`${IMAGE_BASE_URL}/${q.image}`);
-                      setImageViewerVisible(true);
-                    }}
-                  >
-                    <Image
-                      source={{ uri: `${IMAGE_BASE_URL}/${q.image}` }}
-                      style={styles.image}
-                    />
-                  </TouchableOpacity>
-
-                  <ImageViewing
-                    images={[{ uri: selectedImage }]}
-                    visible={imageViewerVisible}
-                    onRequestClose={() => setImageViewerVisible(false)}
-                  />
-                </>
-              )}
-
-              {/* EXPANDED OPTIONS */}
-              {isExpanded && (
-                <View style={{ marginTop: 10 }}>
-                  {["A", "B", "C", "D"].map((opt) => (
-                    q[`option${opt}`] && (
-                      <View key={opt} style={styles.optionCard}>
-                        <View style={styles.circle}>
-                          <Text style={styles.circleText}>
-                            {opt === q.correctOption ? "✔" : opt}
-                          </Text>
-                        </View>
-                        <MathJax
-                          html={cleanHTML(q[`option${opt}`])}
-                          style={styles.optionText}
-                          MathJaxOptions={mjOptions}
-                        />
-                      </View>
-                    )
-                  ))}
-
-                  {/* Solution */}
-                  {q.hint && (
-                    <View
-                      style={[
-                        styles.hintBox,
-                        { backgroundColor: "#fff7cc", borderLeftColor: "#f1c40f" },
-                      ]}
-                    >
-                      <Text style={styles.hintTitle}>Solution</Text>
-                      <MathJax
-                        html={cleanHTML(q.hint)}
-                        style={styles.hintText}
-                        MathJaxOptions={mjOptions}
-                      />
-                    </View>
-                  )}
-                </View>
-              )}
-
-              {/* Expand / Collapse */}
-              <TouchableOpacity
-                onPress={() => setExpandedId(isExpanded ? null : item.questionId)}
-                style={styles.expandBtn}
-              >
-                <Text style={{ color: "#693f86", fontFamily: 'Poppins-Bold' }}>
-                  {isExpanded ? "Show less" : "Show options"}
-                </Text>
-              </TouchableOpacity>
-            </View>
+            <FavoriteQuestionCard
+              key={item.questionId}
+              item={item}
+              displayIndex={(currentPage - 1) * QUESTIONS_PER_PAGE + index + 1}
+              isExpanded={isExpanded}
+              onToggleExpand={() => setExpandedId(isExpanded ? null : item.questionId)}
+              onRemove={handleRemove}
+              onImagePress={(uri) => {
+                setSelectedImage(uri);
+                setImageViewerVisible(true);
+              }}
+            />
           );
         })}
       </ScrollView>
 
+      <ImageViewing
+        images={[{ uri: selectedImage }]}
+        visible={imageViewerVisible}
+        onRequestClose={() => setImageViewerVisible(false)}
+      />
+
       {/* PAGINATION */}
-      {favoriteQuestions.length > QUESTIONS_PER_PAGE && (
+      {filteredQuestions.length > QUESTIONS_PER_PAGE && (
         <View style={styles.paginationRow}>
           <TouchableOpacity
             disabled={currentPage === 1}
@@ -280,35 +255,6 @@ export default function FavoriteQuestionsScreen({ navigation }) {
     </View>
   );
 }
-
-/* --------------------------- CLEAN HTML FROM PRACTICE SCREEN --------------------------- */
-function cleanHTML(text = "") {
-  if (!text) return "<div></div>";
-  return `
-    <div style="padding:0;margin:0;line-height:1.3;pointer-events:none;">
-      ${text
-      .replace(/<p>\s*<\/p>/g, "")
-      .replace(/<br\s*\/?>/g, "")
-      .replace(/&nbsp;/g, " ")
-      .replace(/\n{2,}/g, "\n")
-      .replace(/<p[^>]*>/g, "")
-      .replace(/<\/p>/g, "")
-      .trim()}
-    </div>
-  `;
-}
-
-/* --------------------------- MATHJAX OPTIONS --------------------------- */
-const mjOptions = {
-  messageStyle: "none",
-  extensions: ["tex2jax.js"],
-  jax: ["input/TeX", "output/HTML-CSS"],
-  tex2jax: {
-    inlineMath: [["\\(", "\\)"], ["$", "$"]],
-    displayMath: [["$$", "$$"]],
-    processEscapes: true,
-  },
-};
 
 /* --------------------------- STYLES --------------------------- */
 const styles = StyleSheet.create({
@@ -343,74 +289,33 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 18, color: "#111827", fontFamily: 'Poppins-SemiBold', flex: 1 },
   iconBtn: { padding: 8 },
 
-  card: {
+  filterScroll: { flexGrow: 0, flexShrink: 0 },
+  filterContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  filterTab: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
     backgroundColor: "#fff",
-    padding: 14,
-    borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
-    marginBottom: 14,
+    borderColor: "#E5E7EB",
   },
-  cardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  cardIndex: {
-    backgroundColor: "#dbeafe",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-    color: "#693f86",
-    fontFamily: 'Poppins-Bold',
-    fontSize: 13,
-  },
-
-  questionText: { fontSize: 16, color: "#0f172a", marginTop: 10 },
-
-  image: {
-    width: "100%",
-    height: 200,
-    resizeMode: "contain",
-    borderRadius: 10,
-    marginTop: 10,
-  },
-
-  optionCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 10,
-    borderRadius: 10,
-    backgroundColor: "#f8fafc",
-    marginVertical: 6,
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-  },
-  optionText: { flex: 1, fontSize: 15, color: "#0f172a" },
-
-  circle: {
-    width: 30,
-    height: 30,
-    borderRadius: 20,
+  filterTabActive: {
     backgroundColor: "#693f86",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 10,
+    borderColor: "#693f86",
   },
-  circleText: { color: "#fff", fontFamily: 'Poppins-Bold' },
-
-  hintBox: {
-    padding: 12,
-    borderRadius: 10,
-    borderLeftWidth: 4,
-    marginTop: 10,
+  filterText: {
+    color: "#6B7280",
+    fontSize: 13,
+    fontFamily: "Poppins-SemiBold",
   },
-  hintTitle: { fontSize: 16, fontFamily: 'Poppins-Bold', marginBottom: 6 },
-  hintText: { fontSize: 14, color: "#6c4e00" },
-
-  expandBtn: {
-    alignItems: "flex-end",
-    marginTop: 10,
+  filterTextActive: {
+    color: "#FFFFFF",
   },
 
   paginationRow: {

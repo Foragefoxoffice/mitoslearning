@@ -37,5 +37,66 @@ target 'mitoslearning' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+
+    # GoogleUtilities gets compiled twice (once for `mitoslearning`, once for
+    # NotificationService via FirebaseMessaging below) since they're separate
+    # top-level Podfile targets — nesting was tried and rejected (see
+    # NotificationService target comment). Both compiles' "_Privacy"
+    # resource-bundle sub-target default to the same PRODUCT_NAME, which
+    # only collides at Archive time ("Multiple commands produce ...
+    # _Privacy.bundle") since Xcode stages SKIP_INSTALL bundle products by
+    # PRODUCT_NAME alone during that action.
+    #
+    # BOTH copies are genuinely consumed (mitoslearning's own resources
+    # script reads one, NotificationService's reads the other) — renaming
+    # one's PRODUCT_NAME without updating its consumer breaks that
+    # consumer's copy step ("Resource ... not found"), confirmed by testing
+    # a naive rename. So for every duplicate group, keep the first
+    # encountered untouched and, for each additional duplicate, rename it
+    # AND rewrite every already-generated resource-copy script/filelist
+    # that references its specific pod-target folder to match — scoped to
+    # only files that actually reference that folder, so the untouched
+    # duplicate's consumer is never touched.
+    support_root = File.join(__dir__, 'Pods', 'Target Support Files')
+    by_default_name = Hash.new { |h, k| h[k] = [] }
+    installer.pods_project.targets.each do |target|
+      next unless target.respond_to?(:product_type) && target.product_type == 'com.apple.product-type.bundle'
+      default_name = target.build_configurations.first.build_settings['PRODUCT_NAME'] || target.name
+      by_default_name[default_name] << target
+    end
+
+    by_default_name.each do |default_name, targets|
+      next if targets.size < 2
+      targets.drop(1).each do |target|
+        pod_target_folder = target.name.sub("-#{default_name}", '')
+        new_name = target.name
+        target.build_configurations.each { |c| c.build_settings['PRODUCT_NAME'] = new_name }
+
+        Dir.glob("#{support_root}/**/*").each do |file|
+          next unless File.file?(file) && (file.end_with?('.sh') || file.end_with?('.xcfilelist'))
+          content = File.read(file)
+          next unless content.include?("#{pod_target_folder}/")
+          File.write(file, content.gsub("#{default_name}.bundle", "#{new_name}.bundle"))
+        end
+      end
+    end
   end
+end
+
+# Standalone top-level target (NOT nested in `mitoslearning`) so it gets
+# only FirebaseMessaging, not every React Native pod the main app uses —
+# App Extensions can't link most of those (e.g. react-native-rate calls
+# UIApplication.sharedApplication, which is unavailable in extensions).
+# Nesting this under `mitoslearning` (even with `inherit! :search_paths`)
+# was tried and rejected: it leaked the parent's GoogleUtilities module map
+# into this target's search path, colliding with this target's own separate
+# compiled copy ("Redefinition of module 'GoogleUtilities'") — a worse,
+# compile-breaking version of the Archive-only bundle-name collision that
+# the independent top-level structure has (fixed in post_install above).
+target 'NotificationService' do
+  # Swift's `import` needs a real Clang module map, which static-lib pods
+  # only get with modular headers — scoped to this target only, doesn't
+  # touch the main app's (Objective-C, non-Swift-importing) Firebase usage.
+  use_modular_headers!
+  pod 'FirebaseMessaging'
 end

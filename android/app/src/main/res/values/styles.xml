@@ -2,12 +2,16 @@
 
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
 
-        <!-- Navigation bar -->
-        <item name="android:navigationBarColor">@android:color/white</item>
+        <!-- Edge-to-edge (Android 15 / SDK 35): system bars must stay
+             transparent in the theme — MainActivity's enableEdgeToEdge()
+             call is what actually paints them (white, dark icons) via
+             SystemBarStyle, without touching the deprecated
+             Window.setStatusBarColor/setNavigationBarColor APIs. An opaque
+             color here would fight that and can make edge-to-edge not
+             display correctly. -->
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightNavigationBar">true</item>
-
-        <!-- Status bar -->
-        <item name="android:statusBarColor">@android:color/white</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
 
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>

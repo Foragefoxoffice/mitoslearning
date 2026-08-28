@@ -231,7 +231,13 @@ API.interceptors.response.use(
           await wait(NETWORK_RETRY_DELAY_MS * config.__networkRetryCount);
           return API(config);
         }
-        if (navigationRef.isReady()) {
+        // A slow LLM reply (e.g. sendChatMessage) hitting its own longer
+        // timeout is NOT the same signal as "this student is offline" — an
+        // ECONNABORTED here is expected occasionally under normal
+        // connectivity, so it shouldn't yank the whole app to the full-screen
+        // NoApiScreen. Those requests opt out via `skipOfflineRedirect` and
+        // let the calling screen show its own inline error instead.
+        if (!config?.skipOfflineRedirect && navigationRef.isReady()) {
           // Reset (not navigate/push) so the screen that failed to load isn't
           // left underneath — otherwise its own "leave page?" guard (e.g.
           // TestScreen's beforeRemove) fires when going back from NoApiScreen,
@@ -508,6 +514,56 @@ export const removeFavoriteTsQuestion = async (userId, questionId) =>
       data: { userId: parseInt(userId, 10), questionId: parseInt(questionId, 10) },
     })
   ).data;
+
+/** =======================
+ *  AI DICTIONARY (read-only, pre-generated content)
+ *  Never triggers AI generation — if a term isn't in the dictionary yet
+ *  (admin's batch job hasn't reached it), it's just not returned.
+ *  ======================= */
+export const fetchDictionaryTermsForQuestion = (questionId) =>
+  fetchWithCache(
+    `dictionary_terms_q_${questionId}`,
+    async () => (await API.get(`/ai/dictionary/for-question/${questionId}`)).data,
+    CACHE_CONFIG.DICTIONARY_TERMS
+  );
+
+export const fetchDictionaryTermExplanation = (term) =>
+  fetchWithCache(
+    `dictionary_term_${term.toLowerCase()}`,
+    async () => (await API.get(`/ai/dictionary/term/${encodeURIComponent(term)}`)).data,
+    CACHE_CONFIG.DICTIONARY_EXPLANATION
+  );
+
+// AI Chat — live, per-question conversation. No client-side caching (unlike
+// Dictionary's static content, chat is inherently live).
+//
+// Generating a reply (especially a "complex" one routed to a stronger
+// model — see ai-service/chatService.js classifyComplexity) can easily take
+// longer than the app's default 15s API timeout, which was tuned for plain
+// CRUD calls. Without these overrides, a student asking a normal question
+// would see the whole app get bounced to the full-screen "No Connection"
+// error just because the AI was still thinking — not because they're
+// actually offline. skipOfflineRedirect leaves that case to AiChatScreen's
+// own inline error handling instead.
+export const sendChatMessage = (questionId, message, hasAnswered, sourceType) =>
+  API.post(
+    "/ai/chat/message",
+    { questionId, message, hasAnswered, sourceType },
+    { timeout: 60000, skipOfflineRedirect: true }
+  ).then((res) => res.data);
+
+// No questionId (Home screen "general" chat, no question in view) shares
+// one persistent session per user under sentinel id 0 — mirrors
+// ai-service's chatService.js GENERAL_CHAT_QUESTION_ID. sourceType must
+// match whatever sendChatMessage was called with for this question — same
+// questionId can be a different question depending on source (see
+// sendChatMessage below), so history has to be looked up the same way.
+export const fetchChatHistory = (questionId, sourceType) =>
+  API.get(`/ai/chat/history/${questionId || 0}`, { params: { sourceType } }).then((res) => res.data);
+
+// { used, limit, remaining, resets: "daily" | "never" } — 403s for
+// non-premium/non-trial users, same gate as the rest of AI Chat.
+export const fetchChatQuota = () => API.get("/ai/chat/quota").then((res) => res.data);
 
 // Wrong-question reports
 export const reportWrongQuestion = async (questionId, reason, sourceType = "mock") =>
@@ -892,6 +948,11 @@ export const fetchTestSeriesPackages = async () => {
 
 export const fetchTestSeriesTests = async (packageId) => {
   const { data } = await API.get(`/test-series/user/packages/${packageId}/tests`);
+  return data;
+};
+
+export const fetchTodaysDailyChallenge = async () => {
+  const { data } = await API.get('/test-series/user/daily-challenge/today');
   return data;
 };
 

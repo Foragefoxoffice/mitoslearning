@@ -23,6 +23,12 @@ export const CACHE_CONFIG = {
     BANNERS: 60 * 60 * 1000,                // 1 hour
     NEWS: 60 * 60 * 1000,                   // 1 hour
 
+    // AI Dictionary - which terms map to a question can grow as new
+    // batches run, term explanations themselves essentially never change
+    // once generated (short of a manual admin edit)
+    DICTIONARY_TERMS: 24 * 60 * 60 * 1000,       // 1 day
+    DICTIONARY_EXPLANATION: 7 * 24 * 60 * 60 * 1000, // 7 days
+
     // Default fallback
     DEFAULT: 60 * 60 * 1000,                // 1 hour
 };

@@ -262,7 +262,7 @@ export default function PracticeQuestionTypes({ navigation }) {
         </View>
         <Text style={styles.infoText}>
           <Text style={{ fontFamily: 'Poppins-Bold' }}>Key Info:</Text> Avoid mistakes in unfamiliar NEET
-          formats
+          formats. Tap any term or ask <Text style={{ fontFamily: 'Poppins-Bold' }}>Mitos AI</Text> for instant help.
         </Text>
       </View>
 

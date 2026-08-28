@@ -6,10 +6,13 @@ import {
   Image,
   StyleSheet,
 } from "react-native";
-import MathJax from "react-native-mathjax";
 import ImageViewing from "react-native-image-viewing";
 import Icon from "react-native-vector-icons/Ionicons";
+import { useNavigation } from "@react-navigation/native";
 import { IMAGE_BASE_URL } from "../../config";
+import HighlightedMathText from "../Practice/HighlightedMathText";
+import PremiumModal from "../PremiumModal";
+import { useSubscription } from "../../contexts/SubscriptionContext";
 
 export default memo(function TestQuestion({
   question,
@@ -21,14 +24,37 @@ export default memo(function TestQuestion({
   isFavorite = false,
   onToggleFavorite = null,
   onReport = null,
+  terms = [],
+  onTermPress = null,
 }) {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [hintImageViewerVisible, setHintImageViewerVisible] = useState(false);
+  const [showAiPremiumModal, setShowAiPremiumModal] = useState(false);
+  const navigation = useNavigation();
+  const { isPremium } = useSubscription();
   const correctOption = question.correctOption;
   const userSelected = userAnswers[question.id];
   const isCorrect = userSelected === correctOption;
 
   if (!question) return null;
+
+  const handleAskAi = () => {
+    if (!isPremium) {
+      setShowAiPremiumModal(true);
+      return;
+    }
+    // push (not navigate) — React Navigation's navigate() merges params onto
+    // an already-mounted "AiChat" instance instead of resetting them, so a
+    // student could see this question's card while chat is still wired to
+    // whatever question was open last (confirmed live: a Biology question's
+    // "About this question" card with an AI reply grounded in an unrelated
+    // Physics question). push always gets a fresh instance.
+    navigation.push("AiChat", {
+      questionId: question.id,
+      question,
+      hasAnswered: viewAnswersMode || userSelected !== undefined,
+    });
+  };
 
   const labels = ["A", "B", "C", "D"];
 
@@ -41,6 +67,12 @@ export default memo(function TestQuestion({
         </Text>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          {viewAnswersMode && (
+            <TouchableOpacity onPress={handleAskAi} activeOpacity={0.7}>
+              <Icon name="sparkles-outline" size={22} color="#693f86" />
+            </TouchableOpacity>
+          )}
+
           {onToggleFavorite && (
             <TouchableOpacity onPress={onToggleFavorite} activeOpacity={0.7}>
               <Icon 
@@ -60,10 +92,14 @@ export default memo(function TestQuestion({
       </View>
       {/* Question */}
       <View style={styles.questionCard}>
-        <MathJax
+        <HighlightedMathText
           key={question.id}
-          html={cleanHTML(question.question)}
-          mathJaxOptions={mjOptions}
+          html={cleanHTML(question.question, "#0f172a")}
+          // Keywords stay hidden during the live test entirely (even after
+          // picking an option) — only shown once the student is reviewing
+          // answers, when the test is already over.
+          terms={viewAnswersMode ? terms : []}
+          onTermPress={onTermPress}
           style={styles.mathjax}
         />
       </View>
@@ -154,10 +190,11 @@ export default memo(function TestQuestion({
 
 
               {/* Option text */}
-              <MathJax
+              <HighlightedMathText
                 key={"opt" + question.id + "_" + idx}
-                html={cleanHTML(opt)}
-                mathJaxOptions={mjOptions}
+                html={cleanHTML(opt, "#0f172a")}
+                terms={viewAnswersMode ? terms : []}
+                onTermPress={onTermPress}
                 style={styles.optionText}
               />
             </TouchableOpacity>
@@ -197,31 +234,28 @@ export default memo(function TestQuestion({
           )}
 
           {question.hint && (
-            (() => {
-              const isComplex = /<[a-z/][\s\S]*>|\\\(|\\\[|\$|\\begin/i.test(question.hint);
-              if (isComplex) {
-                return <MathJax html={cleanHTML(question.hint)} style={styles.hintText} />;
-              }
-              return (
-                <Text style={[styles.hintText, { color: "#0c4a6e", marginTop: 4, lineHeight: 20 }]}>
-                  {question.hint}
-                </Text>
-              );
-            })()
+            <HighlightedMathText
+              html={cleanHTML(question.hint, "#0c4a6e")}
+              terms={terms}
+              onTermPress={onTermPress}
+              style={styles.hintText}
+            />
           )}
         </View>
       ) : null}
+
+      <PremiumModal visible={showAiPremiumModal} onClose={() => setShowAiPremiumModal(false)} />
 
     </View>
   );
 });
 
 /* CLEANER HTML */
-function cleanHTML(text = "") {
+function cleanHTML(text = "", color = "#0f172a") {
   if (!text) return "<div></div>";
 
   return `
-    <div style="padding:0;margin:0;line-height:1.3;pointer-events:none;">
+    <div style="padding:0;margin:0;line-height:1.3;pointer-events:none;color:${color};">
       ${text
       // Remove empty paragraphs
       .replace(/<p>\s*<\/p>/g, "")
@@ -237,21 +271,6 @@ function cleanHTML(text = "") {
     </div>
   `;
 }
-
-/* MathJax */
-const mjOptions = {
-  messageStyle: "none",
-  extensions: ["tex2jax.js"],
-  jax: ["input/TeX", "output/HTML-CSS"],
-  tex2jax: {
-    inlineMath: [
-      ["\\(", "\\)"],
-      ["$", "$"],
-    ],
-    displayMath: [["$$", "$$"]],
-    processEscapes: true,
-  },
-};
 
 /* STYLES */
 const styles = StyleSheet.create({

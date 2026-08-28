@@ -35,6 +35,11 @@ import {
 } from "../utils/api";
 import { usePractice } from "../contexts/PracticeContext";
 import RunningLoader from "../components/RunningLoader";
+import HighlightedMathText from "../components/Practice/HighlightedMathText";
+import TermExplanationModal from "../components/Practice/TermExplanationModal";
+import { useAiDictionaryTerms } from "../components/Practice/useAiDictionaryTerms";
+import PremiumModal from "../components/PremiumModal";
+import { useSubscription } from "../contexts/SubscriptionContext";
 
 
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -104,6 +109,21 @@ export default function PracticeScreen() {
   const [questions, setQuestions] = useState(resumeData?.questions ?? []);
   const [filteredQuestions, setFilteredQuestions] = useState(resumeData?.questions ?? []);
   const [currentIndex, setCurrentIndex] = useState(resumeData?.currentIndex ?? 0);
+  const { terms: aiTerms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } =
+    useAiDictionaryTerms(filteredQuestions[currentIndex]?.id);
+  const { isPremium } = useSubscription();
+  const [showTermPremiumModal, setShowTermPremiumModal] = useState(false);
+  // Highlighting itself stays visible to everyone (aiTerms is fetched
+  // unconditionally) — only tapping a term to see its explanation is
+  // premium-gated, so non-premium students still see which words are
+  // AI-explainable and get a clear upgrade prompt when they tap one.
+  const handleTermPress = (term) => {
+    if (!isPremium) {
+      setShowTermPremiumModal(true);
+      return;
+    }
+    openTerm(term);
+  };
   const [loading, setLoading] = useState(!resumeData);
   const [userAnswers, setUserAnswers] = useState(resumeData?.userAnswers ?? {});
   const [showLimitModal, setShowLimitModal] = useState(!resumeData);
@@ -365,6 +385,22 @@ export default function PracticeScreen() {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Practice</Text>
         <View style={{ flexDirection: "row", gap: 8 }}>
+          <TouchableOpacity
+            onPress={() =>
+              // push, not navigate — see TestQuestion.jsx's handleAskAi for
+              // why: navigate() reuses an already-mounted "AiChat" instance
+              // and merges params instead of resetting them, which can leave
+              // the chat wired to a stale question. push always mounts fresh.
+              navigation.push("AiChat", {
+                questionId: current?.id,
+                question: current,
+                hasAnswered: !!userAnswers[current?.id],
+              })
+            }
+            style={styles.iconBtn}
+          >
+            <Icon name="sparkles-outline" size={22} color="#fff" />
+          </TouchableOpacity>
           <TouchableOpacity onPress={() => toggleFavorite(current?.id)} style={styles.iconBtn}>
             <Icon
               name={favoriteQuestions[current?.id] ? "heart" : "heart-outline"}
@@ -436,11 +472,15 @@ export default function PracticeScreen() {
 
         {current && (
           <View style={styles.questionBox}>
-            <MathJax
+            <HighlightedMathText
               key={`question_${current?.id}`}
               html={cleanHTML(current?.question, "#000000")}
+              // Keywords stay hidden in the question until the student
+              // picks an option — showing them upfront would hint at
+              // what's important before they've attempted it themselves.
+              terms={userAnswers[current?.id] ? aiTerms : []}
+              onTermPress={handleTermPress}
               style={styles.mathjaxText}
-              MathJaxOptions={mjOptions}
             />
 
           </View>
@@ -545,11 +585,12 @@ export default function PracticeScreen() {
               onRequestClose={() => setHintImageViewerVisible(false)}
             />
             {current?.hint && (
-              <MathJax
+              <HighlightedMathText
                 key={`hint_${current?.id}`}
                 html={cleanHTML(current.hint, "#000000")}
+                terms={aiTerms}
+                onTermPress={handleTermPress}
                 style={styles.hintText}
-                MathJaxOptions={mjOptions}
               />
             )}
 
@@ -702,6 +743,16 @@ export default function PracticeScreen() {
           </View>
         </View>
       </Modal>
+
+      <TermExplanationModal
+        visible={!!selectedTerm}
+        term={selectedTerm}
+        explanation={explanation}
+        loading={loadingExplanation}
+        onClose={closeTerm}
+      />
+
+      <PremiumModal visible={showTermPremiumModal} onClose={() => setShowTermPremiumModal(false)} />
     </View>
   );
 }

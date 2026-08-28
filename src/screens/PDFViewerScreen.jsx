@@ -15,7 +15,7 @@ import LinearGradient from 'react-native-linear-gradient';
 
 
 const PDFViewerScreen = ({ route, navigation }) => {
-    const { url, title } = route.params;
+    const { url, title, testId, testName, packageTitle } = route.params;
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [progress, setProgress] = useState(0); // ✅ Progress state
@@ -89,6 +89,19 @@ const PDFViewerScreen = ({ route, navigation }) => {
                         style={[styles.pdf, { marginBottom: insets.bottom }]}
                         trustAllCerts={false}
                     />
+
+                    {!!testId && (
+                        <View style={[styles.startTestBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+                            <TouchableOpacity
+                                style={styles.startTestBtn}
+                                activeOpacity={0.88}
+                                onPress={() => navigation.navigate('TestSeriesTest', { testId, testName, packageTitle })}
+                            >
+                                <Icon name="play-circle" size={18} color="#fff" />
+                                <Text style={styles.startTestText}>Start Test</Text>
+                            </TouchableOpacity>
+                        </View>
+                    )}
                 </View>
             )}
         </View>
@@ -127,6 +140,31 @@ const styles = StyleSheet.create({
         flex: 1,
         width: Dimensions.get('window').width,
         height: Dimensions.get('window').height,
+    },
+    startTestBar: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        paddingHorizontal: 16,
+        paddingTop: 10,
+        backgroundColor: 'rgba(255,255,255,0.96)',
+        borderTopWidth: 1,
+        borderTopColor: '#E5E7EB',
+    },
+    startTestBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: '#693f86',
+        borderRadius: 14,
+        paddingVertical: 13,
+    },
+    startTestText: {
+        color: '#FFFFFF',
+        fontSize: 15,
+        fontFamily: 'Poppins-Bold',
     },
     centerContainer: {
         flex: 1,

@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNotifications } from '../contexts/NotificationContext';
 import Icon from 'react-native-vector-icons/Ionicons';
 import LinearGradient from 'react-native-linear-gradient';
+import { navigateToDeepLink } from '../navigation/RootNavigation';
 
 // Matches LeaderboardScreen's palette for a consistent white-header look.
 const COLORS = {
@@ -45,10 +46,9 @@ const NotificationScreen = ({ navigation }) => {
             markAsRead(notification.id);
         }
 
-        // Navigate based on notification data if needed
-        // if (notification.data?.screen) {
-        //     navigation.navigate(notification.data.screen);
-        // }
+        if (notification.deepLinkScreen) {
+            navigateToDeepLink(notification.deepLinkScreen);
+        }
     };
 
     const filteredNotifications = notifications.filter(n => {

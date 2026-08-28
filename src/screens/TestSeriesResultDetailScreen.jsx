@@ -9,6 +9,10 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getTestResult, saveTestResult } from '../utils/api';
+import TermExplanationModal from '../components/Practice/TermExplanationModal';
+import { useAiDictionaryTerms } from '../components/Practice/useAiDictionaryTerms';
+import PremiumModal from '../components/PremiumModal';
+import { useSubscription } from '../contexts/SubscriptionContext';
 
 const PRIMARY = '#693f86';
 const TABS = [
@@ -252,6 +256,18 @@ function AnswersTab({ result, filterWrong, testId }) {
   const safeIndex = Math.min(currentIndex, Math.max(0, filtered.length - 1));
   const currentQ = filtered[safeIndex];
 
+  const { terms: aiTerms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } =
+    useAiDictionaryTerms(currentQ?.id);
+  const { isPremium } = useSubscription();
+  const [showTermPremiumModal, setShowTermPremiumModal] = useState(false);
+  const handleTermPress = (term) => {
+    if (!isPremium) {
+      setShowTermPremiumModal(true);
+      return;
+    }
+    openTerm(term);
+  };
+
   if (filtered.length === 0) {
     return (
       <View style={[s.center, { flex: 1 }]}>
@@ -328,6 +344,8 @@ function AnswersTab({ result, filterWrong, testId }) {
           currentIndex={safeIndex}
           filteredQuestions={filtered}
           viewAnswersMode={true}
+          terms={aiTerms}
+          onTermPress={handleTermPress}
         />
 
         {/* Video explanation */}
@@ -364,6 +382,16 @@ function AnswersTab({ result, filterWrong, testId }) {
           <Icon name="chevron-forward" size={18} color={safeIndex === filtered.length - 1 ? '#D1D5DB' : PRIMARY} />
         </TouchableOpacity>
       </View>
+
+      <TermExplanationModal
+        visible={!!selectedTerm}
+        term={selectedTerm}
+        explanation={explanation}
+        loading={loadingExplanation}
+        onClose={closeTerm}
+      />
+
+      <PremiumModal visible={showTermPremiumModal} onClose={() => setShowTermPremiumModal(false)} />
     </View>
   );
 }
