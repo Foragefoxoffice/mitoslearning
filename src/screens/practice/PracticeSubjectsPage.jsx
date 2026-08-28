@@ -99,9 +99,9 @@ export default function PracticeSubjectsPage() {
             <Text style={{ color: "#fff", fontFamily: 'Poppins-Bold' }}>i</Text>
           </View>
           <Text style={styles.infoText}>
-            <Text style={{ fontFamily: 'Poppins-Bold' }}>Key Info:</Text> Each NCERT concept is framed in{" "}
-            <Text style={{ fontFamily: 'Poppins-Bold' }}>10+ question types</Text>. Tap any term or ask{" "}
-            <Text style={{ fontFamily: 'Poppins-Bold' }}>Mitos AI</Text> for instant help while you practice.
+            <Text style={{ fontFamily: 'Poppins-Bold' }}>Key Info:</Text> Practice from{" "}
+            <Text style={{ fontFamily: 'Poppins-Bold' }}>50000+ NCERT Line by line questions</Text>. Tap any term or ask{" "}
+            <Text style={{ fontFamily: 'Poppins-Bold' }}>Mitos AI</Text> for instant 24×7 help while you practice.
           </Text>
         </View>
 
