@@ -180,7 +180,7 @@ export default function TestSeriesTestScreen() {
   const current = filteredQuestions[currentIndex];
 
   const { terms: aiTerms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } =
-    useAiDictionaryTerms(current?.id);
+    useAiDictionaryTerms(current?.id, "test-series");
   const { isPremium } = useSubscription();
   const [showTermPremiumModal, setShowTermPremiumModal] = useState(false);
   const handleTermPress = (term) => {

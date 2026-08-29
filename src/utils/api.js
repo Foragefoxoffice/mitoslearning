@@ -520,12 +520,28 @@ export const removeFavoriteTsQuestion = async (userId, questionId) =>
  *  Never triggers AI generation — if a term isn't in the dictionary yet
  *  (admin's batch job hasn't reached it), it's just not returned.
  *  ======================= */
-export const fetchDictionaryTermsForQuestion = (questionId) =>
-  fetchWithCache(
-    `dictionary_terms_q_${questionId}`,
-    async () => (await API.get(`/ai/dictionary/for-question/${questionId}`)).data,
+// sourceType must match whatever the question actually came from — a
+// Test Series question can share the same numeric id as a practice
+// question (independent id sequences, see backend's ai_dictionary_mapping
+// scoping), so hitting the wrong endpoint silently returns zero terms
+// instead of the real ones. Was unconditionally hitting the practice-only
+// endpoint regardless of source until 2026-08-28, which is exactly why
+// Test Series questions never showed any AI keywords at all.
+export const fetchDictionaryTermsForQuestion = (questionId, sourceType) => {
+  const isTestSeries = sourceType === "test-series";
+  return fetchWithCache(
+    `dictionary_terms_q_${isTestSeries ? "ts" : "mock"}_${questionId}`,
+    async () =>
+      (
+        await API.get(
+          isTestSeries
+            ? `/ai/test-series-dictionary/for-question/${questionId}`
+            : `/ai/dictionary/for-question/${questionId}`
+        )
+      ).data,
     CACHE_CONFIG.DICTIONARY_TERMS
   );
+};
 
 export const fetchDictionaryTermExplanation = (term) =>
   fetchWithCache(

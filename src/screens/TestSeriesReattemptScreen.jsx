@@ -33,7 +33,7 @@ export default function TestSeriesReattemptScreen() {
   const currentQ = wrongQuestions[currentIndex];
 
   const { terms: aiTerms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } =
-    useAiDictionaryTerms(currentQ?.id);
+    useAiDictionaryTerms(currentQ?.id, "test-series");
   const { isPremium } = useSubscription();
   const [showTermPremiumModal, setShowTermPremiumModal] = useState(false);
   const handleTermPress = (term) => {

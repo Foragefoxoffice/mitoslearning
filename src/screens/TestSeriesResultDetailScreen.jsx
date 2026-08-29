@@ -257,7 +257,7 @@ function AnswersTab({ result, filterWrong, testId }) {
   const currentQ = filtered[safeIndex];
 
   const { terms: aiTerms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } =
-    useAiDictionaryTerms(currentQ?.id);
+    useAiDictionaryTerms(currentQ?.id, "test-series");
   const { isPremium } = useSubscription();
   const [showTermPremiumModal, setShowTermPremiumModal] = useState(false);
   const handleTermPress = (term) => {

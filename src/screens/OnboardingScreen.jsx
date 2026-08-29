@@ -22,6 +22,12 @@ const slides = [
     subtitle: 'Practice from every possible angle. Be exam-ready.',
     image: require('../assets/image/onboard3.png'),
   },
+  {
+    id: '4',
+    title: 'Mitos AI — Your Personal Tutor, 24×7',
+    subtitle: 'Ask any doubt, tap any term, get instant expert explanations.',
+    image: require('../assets/image/onboard4.png'),
+  },
 ];
 
 export default function OnboardingScreen({ navigation }) {

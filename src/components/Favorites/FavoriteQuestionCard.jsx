@@ -32,8 +32,13 @@ const cleanHTML = (text = "", color = "#0f172a") => {
 export default function FavoriteQuestionCard({ item, displayIndex, isExpanded, onToggleExpand, onRemove, onImagePress }) {
   const navigation = useNavigation();
   const q = item.question;
+  // Same "ts" vs "mock" source distinction handleAskAi below already
+  // relies on for sendChatMessage — the dictionary lookup needs it too,
+  // since a favorited Test Series question can share a numeric id with
+  // an unrelated practice question.
   const { terms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } = useAiDictionaryTerms(
-    item.questionId
+    item.questionId,
+    item._source === "ts" ? "test-series" : undefined
   );
   const { isPremium } = useSubscription();
   const [showPremiumModal, setShowPremiumModal] = useState(false);
