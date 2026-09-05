@@ -11,15 +11,16 @@ import App from './App';
 import { name as appName } from './app.json';
 import { processNotificationContent } from './src/utils/stringUtils';
 import { navigateToDeepLink } from './src/navigation/RootNavigation';
-
 // A NEW channel id, distinct from the manifest's old
 // "mitos_default_channel" — Android caches a channel's importance/behavior
 // from whenever it was FIRST created on that device and ignores any later
 // changes, so installs from early on could be stuck on a low-importance
 // channel that silently drops notification images (only fixable, until
 // now, by uninstalling and reinstalling). A fresh id means every device
-// gets this channel's settings for real, no reinstall required.
-const NOTIFICATION_CHANNEL_ID = 'mitos_default_channel_v2';
+// gets this channel's settings for real, no reinstall required. Exported
+// from its own module (not just local here) so notificationService.js's
+// foreground handler can display into this exact same channel too.
+import { NOTIFICATION_CHANNEL_ID } from './src/utils/notificationChannel';
 
 // Created eagerly at module load — NOT only inside displayRemoteNotification
 // below, since that function only runs for data-only messages, and the

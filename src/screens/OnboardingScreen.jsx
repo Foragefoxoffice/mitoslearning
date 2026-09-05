@@ -6,28 +6,31 @@ const { width, height: screenHeight } = Dimensions.get('window');
 const slides = [
   {
     id: '1',
-    title: '36,000+ NCERT line by line Based Questions and 10+ Question Types',
+    title: '50000+ NCERT Line by Line Questions and 15000+ Test Series Questions',
     subtitle: 'Every line. Every page. Master the entire NCERT.',
     image: require('../assets/image/onboard1.png'),
   },
   {
     id: '2',
+    title: 'Mitos AI — Your Personal Tutor, 24×7',
+    subtitle: 'Ask any doubt, tap any term, get instant expert explanations.',
+    image: require('../assets/image/onboard4.png'),
+  },
+
+  {
+    id: '3',
     title: 'Personalized Weak Area Analytics and Mark Booster',
     subtitle: 'Know your gaps. Fix them faster. Boost your marks smartly.',
     image: require('../assets/image/onboard2.png'),
   },
   {
-    id: '3',
+    id: '4',
     title: 'Unlimited Customisable and Full chapters Tests ',
     subtitle: 'Practice from every possible angle. Be exam-ready.',
     image: require('../assets/image/onboard3.png'),
   },
-  {
-    id: '4',
-    title: 'Mitos AI — Your Personal Tutor, 24×7',
-    subtitle: 'Ask any doubt, tap any term, get instant expert explanations.',
-    image: require('../assets/image/onboard4.png'),
-  },
+ 
+   
 ];
 
 export default function OnboardingScreen({ navigation }) {
@@ -193,8 +196,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 20,
     gap: 6,
-    position: 'relative',
-    bottom: 120,
   },
   dot: {
     height: 8,
@@ -206,8 +207,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    position: 'absolute',
-    bottom: 100,
   },
   skipButton: {
     paddingVertical: 14,

@@ -1,8 +1,10 @@
 import messaging from "@react-native-firebase/messaging";
+import notifee, { AndroidStyle } from "@notifee/react-native";
 import { Platform, PermissionsAndroid } from "react-native";
 import { saveFcmToken } from "../utils/api";
 import { processNotificationContent } from "../utils/stringUtils";
 import { showForegroundNotification } from "./foregroundNotificationBanner";
+import { NOTIFICATION_CHANNEL_ID } from "../utils/notificationChannel";
 
 let notificationContext = null;
 
@@ -146,6 +148,32 @@ export async function registerPushToken() {
                 imageUrl,
                 screen: remoteMessage.data?.screen || "Notifications",
             });
+
+            // FCM only auto-posts to the OS notification tray when the app
+            // is backgrounded/killed — while foregrounded, Android delivers
+            // silently to this onMessage callback and nothing appears in
+            // the shade unless we display it ourselves. Confirmed live
+            // 2026-09-02: a real premium user saw nothing in the pull-down
+            // shade for a foreground send (only the transient in-app banner
+            // above, easy to miss/auto-dismisses in 6s), while the same
+            // payload sent again while backgrounded showed up correctly via
+            // index.js's own auto-display path. Same channel as that path
+            // so behavior (image, tap-to-open) matches exactly regardless
+            // of whether the app was open when the notification arrived.
+            notifee.displayNotification({
+                title,
+                body,
+                data: remoteMessage.data,
+                android: {
+                    channelId: NOTIFICATION_CHANNEL_ID,
+                    smallIcon: 'ic_launcher',
+                    pressAction: { id: 'default' },
+                    ...(imageUrl && {
+                        largeIcon: imageUrl,
+                        style: { type: AndroidStyle.BIGPICTURE, picture: imageUrl },
+                    }),
+                },
+            }).catch(err => console.error('❌ Foreground notifee display error:', err));
         });
 
         console.log("✅ Notification handlers registered");

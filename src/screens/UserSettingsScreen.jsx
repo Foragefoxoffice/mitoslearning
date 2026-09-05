@@ -47,7 +47,7 @@ const IMG_BASE = IMAGE_BASE_URL;
 
 export default function UserSettingsScreen() {
   const navigation = useNavigation();
-  const { subscriptionStatus: realSubscriptionStatus, premiumExpiry, isTrialActive, isTrialExpired: contextIsTrialExpired, isPremium } = useSubscription();
+  const { subscriptionStatus: realSubscriptionStatus, premiumExpiry, trialEndsAt, isTrialActive, isTrialExpired: contextIsTrialExpired, isPremium } = useSubscription();
   const { restoreApplePurchases } = usePayment();
   const [restoringPurchases, setRestoringPurchases] = useState(false);
   const insets = useSafeAreaInsets(); // ✅ Get safe area insets
@@ -495,10 +495,19 @@ export default function UserSettingsScreen() {
               </View>
             )}
 
-            {/* Premium Expiry Date */}
+            {/* Premium / Trial Expiry Date */}
             {isPremiumUser && premiumExpiry && (
               <Text style={styles.expiryDate}>
                 Valid until {new Date(premiumExpiry).toLocaleDateString('en-IN', {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric'
+                })}
+              </Text>
+            )}
+            {isInTrial && trialEndsAt && (
+              <Text style={styles.expiryDate}>
+                Trial valid until {new Date(trialEndsAt).toLocaleDateString('en-IN', {
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric'

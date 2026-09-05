@@ -29,6 +29,10 @@ export const CACHE_CONFIG = {
     DICTIONARY_TERMS: 24 * 60 * 60 * 1000,       // 1 day
     DICTIONARY_EXPLANATION: 7 * 24 * 60 * 60 * 1000, // 7 days
 
+    // Regional Language Translation — same "essentially static once
+    // generated" reasoning as DICTIONARY_EXPLANATION above.
+    QUESTION_TRANSLATION: 7 * 24 * 60 * 60 * 1000, // 7 days
+
     // Default fallback
     DEFAULT: 60 * 60 * 1000,                // 1 hour
 };

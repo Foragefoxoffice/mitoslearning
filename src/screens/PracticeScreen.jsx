@@ -15,6 +15,7 @@ import {
   StyleSheet,
   TextInput,
   BackHandler,
+  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import MathJax from "react-native-mathjax";
@@ -38,6 +39,7 @@ import RunningLoader from "../components/RunningLoader";
 import HighlightedMathText from "../components/Practice/HighlightedMathText";
 import TermExplanationModal from "../components/Practice/TermExplanationModal";
 import { useAiDictionaryTerms } from "../components/Practice/useAiDictionaryTerms";
+import { useQuestionTranslation } from "../components/Practice/useQuestionTranslation";
 import PremiumModal from "../components/PremiumModal";
 import { useSubscription } from "../contexts/SubscriptionContext";
 
@@ -111,6 +113,8 @@ export default function PracticeScreen() {
   const [currentIndex, setCurrentIndex] = useState(resumeData?.currentIndex ?? 0);
   const { terms: aiTerms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } =
     useAiDictionaryTerms(filteredQuestions[currentIndex]?.id);
+  const { language, setLanguage, translation, loading: translationLoading } =
+    useQuestionTranslation(filteredQuestions[currentIndex]?.id);
   const { isPremium } = useSubscription();
   const [showTermPremiumModal, setShowTermPremiumModal] = useState(false);
   // Highlighting itself stays visible to everyone (aiTerms is fetched
@@ -375,6 +379,20 @@ export default function PracticeScreen() {
   const isCorrect = userSelected === correctOption;
   const isWrong = userSelected && userSelected !== correctOption;
 
+  // Field-by-field fallback to English, not an all-or-nothing swap — a
+  // translation row can exist but still be missing one field (rare, but
+  // possible), and showing English for just that one piece beats hiding
+  // the whole question. `translation` is only non-null when language ===
+  // "hi" AND a completed row exists for this exact question (see
+  // useQuestionTranslation) — no need to re-check language here too.
+  const showTranslated = language === "hi" && !!translation;
+  const translatedOptions = translation
+    ? [translation.optionA, translation.optionB, translation.optionC, translation.optionD]
+    : [];
+  const displayQuestion = showTranslated ? (translation.question ?? current?.question) : current?.question;
+  const displayOptions = current?.options?.map((opt, idx) => (showTranslated ? (translatedOptions[idx] ?? opt) : opt));
+  const displayHint = showTranslated ? (translation.hint ?? current?.hint) : current?.hint;
+
   /* --------------------------- MAIN UI --------------------------- */
   return (
     <View style={styles.container}>
@@ -384,7 +402,26 @@ export default function PracticeScreen() {
           <Icon name="arrow-back" size={22} color="#fff" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Practice</Text>
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+          {/* Per-screen language toggle (English default, resets each time
+              this screen mounts — the design's separate "global default in
+              Settings" isn't built yet). Shows a small loading dot while
+              fetching so a slow/first-time fetch doesn't look broken; falls
+              back to English silently (no translation exists yet for this
+              question) rather than showing an error.
+              Hidden on iOS for now (2026-09-01) — this build is going to
+              the App Store and the feature isn't ready to ship there yet;
+              language stays "en" since nothing can ever set it to "hi"
+              here, so useQuestionTranslation's fetch never fires either. */}
+          {Platform.OS !== "ios" && (
+            <TouchableOpacity
+              onPress={() => setLanguage((l) => (l === "en" ? "hi" : "en"))}
+              style={styles.langToggle}
+            >
+              <Text style={styles.langToggleText}>{language === "hi" ? "हिं" : "EN"}</Text>
+              {translationLoading && <ActivityIndicator size="small" color="#fff" style={{ marginLeft: 4 }} />}
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             onPress={() =>
               // push, not navigate — see TestQuestion.jsx's handleAskAi for
@@ -473,8 +510,8 @@ export default function PracticeScreen() {
         {current && (
           <View style={styles.questionBox}>
             <HighlightedMathText
-              key={`question_${current?.id}`}
-              html={cleanHTML(current?.question, "#000000")}
+              key={`question_${current?.id}_${language}`}
+              html={cleanHTML(displayQuestion, "#000000")}
               // Keywords stay hidden in the question until the student
               // picks an option — showing them upfront would hint at
               // what's important before they've attempted it themselves.
@@ -503,7 +540,7 @@ export default function PracticeScreen() {
           </>
         )}
 
-        {current?.options?.map((opt, idx) => {
+        {displayOptions?.map((opt, idx) => {
           const label = labels[idx];
           const selected = userSelected === label;
           const correct = label === correctOption;
@@ -532,7 +569,7 @@ export default function PracticeScreen() {
                 <Text style={[styles.circleText, { color: selected ? "#fff" : "#000" }]}>{label}</Text>
               </View>
               <MathJax
-                key={`option_${current?.id}_${idx}`}
+                key={`option_${current?.id}_${idx}_${language}`}
                 html={cleanHTML(opt, "#000000")}
                 style={styles.optionText}
                 MathJaxOptions={mjOptions}
@@ -584,10 +621,10 @@ export default function PracticeScreen() {
               visible={hintImageViewerVisible}
               onRequestClose={() => setHintImageViewerVisible(false)}
             />
-            {current?.hint && (
+            {displayHint && (
               <HighlightedMathText
-                key={`hint_${current?.id}`}
-                html={cleanHTML(current.hint, "#000000")}
+                key={`hint_${current?.id}_${language}`}
+                html={cleanHTML(displayHint, "#000000")}
                 terms={aiTerms}
                 onTermPress={handleTermPress}
                 style={styles.hintText}
@@ -824,6 +861,16 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 18, color: "#fff", fontFamily: 'Poppins-Bold' },
   iconBtn: { padding: 8 },
+  langToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.6)",
+  },
+  langToggleText: { color: "#fff", fontFamily: "Poppins-Bold", fontSize: 12 },
   stripRow: { backgroundColor: "#693f86", paddingVertical: 6, paddingHorizontal: 8, marginBottom: 16 },
   stripNumber: { width: 36, height: 36, borderRadius: 20, justifyContent: "center", alignItems: "center", marginRight: 6 },
   stripText: { fontFamily: 'Poppins-Bold', fontSize: 14, color: "#fff" },

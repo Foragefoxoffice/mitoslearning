@@ -15,6 +15,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { verifyWhatsappOtp, verifyEmailOtp, sendWhatsappOtp, sendEmailOtp, setTokens } from "../utils/api";
 import Icon from "react-native-vector-icons/Ionicons";
 import { useSubscription } from "../contexts/SubscriptionContext";
+import AlreadyLoggedInModal from "../components/AlreadyLoggedInModal";
 
 export default function OtpScreen({ navigation, route }) {
   const { phoneNumber, email, loginMethod = "whatsapp" } = route.params;
@@ -26,6 +27,7 @@ export default function OtpScreen({ navigation, route }) {
   const [resending, setResending] = useState(false);
   const [message, setMessage] = useState("");
   const [countdown, setCountdown] = useState(30);
+  const [conflict, setConflict] = useState(null); // { label, since } | null
   const inputRefs = useRef([]);
   const timerRef = useRef(null);
 
@@ -109,50 +111,78 @@ export default function OtpScreen({ navigation, route }) {
     setMessage("");
 
     try {
-      let res;
-      if (loginMethod === "whatsapp") {
-        res = await verifyWhatsappOtp(phoneNumber, otpString);
-      } else {
-        res = await verifyEmailOtp(email, otpString);
-      }
-
-      // If user needs registration
-      if (res.requiresRegistration) {
-        navigation.replace("RegistrationScreen", {
-          phoneNumber,
-          email,
-          otp: otpString,
-          loginMethod
-        });
-        return;
-      }
-
-      // Save tokens
-      await setTokens(res.accessToken, res.refreshToken, {
-        userId: res.user.id,
-        role: res.role,
-      });
-      console.log(res);
-
-      // Save user info
-      await AsyncStorage.setItem("userEmail", res.user.email || "");
-      await AsyncStorage.setItem("userName", res.user.name || "");
-      await AsyncStorage.setItem("userClass", res.user.className || "");
-      await AsyncStorage.setItem("userPhone", res.user.phoneNumber || "");
-
-      // ✅ Fetch fresh subscription data immediately after login
-      console.log("🔄 Fetching subscription data after login...");
-      await checkStatus();
-
-      // Navigate to main app (Reset stack)
-      navigation.reset({
-        index: 0,
-        routes: [{ name: "MainApp" }],
-      });
+      await completeVerification({ force: false });
     } catch (err) {
-      setMessage(err.response?.data?.message || err.message || "Invalid OTP. Please try again.");
+      if (err.response?.status === 409 && err.response?.data?.code === "ALREADY_LOGGED_IN") {
+        setConflict({ label: err.response.data.label, since: err.response.data.since });
+      } else {
+        setMessage(err.response?.data?.message || err.message || "Invalid OTP. Please try again.");
+      }
     }
 
+    setLoading(false);
+  };
+
+  const completeVerification = async ({ force }) => {
+    const otpString = otp.join("");
+    let res;
+    if (loginMethod === "whatsapp") {
+      res = await verifyWhatsappOtp(phoneNumber, otpString, null, { force });
+    } else {
+      res = await verifyEmailOtp(email, otpString, null, { force });
+    }
+
+    // If user needs registration
+    if (res.requiresRegistration) {
+      navigation.replace("RegistrationScreen", {
+        phoneNumber,
+        email,
+        otp: otpString,
+        loginMethod
+      });
+      return;
+    }
+
+    // Save tokens
+    await setTokens(res.accessToken, res.refreshToken, {
+      userId: res.user.id,
+      role: res.role,
+    });
+    console.log(res);
+
+    // Save user info
+    await AsyncStorage.setItem("userEmail", res.user.email || "");
+    await AsyncStorage.setItem("userName", res.user.name || "");
+    await AsyncStorage.setItem("userClass", res.user.className || "");
+    await AsyncStorage.setItem("userPhone", res.user.phoneNumber || "");
+
+    // Navigate to main app (Reset stack) FIRST — don't make the user wait
+    // on a background data refresh to get into the app. checkStatus() is a
+    // network call; if it's slow, blocking navigation on it left the OTP
+    // screen sitting there with no error and no spinner (login had already
+    // succeeded — tokens were saved — the screen just never moved on).
+    // Matches CompleteRegistrationScreen.jsx's existing pattern (navigate
+    // first, non-critical follow-up after, not awaited).
+    navigation.reset({
+      index: 0,
+      routes: [{ name: "MainApp" }],
+    });
+
+    // Fetch fresh subscription data in the background — not awaited, and
+    // failure here shouldn't block or error out a login that already
+    // succeeded.
+    console.log("🔄 Fetching subscription data after login...");
+    checkStatus().catch((e) => console.log("checkStatus after login failed:", e?.message));
+  };
+
+  const handleForceLogin = async () => {
+    setConflict(null);
+    setLoading(true);
+    try {
+      await completeVerification({ force: true });
+    } catch (err) {
+      setMessage(err.response?.data?.message || err.message || "Login failed. Please try again.");
+    }
     setLoading(false);
   };
 
@@ -245,6 +275,13 @@ export default function OtpScreen({ navigation, route }) {
           </View>
         </View>
       </KeyboardAvoidingView>
+      <AlreadyLoggedInModal
+        visible={!!conflict}
+        label={conflict?.label}
+        since={conflict?.since}
+        onConfirm={handleForceLogin}
+        onCancel={() => setConflict(null)}
+      />
     </SafeAreaView>
   );
 }

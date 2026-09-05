@@ -19,6 +19,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { verifyWhatsappOtp, verifyEmailOtp, setTokens, uploadProfileImage } from "../utils/api";
 import DocumentPicker from 'react-native-document-picker';
 import Icon from "react-native-vector-icons/Ionicons";
+import AlreadyLoggedInModal from "../components/AlreadyLoggedInModal";
 
 
 export default function RegistrationScreen({ navigation, route }) {
@@ -33,6 +34,7 @@ export default function RegistrationScreen({ navigation, route }) {
 
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [conflict, setConflict] = useState(null);
 
   // Image Picker using Document Picker (no permissions required)
   const handleImagePick = async () => {
@@ -71,52 +73,13 @@ export default function RegistrationScreen({ navigation, route }) {
     setMessage("");
 
     try {
-      let res;
-      if (loginMethod === "whatsapp") {
-        res = await verifyWhatsappOtp(phoneNumber, otp, {
-          name,
-          email,
-          className,
-        });
-      } else {
-        // For email login, we verify OTP again with registration fields
-        res = await verifyEmailOtp(initialEmail || email, otp, {
-          name,
-          phoneNumber: phoneInput,
-          className,
-        });
-      }
-
-      // ✅ Save tokens
-      await setTokens(res.accessToken, res.refreshToken, {
-        userId: res.user.id,
-        role: res.role,
-      });
-
-      // ✅ Save user info
-      await AsyncStorage.setItem("userEmail", res.user.email || "");
-      await AsyncStorage.setItem("userName", res.user.name || "");
-      await AsyncStorage.setItem("userClass", res.user.className || "");
-      await AsyncStorage.setItem("userPhone", res.user.phoneNumber || "");
-
-
-
-      // Navigate to MainApp immediately
-      navigation.reset({
-        index: 0,
-        routes: [{ name: "MainApp" }],
-      });
-
-      // Upload profile image if selected (after registration)
-      if (profileImage && res.user?.id) {
-        try {
-          await uploadProfileImage(res.user.id, profileImage);
-        } catch (imgErr) {
-          console.log('Profile image upload failed:', imgErr);
-          // Don't block navigation if image upload fails
-        }
-      }
+      await completeRegistration({ force: false });
     } catch (err) {
+      if (err.response?.status === 409 && err.response?.data?.code === "ALREADY_LOGGED_IN") {
+        setConflict({ label: err.response.data.label, since: err.response.data.since });
+        setLoading(false);
+        return;
+      }
       const errorMsg = err.response?.data?.message || err.message || "Registration failed";
 
       // Check for existing user error
@@ -130,6 +93,54 @@ export default function RegistrationScreen({ navigation, route }) {
       }
     }
 
+    setLoading(false);
+  };
+
+  const completeRegistration = async ({ force }) => {
+    let res;
+    if (loginMethod === "whatsapp") {
+      res = await verifyWhatsappOtp(phoneNumber, otp, { name, email, className }, { force });
+    } else {
+      res = await verifyEmailOtp(initialEmail || email, otp, { name, phoneNumber: phoneInput, className }, { force });
+    }
+
+    // ✅ Save tokens
+    await setTokens(res.accessToken, res.refreshToken, {
+      userId: res.user.id,
+      role: res.role,
+    });
+
+    // ✅ Save user info
+    await AsyncStorage.setItem("userEmail", res.user.email || "");
+    await AsyncStorage.setItem("userName", res.user.name || "");
+    await AsyncStorage.setItem("userClass", res.user.className || "");
+    await AsyncStorage.setItem("userPhone", res.user.phoneNumber || "");
+
+    // Navigate to MainApp immediately
+    navigation.reset({
+      index: 0,
+      routes: [{ name: "MainApp" }],
+    });
+
+    // Upload profile image if selected (after registration)
+    if (profileImage && res.user?.id) {
+      try {
+        await uploadProfileImage(res.user.id, profileImage);
+      } catch (imgErr) {
+        console.log('Profile image upload failed:', imgErr);
+        // Don't block navigation if image upload fails
+      }
+    }
+  };
+
+  const handleForceRegistration = async () => {
+    setConflict(null);
+    setLoading(true);
+    try {
+      await completeRegistration({ force: true });
+    } catch (err) {
+      setMessage(err.response?.data?.message || err.message || "Registration failed");
+    }
     setLoading(false);
   };
 
@@ -247,6 +258,13 @@ export default function RegistrationScreen({ navigation, route }) {
       </KeyboardAvoidingView>
 
       {/* Improvement Plan Popup Removed */}
+      <AlreadyLoggedInModal
+        visible={!!conflict}
+        label={conflict?.label}
+        since={conflict?.since}
+        onConfirm={handleForceRegistration}
+        onCancel={() => setConflict(null)}
+      />
     </SafeAreaView>
   );
 }

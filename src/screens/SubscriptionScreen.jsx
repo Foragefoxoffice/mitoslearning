@@ -297,10 +297,19 @@ const SubscriptionScreen = ({ navigation, route }) => {
         () => setShowMonthlyPopup(true)
     );
 
-    // ✅ Auto-select plan based on User Class
+    // ✅ Auto-select plan — 2027 by default, matching the app's current
+    // target cohort, regardless of user class. Falls back to the old
+    // class-based heuristic only if no 2027 plan exists in the data
+    // (e.g. it's been retired) rather than leaving nothing selected.
     useEffect(() => {
         const autoSelect = async () => {
             if (availablePlans.length > 0 && !selectedPlan && !route.params?.selectedPlan) {
+                const plan2027 = availablePlans.find((p) => p.title?.includes("2027"));
+                if (plan2027) {
+                    setSelectedPlan(plan2027);
+                    return;
+                }
+
                 try {
                     const cls = await AsyncStorage.getItem("userClass");
                     const sortedPlans = [...availablePlans].sort((a, b) => a.finalPrice - b.finalPrice);
@@ -432,6 +441,20 @@ const SubscriptionScreen = ({ navigation, route }) => {
         navigation.navigate('TestSeriesUpsell', { plan: effectiveMonthlyPlan });
     };
 
+    // ✅ Close/back button — this screen has headerShown: false (no
+    // navigator back button) and its only other exits (hardware back on
+    // Android, swipe-back on iOS) are intentionally intercepted below to
+    // show the monthly-plan exit popup first. This button triggers that
+    // exact same check rather than silently bypassing it, so a visible
+    // way to leave doesn't undercut the existing exit-intent logic.
+    const handleClose = () => {
+        if (effectiveMonthlyPlan && !isPremium) {
+            setShowMonthlyPopup(true);
+            return;
+        }
+        navigation.goBack();
+    };
+
     // ✅ Handle scroll to detect when header becomes sticky
     const handleScroll = (event) => {
         const scrollY = event.nativeEvent.contentOffset.y;
@@ -443,6 +466,18 @@ const SubscriptionScreen = ({ navigation, route }) => {
 
     return (
         <View style={{ flex: 1 }}>
+            {/* ✅ Close button — this screen has no navigator header, and
+                the hardware/swipe back paths below intentionally show the
+                monthly-plan popup first, so there's otherwise no visible
+                way to leave. Fixed above the scroll content, always tappable. */}
+            <TouchableOpacity
+                style={[styles.closeButton, { top: insets.top + 12 }]}
+                onPress={handleClose}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+                <Icon name="close" size={22} color="#fff" />
+            </TouchableOpacity>
+
             <ScrollView
                 ref={scrollViewRef}
                 style={styles.container}
@@ -891,6 +926,18 @@ export default SubscriptionScreen;
 ======================= */
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f8f9fa' },
+    closeButton: {
+        position: 'absolute',
+        right: 16,
+        zIndex: 300,
+        elevation: 300, // must clear stickyButtonContainer (100) and sheetOverlay (200)
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: 'rgba(0, 0, 0, 0.35)',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     banner: {
         paddingHorizontal: 24,
         paddingBottom: 30,

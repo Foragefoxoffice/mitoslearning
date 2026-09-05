@@ -11,7 +11,6 @@ import {
   ScrollView,
 } from "react-native";
 import Icon from "react-native-vector-icons/Ionicons";
-import LinearGradient from "react-native-linear-gradient";
 import { fetchResultByUser } from "../utils/api";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useNavigation } from "@react-navigation/native";
@@ -267,13 +266,13 @@ export default function ScorePredictorPopup({ visible, onClose, onScoresLoaded }
               },
             ]}
           >
-            {/* Header with Gradient */}
-            <LinearGradient
-              colors={["#8B5CF6", "#6D28D9"]}
-              style={styles.headerGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-            >
+            {/* Plain solid header, no LinearGradient — this app's
+                react-native-linear-gradient build doesn't reliably center
+                content inside a flexDirection:'row' gradient (same bug hit
+                in AlreadyLoggedInModal and AiChatScreen's header; the
+                column-layout "Predicted Score" gradient below is fine,
+                which fits — this is specifically a row-axis issue). */}
+            <View style={[styles.headerGradient, { backgroundColor: "#6D28D9" }]}>
               <Text style={styles.title}>🎯 NEET Score Predictor</Text>
               <TouchableOpacity
                 style={styles.closeBtn}
@@ -281,12 +280,23 @@ export default function ScorePredictorPopup({ visible, onClose, onScoresLoaded }
               >
                 <Icon name="close-circle" size={28} color="#fff" />
               </TouchableOpacity>
-            </LinearGradient>
+            </View>
 
+            {/* onStartShouldSetResponderCapture={() => true} removed — it
+                forces this ScrollView to capture React Native's GLOBAL
+                touch responder for every touch starting inside it. That
+                responder claim isn't scoped to this screen; if it isn't
+                released cleanly when this modal closes, later touches
+                elsewhere (e.g. back on Home) can get silently swallowed
+                while things outside the normal responder chain — the
+                native tab bar, the native header — keep working. Matches
+                the exact symptom reported: Home's content frozen after
+                using this popup, header/bottom nav unaffected. Standard
+                ScrollView + keyboardShouldPersistTaps already handles
+                nested-touchable scrolling without this override. */}
             <ScrollView
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
-              onStartShouldSetResponderCapture={() => true}
               contentContainerStyle={{
                 flexGrow: 1,
                 padding: 20,
@@ -302,13 +312,16 @@ export default function ScorePredictorPopup({ visible, onClose, onScoresLoaded }
                 </View>
               ) : (
                 <>
-                  {/* Total Score Card */}
-                  <LinearGradient
-                    colors={["#8B5CF6", "#6D28D9"]}
-                    style={styles.totalScoreCard}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                  >
+                  {/* Total Score Card — plain solid background, no
+                      LinearGradient. This one didn't size itself to fit
+                      all its children: the rank badge (the last child,
+                      containing a nested TouchableOpacity) was getting
+                      clipped/cut off at the card's bottom edge, only a
+                      sliver of it visible. Same underlying unreliability
+                      as the row-layout header bugs fixed elsewhere in this
+                      screen and AlreadyLoggedInModal/AiChatScreen — not
+                      worth trusting this library's sizing further here. */}
+                  <View style={[styles.totalScoreCard, { backgroundColor: "#7C3AED" }]}>
                     <Text style={styles.totalScoreLabel}>Predicted Score</Text>
                     <Text style={styles.totalScoreValue}>
                       {scores.total} <Text style={styles.totalScoreMax}>/ 720</Text>
@@ -319,7 +332,7 @@ export default function ScorePredictorPopup({ visible, onClose, onScoresLoaded }
                         <Text style={[styles.rankText, { textDecorationLine: 'underline' }]}>{getRankEstimate(scores.total)}</Text>
                       </TouchableOpacity>
                     </View>
-                  </LinearGradient>
+                  </View>
 
                   {/* Performance Tagline */}
                   <Text style={styles.performanceTagline}>

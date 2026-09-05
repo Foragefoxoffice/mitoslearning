@@ -28,6 +28,15 @@ export function goBack() {
 // dropdown (UserAnalytics, TestSeriesPackages, Leaderboard,
 // FavoriteQuestions, MyTests, ErrorBook, StudyHome, Notifications,
 // Subscription) is reachable with a flat navigate(screen).
+//
+// UserAnalytics ("Mark Booster") was briefly routed through here too
+// (mapped to the tab's "Analytics" screen, for the shared header/tab
+// bar), but jumping into that persisted tab instance programmatically
+// caused a real regression — Home became unresponsive after visiting
+// it this way, header/bottom nav still worked, root cause not narrowed
+// down before reverting (see App.jsx's UserAnalytics screen comment).
+// Reverted to the flat standalone route, which has its own header now
+// instead of reusing the tab's.
 const TAB_SCREENS = new Set(["Home", "PracticeHome", "TestHome"]);
 
 /**

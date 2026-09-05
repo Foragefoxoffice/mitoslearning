@@ -14,7 +14,6 @@ import {
   StyleSheet,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import LinearGradient from "react-native-linear-gradient";
 import ImageViewing from "react-native-image-viewing";
 import Icon from "react-native-vector-icons/Ionicons";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -265,10 +264,13 @@ export default function AiChatScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={["#7c3aed", "#4c1d95"]}
-        style={[styles.header, { paddingTop: 12 + insets.top }]}
-      >
+      {/* Plain solid header, no LinearGradient — same fix as
+          AlreadyLoggedInModal's button: this library was rendering the
+          gradient's own fill on top of its children instead of behind
+          them on this build, hiding the back button/title/subtitle
+          entirely (everything else on this screen — icons, custom fonts —
+          renders fine, so it's specific to this native gradient layer). */}
+      <View style={[styles.header, { backgroundColor: "#4c1d95", paddingTop: 12 + insets.top }]}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
           <Icon name="arrow-back" size={24} color="#fff" />
         </TouchableOpacity>
@@ -288,7 +290,7 @@ export default function AiChatScreen() {
             <Text style={styles.quotaBadgeSubtext}>{`/ ${quota.limit} today`}</Text>
           </View>
         )}
-      </LinearGradient>
+      </View>
 
       {question?.question && (
         <View style={styles.questionCard}>

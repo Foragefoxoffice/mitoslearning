@@ -1,5 +1,5 @@
 import React, { useEffect, useState, Component } from "react";
-import { ActivityIndicator, View, StatusBar, Text, TextInput, TouchableOpacity } from "react-native";
+import { ActivityIndicator, View, StatusBar, Text, TextInput, TouchableOpacity, Alert } from "react-native";
 
 // ─── Apply Poppins globally to all Text and TextInput ───────────────────────
 Text.defaultProps = Text.defaultProps || {};
@@ -73,6 +73,7 @@ import { navigationRef, navigateToDeepLink } from "./src/navigation/RootNavigati
 import RatingPopup from "./src/components/RatingPopup";
 import ForegroundNotificationBanner from "./src/components/ForegroundNotificationBanner";
 import { preloadCache } from "./src/utils/cachePreloader";
+import { setOnSessionRevoked } from "./src/utils/api";
 
 const Stack = createNativeStackNavigator();
 const MainStack = createNativeStackNavigator();
@@ -103,7 +104,27 @@ function MainAppStack() {
       <MainStack.Screen name="TestScreen" component={TestScreen} />
       <MainStack.Screen name="StudyMaterials" component={StudyMaterialsScreen} />
       <MainStack.Screen name="StudyHome" component={StudyHomeScreen} />
-      <MainStack.Screen name="UserAnalytics" component={UserAnalyticsScreen} />
+      {/* Reachable both as the Booster tab's own screen (inside
+          DashboardTabs, gets the shared AppHeader + bottom tab bar for
+          free) and pushed standalone here from screens outside the tabs
+          (Leaderboard, Test Results, Score Predictor, HomeScreen's card).
+          It briefly routed the latter through navigation.navigate(
+          "DashboardTabs", { screen: "Analytics" }) to reuse the tab's own
+          instance and pick up its header/tab bar automatically — that
+          caused a real regression (Home became unresponsive afterward,
+          header/bottom nav still worked — a stuck touch-responder/focus
+          interaction specific to jumping into the persisted tab instance
+          programmatically with detachInactiveScreens={false}, not
+          something narrowed down further before reverting). Back to a
+          plain pushed screen; just gets its own header instead of
+          reusing the tab's, so it has SOMETHING to navigate back with —
+          no bottom tab bar on this path, which is an accepted tradeoff
+          against the freeze. */}
+      <MainStack.Screen
+        name="UserAnalytics"
+        component={UserAnalyticsScreen}
+        options={{ header: ({ navigation }) => <AppHeader navigation={navigation} />, headerShown: true }}
+      />
       <MainStack.Screen name="UserSettings" component={UserSettingsScreen} />
       <MainStack.Screen name="Leaderboard" component={LeaderboardScreen} />
       <MainStack.Screen name="NewsList" component={NewsListScreen} />
@@ -255,6 +276,12 @@ function AppRoot() {
       }
     };
     checkAuthAndOnboarding();
+  }, []);
+
+  useEffect(() => {
+    setOnSessionRevoked((message) => {
+      Alert.alert("Logged Out", message || "You've been logged out because your account was used on another device.");
+    });
   }, []);
 
   useEffect(() => {

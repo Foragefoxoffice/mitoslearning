@@ -82,7 +82,7 @@ android {
         applicationId "com.mitoslearning"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 131
+        versionCode 134
         versionName "3.0"
         missingDimensionStrategy 'store', 'play'
         

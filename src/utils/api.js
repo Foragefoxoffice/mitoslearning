@@ -2,6 +2,8 @@
 import axios from "axios";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Buffer } from "buffer";
+import { Platform } from "react-native";
+import DeviceInfo from "react-native-device-info";
 import { navigationRef } from "../navigation/RootNavigation";
 import { API_BASE_URL } from "../config";
 import { getCache, setCache, isCacheValid, CACHE_CONFIG } from "./cache";
@@ -48,6 +50,60 @@ const storage = {
     } catch { }
   },
 };
+
+/** =======================
+ *  DEVICE IDENTITY
+ *  A stable per-install UUID + a lightweight platform label, both sent
+ *  with every login/OTP-verify call so the backend can tell "this is the
+ *  same device logging back in" from "a different device is trying to
+ *  log in" (single-device login — see docs/superpowers/specs/
+ *  2026-09-02-single-device-login-design.md).
+ *  ======================= */
+function generateUuidV4() {
+  // Non-cryptographic — this is a device LABEL for a UI message, not a
+  // security-relevant secret. The actual security-relevant sessionId is
+  // minted server-side (see backend/src/utils/session.js).
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+let cachedDeviceId = null;
+
+export async function getDeviceId() {
+  if (cachedDeviceId) return cachedDeviceId;
+
+  const existing = await storage.get("deviceId");
+  if (existing) {
+    cachedDeviceId = existing;
+    return existing;
+  }
+
+  const fresh = generateUuidV4();
+  await storage.set("deviceId", fresh);
+  cachedDeviceId = fresh;
+  return fresh;
+}
+
+export function getDeviceLabel() {
+  // Real brand/model (e.g. "samsung SM-S911B", "Apple iPhone15,2") so the
+  // "Already Logged In" modal shows something a user recognizes as their
+  // own phone, not "Android 34" (Platform.Version is just the SDK level,
+  // not the phone). Falls back to the old OS+version string if the native
+  // module isn't actually linked in a given build — this dependency was
+  // declared but unused before this feature, so its linking wasn't
+  // verified ahead of time.
+  try {
+    const brand = DeviceInfo.getBrand();
+    const model = DeviceInfo.getModel();
+    if (brand && model) return `${brand} ${model}`;
+  } catch (e) {
+    // fall through to the OS+version fallback below
+  }
+  return `${Platform.OS === "ios" ? "iOS" : "Android"} ${Platform.Version}`;
+}
 
 /** =======================
  *  PERSISTENT CACHE WITH ASYNCSTORAGE
@@ -167,19 +223,31 @@ export async function logout() {
  *  ======================= */
 let refreshing = null;
 
-async function callRefresh() {
+let onSessionRevoked = () => {};
+export function setOnSessionRevoked(callback) {
+  onSessionRevoked = callback || (() => {});
+}
+
+export async function callRefresh() {
   const rt = await storage.get("refreshToken");
   if (!rt) throw new Error("No refresh token");
 
-  const res = await axios.post(`${API.defaults.baseURL}${REFRESH_URL}`, {
-    refreshToken: rt,
-  });
-  const newAT = res?.data?.accessToken;
-  const newRT = res?.data?.refreshToken || rt;
-  if (!newAT) throw new Error("Refresh failed: no accessToken in response");
+  try {
+    const res = await axios.post(`${API.defaults.baseURL}${REFRESH_URL}`, {
+      refreshToken: rt,
+    });
+    const newAT = res?.data?.accessToken;
+    const newRT = res?.data?.refreshToken || rt;
+    if (!newAT) throw new Error("Refresh failed: no accessToken in response");
 
-  await setTokens(newAT, newRT);
-  return newAT;
+    await setTokens(newAT, newRT);
+    return newAT;
+  } catch (error) {
+    if (error?.response?.data?.code === "SESSION_REVOKED") {
+      onSessionRevoked(error.response.data.message);
+    }
+    throw error;
+  }
 }
 
 function refreshAccessToken() {
@@ -314,13 +382,16 @@ export const sendWhatsappOtp = async (phoneNumber) => {
   return data;
 };
 
-export const verifyWhatsappOtp = async (phoneNumber, otp, registrationFields = null) => {
+export const verifyWhatsappOtp = async (phoneNumber, otp, registrationFields = null, opts = {}) => {
   phoneNumber = normalizePhone(phoneNumber);
 
   const payload = {
     phoneNumber,
     otp,
     ...(registrationFields || {}), // { name, email, className } for new users
+    deviceId: await getDeviceId(),
+    deviceLabel: getDeviceLabel(),
+    force: !!opts.force,
   };
 
   const { data } = await API.post("/auth/whatsapp/verify-otp", payload);
@@ -343,11 +414,14 @@ export const sendEmailOtp = async (email) => {
   return data;
 };
 
-export const verifyEmailOtp = async (email, otp, registrationFields = null) => {
+export const verifyEmailOtp = async (email, otp, registrationFields = null, opts = {}) => {
   const payload = {
     email,
     otp,
     ...(registrationFields || {}), // { name, phoneNumber, className }
+    deviceId: await getDeviceId(),
+    deviceLabel: getDeviceLabel(),
+    force: !!opts.force,
   };
 
   const { data } = await API.post("/auth/email/verify-otp", payload);
@@ -549,6 +623,27 @@ export const fetchDictionaryTermExplanation = (term) =>
     async () => (await API.get(`/ai/dictionary/term/${encodeURIComponent(term)}`)).data,
     CACHE_CONFIG.DICTIONARY_EXPLANATION
   );
+
+/** =======================
+ *  REGIONAL LANGUAGE TRANSLATION (read-only, pre-generated)
+ *  Same "never triggers AI generation" contract as AI Dictionary above —
+ *  if a question hasn't been translated yet, the API returns
+ *  { translation: null } rather than erroring, and the caller falls back
+ *  to the English content it already has.
+ *  ======================= */
+export const fetchQuestionTranslation = (questionId, sourceType, lang = "hi") => {
+  const isTestSeries = sourceType === "test-series";
+  return fetchWithCache(
+    `translation_${lang}_${isTestSeries ? "ts" : "mock"}_${questionId}`,
+    async () =>
+      (
+        await API.get(`/ai/translation/for-question/${questionId}`, {
+          params: { lang, source: isTestSeries ? "test_series" : "practice" },
+        })
+      ).data,
+    CACHE_CONFIG.QUESTION_TRANSLATION
+  );
+};
 
 // AI Chat — live, per-question conversation. No client-side caching (unlike
 // Dictionary's static content, chat is inherently live).
