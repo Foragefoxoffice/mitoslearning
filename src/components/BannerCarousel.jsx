@@ -15,6 +15,7 @@ import { useNavigation } from "@react-navigation/native";
 import { fetchBanners } from "../utils/api";
 import { useSubscription } from "../contexts/SubscriptionContext";
 import { IMAGE_BASE_URL } from '../config';
+import { bannerMatchesPlatform } from '../utils/bannerPlatform';
 
 const { width } = Dimensions.get("window");
 
@@ -35,7 +36,7 @@ export default function BannerCarousel({ section = 'HOME' }) {
         if (Array.isArray(data)) {
           const active = data.filter((b) => {
             if (!b.isActive) return false;
-            if (b.platform !== 'MOBILE_APP') return false;
+            if (!bannerMatchesPlatform(b)) return false;
 
             let targets;
             try {

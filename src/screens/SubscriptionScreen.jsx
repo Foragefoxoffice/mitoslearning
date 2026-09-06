@@ -24,6 +24,7 @@ import Fontisto from 'react-native-vector-icons/Fontisto';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { usePayment } from '../contexts/PaymentContext';
 import { startFreeTrial, fetchSubscriptionFeatures, fetchUpsellBanners } from '../utils/api';
+import { bannerMatchesPlatform } from '../utils/bannerPlatform';
 import { IMAGE_BASE_URL } from '../config';
 
 const SWIDTH = Dimensions.get('window').width;
@@ -368,7 +369,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
             : 'REGISTERED';
         if (!segment) return;
         fetchUpsellBanners(segment)
-            .then(data => setSegmentBanners(Array.isArray(data) ? data.filter(b => b.isActive) : []))
+            .then(data => setSegmentBanners(Array.isArray(data) ? data.filter(b => b.isActive && bannerMatchesPlatform(b)) : []))
             .catch(() => {});
     }, [subscriptionStatus, isTrialRunning, isTrialExpired, isPremium]);
 

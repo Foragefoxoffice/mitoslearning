@@ -13,6 +13,7 @@ import { useSubscription } from '../contexts/SubscriptionContext';
 import { fetchTestSeriesPackages, fetchBundlePrice, createCombinedOrder, verifyCombinedPayment, validateCoupon, fetchUpsellBanners } from '../utils/api';
 import { IMAGE_BASE_URL } from '../config';
 import { shouldUseAppleIAP } from '../utils/purchaseRouting';
+import { bannerMatchesPlatform } from '../utils/bannerPlatform';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const UPSELL_BANNER_WIDTH = SCREEN_WIDTH - 32;
@@ -130,7 +131,7 @@ export default function TestSeriesUpsellScreen({ navigation, route }) {
   useEffect(() => {
     if (!userSegment || userSegment === 'loading') return;
     fetchUpsellBanners(userSegment)
-      .then(data => setUpsellBanners(Array.isArray(data) ? data.filter(b => b.isActive) : []))
+      .then(data => setUpsellBanners(Array.isArray(data) ? data.filter(b => b.isActive && bannerMatchesPlatform(b)) : []))
       .catch(() => {});
   }, [userSegment]);
 
