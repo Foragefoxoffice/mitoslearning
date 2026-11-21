@@ -33,6 +33,7 @@ import {
   checkFavoriteStatus,
   addFavoriteQuestion,
   removeFavoriteQuestion,
+  completeTopicPractice,
 } from "../utils/api";
 import { usePractice } from "../contexts/PracticeContext";
 import RunningLoader from "../components/RunningLoader";
@@ -46,6 +47,7 @@ import { useSubscription } from "../contexts/SubscriptionContext";
 
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { IMAGE_BASE_URL } from "../config";
+import { SIMILAR_QUESTION_PROMPT } from "./AiChatScreen";
 
 const RESUME_KEY = "practice_session_resume";
 
@@ -62,6 +64,7 @@ export default function PracticeScreen() {
   const handleGoBack = async (fromFinish = false) => {
     if (fromFinish) {
       await AsyncStorage.removeItem(RESUME_KEY);
+      reportTopicCompletion();
     }
     try {
       const ratingShown = await AsyncStorage.getItem('ratingPopupShown');
@@ -111,10 +114,12 @@ export default function PracticeScreen() {
   const [questions, setQuestions] = useState(resumeData?.questions ?? []);
   const [filteredQuestions, setFilteredQuestions] = useState(resumeData?.questions ?? []);
   const [currentIndex, setCurrentIndex] = useState(resumeData?.currentIndex ?? 0);
-  const { terms: aiTerms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } =
-    useAiDictionaryTerms(filteredQuestions[currentIndex]?.id);
   const { language, setLanguage, translation, loading: translationLoading } =
-    useQuestionTranslation(filteredQuestions[currentIndex]?.id);
+    useQuestionTranslation(filteredQuestions[currentIndex]?.id, undefined, filteredQuestions.map((q) => q.id));
+  // Hindi keywords only when the Hindi text is actually on screen — with no
+  // translation the question falls back to English, so its keywords must too.
+  const { terms: aiTerms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } =
+    useAiDictionaryTerms(filteredQuestions[currentIndex]?.id, undefined, language === "hi" && translation ? "hi" : "en");
   const { isPremium } = useSubscription();
   const [showTermPremiumModal, setShowTermPremiumModal] = useState(false);
   // Highlighting itself stays visible to everyone (aiTerms is fetched
@@ -147,6 +152,32 @@ export default function PracticeScreen() {
     "Incorrect Answer Key",
     "Wrong Solution",
   ];
+
+  /* --------------------------- TOPIC COMPLETION --------------------------- */
+  // Finishing a topic-practice session (reached the last question) tells the
+  // backend which questions it covered; the backend marks a topic completed
+  // only if that was (nearly) all of it — i.e. the "Full" set — so 10/20-
+  // question sessions never count. Fire-and-forget: never blocks leaving.
+  function reportTopicCompletion() {
+    const data = resumeData?.practiceData ?? practiceData;
+    const isTopicPractice =
+      (data?.topicIds === "all" || (Array.isArray(data?.topicIds) && data.topicIds.length > 0)) &&
+      !(Array.isArray(data?.selectedQuestionTypes) && data.selectedQuestionTypes.length > 0) &&
+      data?.from !== "analytics";
+    if (!isTopicPractice || !filteredQuestions.length) return;
+    // Full Chapter: the topics are whichever ones its questions came from
+    const topicIds = data.topicIds === "all"
+      ? [...new Set(filteredQuestions.map((q) => q.topicId).filter(Boolean))]
+      : data.topicIds;
+    if (!topicIds.length) return;
+    const correct = filteredQuestions.filter((q) => userAnswers[q.id] && userAnswers[q.id] === q.correctOption).length;
+    completeTopicPractice({
+      topicIds,
+      questionIds: filteredQuestions.map((q) => q.id),
+      answered: Object.keys(userAnswers).length,
+      correct,
+    }).catch((err) => console.log("Topic completion not saved:", err?.message));
+  }
 
   /* --------------------------- USER ID --------------------------- */
   useEffect(() => {
@@ -241,6 +272,7 @@ export default function PracticeScreen() {
 
         const formatted = (data || []).map((q) => ({
           id: q.id,
+          topicId: q.topicId, // for topic completion on Full Chapter ("all") practice
           question: q.question,
           options: [q.optionA, q.optionB, q.optionC, q.optionD].filter(Boolean),
           correctOption: q.correctOption,
@@ -393,6 +425,18 @@ export default function PracticeScreen() {
   const displayOptions = current?.options?.map((opt, idx) => (showTranslated ? (translatedOptions[idx] ?? opt) : opt));
   const displayHint = showTranslated ? (translation.hint ?? current?.hint) : current?.hint;
 
+  // push, not navigate — see TestQuestion.jsx's handleAskAi for why:
+  // navigate() reuses an already-mounted "AiChat" instance and merges params
+  // instead of resetting them, which can leave the chat wired to a stale
+  // question. push always mounts fresh. initialPrompt is auto-sent there.
+  const openAiChat = (initialPrompt) =>
+    navigation.push("AiChat", {
+      questionId: current?.id,
+      question: current,
+      hasAnswered: !!userAnswers[current?.id],
+      initialPrompt,
+    });
+
   /* --------------------------- MAIN UI --------------------------- */
   return (
     <View style={styles.container}>
@@ -423,17 +467,7 @@ export default function PracticeScreen() {
             </TouchableOpacity>
           )}
           <TouchableOpacity
-            onPress={() =>
-              // push, not navigate — see TestQuestion.jsx's handleAskAi for
-              // why: navigate() reuses an already-mounted "AiChat" instance
-              // and merges params instead of resetting them, which can leave
-              // the chat wired to a stale question. push always mounts fresh.
-              navigation.push("AiChat", {
-                questionId: current?.id,
-                question: current,
-                hasAnswered: !!userAnswers[current?.id],
-              })
-            }
+            onPress={() => openAiChat()}
             style={styles.iconBtn}
           >
             <Icon name="sparkles-outline" size={22} color="#fff" />
@@ -632,6 +666,24 @@ export default function PracticeScreen() {
             )}
 
           </View>
+        )}
+
+        {userSelected && (
+          <TouchableOpacity
+            style={styles.similarBtn}
+            onPress={() => openAiChat(SIMILAR_QUESTION_PROMPT)}
+            activeOpacity={0.8}
+            accessibilityLabel="Give me a similar question"
+          >
+            <View style={styles.similarIcon}>
+              <Icon name="sparkles" size={18} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.similarTitle}>Give me a similar question</Text>
+              <Text style={styles.similarSub}>Practice this concept with Mitos AI</Text>
+            </View>
+            <Icon name="chevron-forward" size={20} color="#693f86" />
+          </TouchableOpacity>
         )}
       </ScrollView>
 
@@ -841,7 +893,7 @@ const mjOptions = {
       ["\\(", "\\)"],
       ["$", "$"],
     ],
-    displayMath: [["$$", "$$"]],
+    displayMath: [["$$", "$$"], ["\\[", "\\]"]],
     processEscapes: true,
   },
 };
@@ -904,6 +956,17 @@ const styles = StyleSheet.create({
   hintBox: { padding: 12, borderRadius: 10, marginTop: 10, borderLeftWidth: 4 },
   hintTitle: { fontFamily: 'Poppins-Bold', fontSize: 16, marginBottom: 8 },
   hintText: { fontSize: 14, color: "#0c4a6e", margin: 0, padding: 0 },
+  similarBtn: {
+    flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12,
+    backgroundColor: "#F3E8FF", borderWidth: 1, borderColor: "#E9D5FF",
+    borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14,
+  },
+  similarIcon: {
+    width: 36, height: 36, borderRadius: 18, backgroundColor: "#693f86",
+    alignItems: "center", justifyContent: "center",
+  },
+  similarTitle: { fontFamily: "Poppins-SemiBold", fontSize: 14, color: "#35095e" },
+  similarSub: { fontSize: 12, color: "#6B7280", marginTop: 1 },
   navBarContainer: {
     backgroundColor: "#fff" // White background for bottom spacing area
   },

@@ -28,6 +28,7 @@ import TestResults from '../components/fulltest/TestResults';
 import ReportModal from '../components/fulltest/ReportModal';
 import TermExplanationModal from '../components/Practice/TermExplanationModal';
 import { useAiDictionaryTerms } from '../components/Practice/useAiDictionaryTerms';
+import { useQuestionTranslation } from '../components/Practice/useQuestionTranslation';
 import PremiumModal from '../components/PremiumModal';
 import { useSubscription } from '../contexts/SubscriptionContext';
 
@@ -341,8 +342,11 @@ export default function TestScreen() {
 
   const current = filteredQuestions[currentIndex];
 
+  const { language, setLanguage, translation, loading: translationLoading } =
+    useQuestionTranslation(current?.id, undefined, questions.map((q) => q.id));
+  // Hindi keywords only while the Hindi text is actually shown (as Practice).
   const { terms: aiTerms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } =
-    useAiDictionaryTerms(current?.id);
+    useAiDictionaryTerms(current?.id, undefined, language === "hi" && translation ? "hi" : "en");
   const { isPremium } = useSubscription();
   const [showTermPremiumModal, setShowTermPremiumModal] = useState(false);
   const handleTermPress = (term) => {
@@ -1004,6 +1008,10 @@ export default function TestScreen() {
           onReport={() => current && openReportForQuestion(current.id)}
           terms={aiTerms}
           onTermPress={handleTermPress}
+          language={language}
+          onToggleLanguage={() => setLanguage((l) => (l === "en" ? "hi" : "en"))}
+          translation={translation}
+          translationLoading={translationLoading}
         />
       </ScrollView>
 

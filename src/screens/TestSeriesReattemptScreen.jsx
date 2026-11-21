@@ -11,6 +11,7 @@ import TestQuestion from '../components/fulltest/TestQuestion';
 import { updateReattemptAnswers } from '../utils/api';
 import TermExplanationModal from '../components/Practice/TermExplanationModal';
 import { useAiDictionaryTerms } from '../components/Practice/useAiDictionaryTerms';
+import { useQuestionTranslation } from '../components/Practice/useQuestionTranslation';
 import PremiumModal from '../components/PremiumModal';
 import { useSubscription } from '../contexts/SubscriptionContext';
 
@@ -32,8 +33,11 @@ export default function TestSeriesReattemptScreen() {
   const answered = Object.keys(userAnswers).length;
   const currentQ = wrongQuestions[currentIndex];
 
+  const { language, setLanguage, translation, loading: translationLoading } =
+    useQuestionTranslation(currentQ?.id, "test-series", wrongQuestions.map((q) => q.id));
+  // Hindi keywords only while the Hindi text is actually shown (as Practice).
   const { terms: aiTerms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } =
-    useAiDictionaryTerms(currentQ?.id, "test-series");
+    useAiDictionaryTerms(currentQ?.id, "test-series", language === "hi" && translation ? "hi" : "en");
   const { isPremium } = useSubscription();
   const [showTermPremiumModal, setShowTermPremiumModal] = useState(false);
   const handleTermPress = (term) => {
@@ -235,6 +239,10 @@ export default function TestSeriesReattemptScreen() {
           viewAnswersMode={false}
           terms={aiTerms}
           onTermPress={handleTermPress}
+          language={language}
+          onToggleLanguage={() => setLanguage((l) => (l === "en" ? "hi" : "en"))}
+          translation={translation}
+          translationLoading={translationLoading}
         />
       </ScrollView>
 

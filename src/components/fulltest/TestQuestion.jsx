@@ -5,6 +5,8 @@ import {
   TouchableOpacity,
   Image,
   StyleSheet,
+  Platform,
+  ActivityIndicator,
 } from "react-native";
 import ImageViewing from "react-native-image-viewing";
 import Icon from "react-native-vector-icons/Ionicons";
@@ -13,6 +15,7 @@ import { IMAGE_BASE_URL } from "../../config";
 import HighlightedMathText from "../Practice/HighlightedMathText";
 import PremiumModal from "../PremiumModal";
 import { useSubscription } from "../../contexts/SubscriptionContext";
+import { SIMILAR_QUESTION_PROMPT } from "../../screens/AiChatScreen";
 
 export default memo(function TestQuestion({
   question,
@@ -26,6 +29,13 @@ export default memo(function TestQuestion({
   onReport = null,
   terms = [],
   onTermPress = null,
+  // Hindi translation — the screen owns the state (useQuestionTranslation) so
+  // the chosen language carries across questions. Toggle shows only when
+  // onToggleLanguage is passed.
+  language = "en",
+  onToggleLanguage = null,
+  translation = null,
+  translationLoading = false,
 }) {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [hintImageViewerVisible, setHintImageViewerVisible] = useState(false);
@@ -38,7 +48,8 @@ export default memo(function TestQuestion({
 
   if (!question) return null;
 
-  const handleAskAi = () => {
+  // initialPrompt (optional) is auto-sent once the chat opens.
+  const handleAskAi = (initialPrompt) => {
     if (!isPremium) {
       setShowAiPremiumModal(true);
       return;
@@ -53,10 +64,22 @@ export default memo(function TestQuestion({
       questionId: question.id,
       question,
       hasAnswered: viewAnswersMode || userSelected !== undefined,
+      initialPrompt: typeof initialPrompt === "string" ? initialPrompt : undefined,
     });
   };
 
   const labels = ["A", "B", "C", "D"];
+
+  // Field-by-field fallback to English (same as PracticeScreen): a
+  // translation row can exist but miss one field. `translation` is only
+  // non-null when Hindi is on and this question has a completed row.
+  const showTranslated = language === "hi" && !!translation;
+  const translatedOptions = showTranslated
+    ? [translation.optionA, translation.optionB, translation.optionC, translation.optionD]
+    : [];
+  const displayQuestion = showTranslated ? (translation.question ?? question.question) : question.question;
+  const displayOptions = question.options.map((opt, idx) => (showTranslated ? (translatedOptions[idx] ?? opt) : opt));
+  const displayHint = showTranslated ? (translation.hint ?? question.hint) : question.hint;
 
   return (
     <View style={styles.wrapper}>
@@ -67,6 +90,14 @@ export default memo(function TestQuestion({
         </Text>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          {/* Hidden on iOS, same as Practice — not shipped there yet. */}
+          {onToggleLanguage && Platform.OS !== "ios" && (
+            <TouchableOpacity onPress={onToggleLanguage} activeOpacity={0.7} style={styles.langToggle}>
+              <Text style={styles.langToggleText}>{language === "hi" ? "हिं" : "EN"}</Text>
+              {translationLoading && <ActivityIndicator size="small" color="#693f86" style={{ marginLeft: 4 }} />}
+            </TouchableOpacity>
+          )}
+
           {viewAnswersMode && (
             <TouchableOpacity onPress={handleAskAi} activeOpacity={0.7}>
               <Icon name="sparkles-outline" size={22} color="#693f86" />
@@ -93,8 +124,8 @@ export default memo(function TestQuestion({
       {/* Question */}
       <View style={styles.questionCard}>
         <HighlightedMathText
-          key={question.id}
-          html={cleanHTML(question.question, "#0f172a")}
+          key={`${question.id}_${language}_${showTranslated}`}
+          html={cleanHTML(displayQuestion, "#0f172a")}
           // Keywords stay hidden during the live test entirely (even after
           // picking an option) — only shown once the student is reviewing
           // answers, when the test is already over.
@@ -130,7 +161,7 @@ export default memo(function TestQuestion({
 
       {/* Options */}
       <View style={styles.optionsWrapper}>
-        {question.options.map((opt, idx) => {
+        {displayOptions.map((opt, idx) => {
           const label = labels[idx];
           const selected = userAnswers[question.id] === label;
 
@@ -191,7 +222,7 @@ export default memo(function TestQuestion({
 
               {/* Option text */}
               <HighlightedMathText
-                key={"opt" + question.id + "_" + idx}
+                key={"opt" + question.id + "_" + idx + "_" + language + "_" + showTranslated}
                 html={cleanHTML(opt, "#0f172a")}
                 terms={viewAnswersMode ? terms : []}
                 onTermPress={onTermPress}
@@ -233,9 +264,10 @@ export default memo(function TestQuestion({
             </>
           )}
 
-          {question.hint && (
+          {displayHint && (
             <HighlightedMathText
-              html={cleanHTML(question.hint, "#0c4a6e")}
+              key={`hint_${question.id}_${language}_${showTranslated}`}
+              html={cleanHTML(displayHint, "#0c4a6e")}
               terms={terms}
               onTermPress={onTermPress}
               style={styles.hintText}
@@ -243,6 +275,24 @@ export default memo(function TestQuestion({
           )}
         </View>
       ) : null}
+
+      {viewAnswersMode && (
+        <TouchableOpacity
+          style={[styles.similarBtn, !(question.hint || question.hintImage) && { marginTop: 10 }]}
+          onPress={() => handleAskAi(SIMILAR_QUESTION_PROMPT)}
+          activeOpacity={0.8}
+          accessibilityLabel="Give me a similar question"
+        >
+          <View style={styles.similarIcon}>
+            <Icon name="sparkles" size={18} color="#fff" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.similarTitle}>Give me a similar question</Text>
+            <Text style={styles.similarSub}>Practice this concept with Mitos AI</Text>
+          </View>
+          <Icon name={isPremium ? "chevron-forward" : "lock-closed"} size={isPremium ? 20 : 16} color="#693f86" />
+        </TouchableOpacity>
+      )}
 
       <PremiumModal visible={showAiPremiumModal} onClose={() => setShowAiPremiumModal(false)} />
 
@@ -356,6 +406,24 @@ const styles = StyleSheet.create({
     color: "#0f172a",
     backgroundColor: "transparent",
   },
+  langToggle: {
+    flexDirection: "row", alignItems: "center",
+    paddingVertical: 4, paddingHorizontal: 10, borderRadius: 14,
+    borderWidth: 1, borderColor: "#693f86",
+  },
+  langToggleText: { fontFamily: "Poppins-Bold", fontSize: 12, color: "#693f86" },
+  // Same card as PracticeScreen's "Give me a similar question"
+  similarBtn: {
+    flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 20,
+    backgroundColor: "#F3E8FF", borderWidth: 1, borderColor: "#E9D5FF",
+    borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14,
+  },
+  similarIcon: {
+    width: 36, height: 36, borderRadius: 18, backgroundColor: "#693f86",
+    alignItems: "center", justifyContent: "center",
+  },
+  similarTitle: { fontFamily: "Poppins-SemiBold", fontSize: 14, color: "#35095e" },
+  similarSub: { fontSize: 12, color: "#6B7280", marginTop: 1 },
   hintBox: {
     backgroundColor: "#E0F2FE",
     padding: 12,

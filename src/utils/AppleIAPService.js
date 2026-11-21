@@ -21,13 +21,23 @@ let purchaseUpdateSubscription = null;
 let purchaseErrorSubscription = null;
 let pendingPurchase = null; // { productId, resolve, reject }
 
+// productId -> StoreKit product. The App Store charges the price set in
+// App Store Connect, not our DB price, so plan cards on iOS show these
+// (see getProductPrices / SubscriptionContext.fetchPlans).
+let productsById = {};
+let resolveProductsReady;
+const productsReady = new Promise((resolve) => { resolveProductsReady = resolve; });
+
 async function initialize() {
-  await initConnection();
   try {
+    await initConnection();
     const products = await getProducts({ skus: IOS_PRODUCT_IDS });
-    console.log('AppleIAPService: loaded products', products.map((p) => p.productId));
+    productsById = Object.fromEntries(products.map((p) => [p.productId, p]));
+    console.log('AppleIAPService: loaded products', products.map((p) => `${p.productId}=${p.localizedPrice}`));
   } catch (e) {
     console.error('AppleIAPService: failed to preload products', e);
+  } finally {
+    resolveProductsReady();
   }
 
   purchaseUpdateSubscription = purchaseUpdatedListener((purchase) => {
@@ -78,6 +88,18 @@ function finish(purchaseObj) {
   return finishTransaction({ purchase: purchaseObj, isConsumable: false });
 }
 
+// { [productId]: { localizedPrice: "₹499.00", price: 499 } } — empty if
+// StoreKit couldn't be reached; callers then keep the DB price.
+async function getProductPrices(timeoutMs = 8000) {
+  await Promise.race([productsReady, new Promise((r) => setTimeout(r, timeoutMs))]);
+  return Object.fromEntries(
+    Object.values(productsById).map((p) => [
+      p.productId,
+      { localizedPrice: p.localizedPrice, price: Number(p.price) },
+    ])
+  );
+}
+
 function restorePurchases() {
   return getAvailablePurchases();
 }
@@ -88,4 +110,5 @@ export default {
   purchase,
   finish,
   restorePurchases,
+  getProductPrices,
 };

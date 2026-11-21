@@ -601,16 +601,21 @@ export const removeFavoriteTsQuestion = async (userId, questionId) =>
 // instead of the real ones. Was unconditionally hitting the practice-only
 // endpoint regardless of source until 2026-08-28, which is exactly why
 // Test Series questions never showed any AI keywords at all.
-export const fetchDictionaryTermsForQuestion = (questionId, sourceType) => {
+// lang "hi" (2026-10-13): each term also carries `match` — the exact text
+// the HINDI question uses for it — and keywords absent from the Hindi text
+// are left out. English keeps its original cache key and response shape.
+export const fetchDictionaryTermsForQuestion = (questionId, sourceType, lang = "en") => {
   const isTestSeries = sourceType === "test-series";
+  const isEnglish = !lang || lang === "en";
   return fetchWithCache(
-    `dictionary_terms_q_${isTestSeries ? "ts" : "mock"}_${questionId}`,
+    `dictionary_terms_q_${isTestSeries ? "ts" : "mock"}_${questionId}${isEnglish ? "" : `_${lang}`}`,
     async () =>
       (
         await API.get(
           isTestSeries
             ? `/ai/test-series-dictionary/for-question/${questionId}`
-            : `/ai/dictionary/for-question/${questionId}`
+            : `/ai/dictionary/for-question/${questionId}`,
+          isEnglish ? undefined : { params: { lang } }
         )
       ).data,
     CACHE_CONFIG.DICTIONARY_TERMS
@@ -621,6 +626,17 @@ export const fetchDictionaryTermExplanation = (term) =>
   fetchWithCache(
     `dictionary_term_${term.toLowerCase()}`,
     async () => (await API.get(`/ai/dictionary/term/${encodeURIComponent(term)}`)).data,
+    CACHE_CONFIG.DICTIONARY_EXPLANATION
+  );
+
+// Exact entry by dictionary id (what a keyword tap carries since
+// 2026-10-13), in `lang` when a translation exists — the response's
+// `language` says which one actually came back, and `englishTerm` is the
+// original keyword.
+export const fetchDictionaryTermExplanationById = (id, lang = "en") =>
+  fetchWithCache(
+    `dictionary_term_id_${id}_${lang || "en"}`,
+    async () => (await API.get(`/ai/dictionary/term-id/${id}`, lang && lang !== "en" ? { params: { lang } } : undefined)).data,
     CACHE_CONFIG.DICTIONARY_EXPLANATION
   );
 
@@ -643,6 +659,20 @@ export const fetchQuestionTranslation = (questionId, sourceType, lang = "hi") =>
       ).data,
     CACHE_CONFIG.QUESTION_TRANSLATION
   );
+};
+
+// Batch: a whole test's translations in one call (max 300 ids/request),
+// -> { [questionId]: translation }. Not cached here — useQuestionTranslation
+// keeps the result for the screen's lifetime.
+export const fetchQuestionTranslations = async (questionIds, sourceType, lang = "hi") => {
+  const { data } = await API.get(`/ai/translation/for-questions`, {
+    params: {
+      ids: questionIds.join(","),
+      lang,
+      source: sourceType === "test-series" ? "test_series" : "practice",
+    },
+  });
+  return data?.translations || {};
 };
 
 // AI Chat — live, per-question conversation. No client-side caching (unlike
@@ -719,6 +749,26 @@ export const fetchTopicPdfs = async (topicId) => {
 };
 
 /** =======================
+ *  TOPIC EXPLANATION VIDEOS (YouTube, one per topic)
+ *  Not cached — admins add/replace videos and they should show up immediately.
+ *  ======================= */
+export const fetchChapterTopicVideos = async (chapterId) => {
+  const { data } = await API.get(`/topic-videos/chapter/${chapterId}`);
+  return Array.isArray(data) ? data : [];
+};
+
+/** Practice topic completion (✅ per user + all-users "N students completed") */
+export const completeTopicPractice = async (payload) => {
+  const { data } = await API.post('/topic-progress/complete', payload);
+  return data; // { completedTopicIds }
+};
+
+export const fetchChapterTopicProgress = async (chapterId) => {
+  const { data } = await API.get(`/topic-progress/chapter/${chapterId}`);
+  return { completedTopicIds: data?.completedTopicIds || [], counts: data?.counts || {} };
+};
+
+/** =======================
  *  FREE MATERIALS
  *  ======================= */
 
@@ -752,7 +802,8 @@ export const fetchFreeMaterialsByChapter = async (chapterId) => {
 // Save FCM token from app
 export const saveFcmToken = async (fcmToken) => {
   try {
-    const { data } = await API.post("/users/save-fcm-token", { fcmToken });
+    // platform lets admin target Android-only / iOS-only pushes.
+    const { data } = await API.post("/users/save-fcm-token", { fcmToken, platform: Platform.OS });
     return data;
   } catch (error) {
     console.error("Error saving FCM token:", error);
@@ -848,11 +899,13 @@ export const verifyGoogleOneTimePurchase = async ({
 export const verifyAppleSubscription = async ({
   receiptData,
   productId,
+  transactionId,
 }) => {
   try {
     const { data } = await API.post("/subscription/apple/verify", {
       receiptData,
       productId,
+      transactionId,
     });
     return data;
   } catch (error) {

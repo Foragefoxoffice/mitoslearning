@@ -3,11 +3,17 @@ import { View, Text, TouchableOpacity, ScrollView, Modal, ActivityIndicator, Sty
 import Icon from "react-native-vector-icons/Ionicons";
 import HighlightedMathText from "./HighlightedMathText";
 
-const LEVELS = [
-  { key: "simpleExplanation", label: "Simple" },
-  { key: "eli5", label: "ELI5" },
-  { key: "detailedExplanation", label: "Detailed" },
-];
+// UI labels per explanation language — the API's `language` field says
+// which language the content actually came back in (Hindi requests fall
+// back to English for keywords not translated yet), so labels always match
+// the text under them.
+const LABELS = {
+  en: { simpleExplanation: "Simple", eli5: "ELI5", detailedExplanation: "Detailed", eli5Note: "ELI5 = Explain Like I'm 5", mnemonic: "Mnemonic", realLifeExample: "Real-life Example", notFound: "Explanation not available." },
+  hi: { simpleExplanation: "सरल", eli5: "आसान भाषा", detailedExplanation: "विस्तार से", eli5Note: "बिल्कुल आसान शब्दों में", mnemonic: "याद रखने की ट्रिक", realLifeExample: "दैनिक जीवन में उदाहरण", notFound: "व्याख्या उपलब्ध नहीं है।" },
+};
+const labelsFor = (explanation) => LABELS[explanation?.language] || LABELS.en;
+
+const LEVELS = ["simpleExplanation", "eli5", "detailedExplanation"];
 
 // Generated explanations often contain real LaTeX math (e.g. "$V = W/q$")
 // — rendering them as plain <Text> would show that raw syntax to the
@@ -16,12 +22,13 @@ const LEVELS = [
 // (terms omitted — no highlighting inside an already-open explanation).
 const buildExplanationHtml = (explanation, level) => {
   if (!explanation) return "";
+  const labels = labelsFor(explanation);
 
   const parts = [];
 
   if (level === "eli5") {
     parts.push(
-      `<p style="color:#94a3b8;font-size:11px;font-style:italic;margin:0 0 8px;">ELI5 = Explain Like I'm 5</p>`
+      `<p style="color:#94a3b8;font-size:11px;font-style:italic;margin:0 0 8px;">${labels.eli5Note}</p>`
     );
   }
 
@@ -35,7 +42,7 @@ const buildExplanationHtml = (explanation, level) => {
   if (explanation.mnemonic) {
     parts.push(
       `<div style="background:#f8fafc;border-radius:10px;padding:10px;margin-bottom:10px;">` +
-        `<p style="color:#693f86;font-weight:700;font-size:12px;margin:0 0 4px;">🧠 Mnemonic</p>` +
+        `<p style="color:#693f86;font-weight:700;font-size:12px;margin:0 0 4px;">🧠 ${labels.mnemonic}</p>` +
         `<p style="color:#334155;font-size:13px;line-height:19px;margin:0;">${explanation.mnemonic}</p>` +
         `</div>`
     );
@@ -44,7 +51,7 @@ const buildExplanationHtml = (explanation, level) => {
   if (explanation.realLifeExample) {
     parts.push(
       `<div style="background:#f8fafc;border-radius:10px;padding:10px;">` +
-        `<p style="color:#693f86;font-weight:700;font-size:12px;margin:0 0 4px;">🌍 Real-life Example</p>` +
+        `<p style="color:#693f86;font-weight:700;font-size:12px;margin:0 0 4px;">🌍 ${labels.realLifeExample}</p>` +
         `<p style="color:#334155;font-size:13px;line-height:19px;margin:0;">${explanation.realLifeExample}</p>` +
         `</div>`
     );
@@ -74,18 +81,18 @@ const TermExplanationModal = ({ visible, term, explanation, loading, onClose }) 
           {loading ? (
             <ActivityIndicator color="#693f86" style={{ marginVertical: 30 }} />
           ) : !explanation ? (
-            <Text style={styles.notFound}>Explanation not available.</Text>
+            <Text style={styles.notFound}>{LABELS.en.notFound}</Text>
           ) : (
             <ScrollView style={{ maxHeight: 420 }}>
               <View style={styles.levelRow}>
-                {LEVELS.map((l) => (
+                {LEVELS.map((key) => (
                   <TouchableOpacity
-                    key={l.key}
-                    onPress={() => setLevel(l.key)}
-                    style={[styles.levelBtn, level === l.key && styles.levelBtnActive]}
+                    key={key}
+                    onPress={() => setLevel(key)}
+                    style={[styles.levelBtn, level === key && styles.levelBtnActive]}
                   >
-                    <Text style={[styles.levelBtnText, level === l.key && styles.levelBtnTextActive]}>
-                      {l.label}
+                    <Text style={[styles.levelBtnText, level === key && styles.levelBtnTextActive]}>
+                      {labelsFor(explanation)[key]}
                     </Text>
                   </TouchableOpacity>
                 ))}

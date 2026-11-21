@@ -42,11 +42,10 @@ export default function TestNavigation({
                             backgroundColor: markedQuestions[question?.id]
                                 ? '#F59E0B'
                                 : '#E5E7EB',
-                            color: markedQuestions[question?.id] ? '#fff' : '#000',
                         }
                     ]}
                 >
-                    <Text style={navstyles.btnTextCenter}>
+                    <Text style={[navstyles.btnTextCenter, { color: markedQuestions[question?.id] ? '#fff' : '#000' }]}>
                         {markedQuestions[question?.id] ? 'Unmark Review' : 'Mark for Review'}
                     </Text>
                 </TouchableOpacity>

@@ -33,8 +33,16 @@ class MainApplication : Application(), ReactApplication {
         override val isHermesEnabled: Boolean = BuildConfig.IS_HERMES_ENABLED
       }
 
-  override val reactHost: ReactHost
-    get() = getDefaultReactHost(applicationContext, reactNativeHost)
+  // Must be null on the old architecture (newArchEnabled=false). RN 0.76.1's
+  // HeadlessJsTaskService picks New Architecture whenever this is non-null —
+  // so every FCM push that woke the app while it was closed (RNFirebase's
+  // background handler runs as a headless task) booted a bridgeless runtime
+  // with no old-arch native modules, crashing with "TurboModuleRegistry.
+  // getEnforcing(...): 'PlatformConstants' could not be found" (SIGABRT in
+  // libc++_shared.so in Play Console; ~97% of crashes, 6.6% crash rate on
+  // 135/3.0). Fixed upstream in RN 0.76.5 (facebook/react-native#48124).
+  override val reactHost: ReactHost?
+    get() = if (BuildConfig.IS_NEW_ARCHITECTURE_ENABLED) getDefaultReactHost(applicationContext, reactNativeHost) else null
 
   override fun onCreate() {
     super.onCreate()

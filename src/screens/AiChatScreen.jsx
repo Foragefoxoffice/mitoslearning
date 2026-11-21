@@ -21,6 +21,7 @@ import { sendChatMessage, fetchChatHistory, fetchChatQuota, getAppSettings } fro
 import { cleanHtml } from "../utils/cleanHtml";
 import HighlightedMathText from "../components/Practice/HighlightedMathText";
 import { IMAGE_BASE_URL } from "../config";
+import AiDisclaimer from "../components/AiDisclaimer";
 
 // hintImage sometimes comes through as an absolute URL and sometimes as a
 // path relative to IMAGE_BASE_URL — same handling TestQuestion.jsx already
@@ -38,8 +39,12 @@ const PROMPTS_BEFORE_ANSWER = [
   "Give me a hint",
   "What concept is this testing?",
 ];
+// Also sent automatically when the student taps Practice's "Similar
+// question" button (route param initialPrompt).
+export const SIMILAR_QUESTION_PROMPT = "Give me a similar question";
 const PROMPTS_AFTER_ANSWER = [
   "Explain the correct answer",
+  SIMILAR_QUESTION_PROMPT,
   "Explain each option",
   "Why are the other options wrong?",
   "Explain this question step by step",
@@ -101,7 +106,7 @@ const TypingDots = () => {
 export default function AiChatScreen() {
   const navigation = useNavigation();
   const route = useRoute();
-  const { questionId, question, hasAnswered, sourceType } = route.params || {};
+  const { questionId, question, hasAnswered, sourceType, initialPrompt } = route.params || {};
   const activePrompts = !questionId ? PROMPTS_GENERAL : hasAnswered ? PROMPTS_AFTER_ANSWER : PROMPTS_BEFORE_ANSWER;
   const listRef = useRef(null);
   const sendingRef = useRef(false);
@@ -223,6 +228,17 @@ export default function AiChatScreen() {
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
     }
   };
+
+  // Opened with a ready-made ask (e.g. Practice's "Similar question" button):
+  // send it once history has loaded — not before, or the reply would land
+  // above the loaded history — and never on a premium-locked chat.
+  const initialPromptSentRef = useRef(false);
+  useEffect(() => {
+    if (!initialPrompt || initialPromptSentRef.current || loadingHistory || premiumLocked) return;
+    initialPromptSentRef.current = true;
+    handleSend(initialPrompt);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires once; handleSend is recreated every render
+  }, [initialPrompt, loadingHistory, premiumLocked]);
 
   const AiCardHeader = () => (
     <View style={styles.aiCardHeader}>
@@ -442,6 +458,7 @@ export default function AiChatScreen() {
                 </View>
               )}
 
+              <AiDisclaimer style={{ marginTop: 6 }} />
               <View style={[styles.inputRow, { marginBottom: 10 + insets.bottom }]}>
                 <TouchableOpacity
                   style={styles.suggestBtn}

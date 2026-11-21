@@ -18,6 +18,7 @@ import ScorePredictorPopup from "../components/ScorePredictorPopup";
 import ImprovementPlanPopup from "../components/ImprovementPlanPopup";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSubscription } from "../contexts/SubscriptionContext";
+import PremiumModal from "../components/PremiumModal";
 import { fetchChatQuota, fetchTodaysDailyChallenge } from "../utils/api";
 
 const FEATURES = [
@@ -40,7 +41,7 @@ function FeatureCard({ item, onPress }) {
         <Icon name={item.iconName} size={20} color={item.iconColor} />
       </LinearGradient>
       <Text style={styles.featureCardTitle}>{item.title}</Text>
-      <Text style={styles.featureCardSub}>{item.subtitle}</Text>
+      {!!item.subtitle && <Text style={styles.featureCardSub}>{item.subtitle}</Text>}
       <View style={[styles.featureArrow, { backgroundColor: item.accentColor + "18" }]}>
         <Icon name="chevron-forward" size={12} color={item.accentColor} />
       </View>
@@ -57,7 +58,11 @@ export default function HomeScreen({ route, navigation }) {
   const [practiceResume, setPracticeResume] = useState(null);
   const [chatQuota, setChatQuota] = useState(null);
   const [dailyChallenge, setDailyChallenge] = useState(null);
-  const { isPremium } = useSubscription();
+  const { isPremium, subscriptionStatus } = useSubscription();
+  // REGISTERED users (never started a trial) get the free-trial popup from
+  // the Ask Mitos AI card instead of being sent to the paid plans screen.
+  const isRegistered = subscriptionStatus === "REGISTERED";
+  const [showTrialModal, setShowTrialModal] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -223,13 +228,13 @@ export default function HomeScreen({ route, navigation }) {
                 item={{
                   id: "askai-locked",
                   title: "Ask Mitos AI",
-                  subtitle: "0 credits — Premium feature",
+                  subtitle: isRegistered ? "" : "0 credits — Premium feature",
                   iconName: "sparkles",
                   iconBg: ["#f3eaff", "#e9d5ff"],
                   iconColor: "#693f86",
                   accentColor: "#693f86",
                 }}
-                onPress={() => navigation.navigate("Subscription")}
+                onPress={() => (isRegistered ? setShowTrialModal(true) : navigation.navigate("Subscription"))}
               />
             )}
             {FEATURES.map((item) => (
@@ -329,6 +334,10 @@ export default function HomeScreen({ route, navigation }) {
       <ImprovementPlanPopup
         visible={showImprovementPlan}
         onClose={() => setShowImprovementPlan(false)}
+      />
+      <PremiumModal
+        visible={showTrialModal}
+        onClose={() => setShowTrialModal(false)}
       />
     </View>
   );

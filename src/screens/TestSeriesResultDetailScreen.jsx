@@ -11,6 +11,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getTestResult, saveTestResult } from '../utils/api';
 import TermExplanationModal from '../components/Practice/TermExplanationModal';
 import { useAiDictionaryTerms } from '../components/Practice/useAiDictionaryTerms';
+import { useQuestionTranslation } from '../components/Practice/useQuestionTranslation';
 import PremiumModal from '../components/PremiumModal';
 import { useSubscription } from '../contexts/SubscriptionContext';
 
@@ -256,8 +257,11 @@ function AnswersTab({ result, filterWrong, testId }) {
   const safeIndex = Math.min(currentIndex, Math.max(0, filtered.length - 1));
   const currentQ = filtered[safeIndex];
 
+  const { language, setLanguage, translation, loading: translationLoading } =
+    useQuestionTranslation(currentQ?.id, "test-series", filtered.map((q) => q.id));
+  // Hindi keywords only while the Hindi text is actually shown (as Practice).
   const { terms: aiTerms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } =
-    useAiDictionaryTerms(currentQ?.id, "test-series");
+    useAiDictionaryTerms(currentQ?.id, "test-series", language === "hi" && translation ? "hi" : "en");
   const { isPremium } = useSubscription();
   const [showTermPremiumModal, setShowTermPremiumModal] = useState(false);
   const handleTermPress = (term) => {
@@ -346,6 +350,10 @@ function AnswersTab({ result, filterWrong, testId }) {
           viewAnswersMode={true}
           terms={aiTerms}
           onTermPress={handleTermPress}
+          language={language}
+          onToggleLanguage={() => setLanguage((l) => (l === "en" ? "hi" : "en"))}
+          translation={translation}
+          translationLoading={translationLoading}
         />
 
         {/* Video explanation */}

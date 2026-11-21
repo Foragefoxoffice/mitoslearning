@@ -6,10 +6,12 @@ import {
 import Icon from "react-native-vector-icons/Ionicons";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { fetchTopicsWithPDF } from "../../utils/api";
+import { fetchTopicsWithPDF, fetchChapterTopicVideos, fetchQuestionByTopic } from "../../utils/api";
+import { usePractice } from "../../contexts/PracticeContext";
 import { useSubscription } from "../../contexts/SubscriptionContext";
 import RunningLoader from "../../components/RunningLoader";
 import PremiumModal from "../../components/PremiumModal";
+import TopicVideoModal from "../../components/study/TopicVideoModal";
 import { COLORS, FONTS, SPACING, LAYOUT } from "../../constants/theme";
 
 const SPECIAL_BOTTOM = [
@@ -30,24 +32,49 @@ export default function StudyTopicsPage() {
   const route = useRoute();
   const insets = useSafeAreaInsets();
   const { chapterId, chapterName } = route.params;
-  const { subscriptionStatus } = useSubscription();
+  const { isPremium, subscriptionStatus, isTrialActive } = useSubscription();
+  const { updatePracticeData } = usePractice();
 
   const [topics, setTopics] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showPremiumModal, setShowPremiumModal] = useState(false);
+  const [playingVideo, setPlayingVideo] = useState(null);
+  const [videoQuestionCount, setVideoQuestionCount] = useState(0);
 
   useEffect(() => {
     const load = async () => {
       try {
         setLoading(true);
-        const resp = await fetchTopicsWithPDF(chapterId);
-        let list = [];
-        if (Array.isArray(resp?.data?.topics)) list = resp.data.topics;
-        else if (Array.isArray(resp?.topics)) list = resp.topics;
-        else if (Array.isArray(resp)) list = resp;
+        // The PDF endpoint 404s when a chapter has no PDFs, so each source
+        // failing on its own just means "nothing from that source".
+        const [pdfRes, videoRes] = await Promise.allSettled([
+          fetchTopicsWithPDF(chapterId),
+          fetchChapterTopicVideos(chapterId),
+        ]);
+        const resp = pdfRes.status === "fulfilled" ? pdfRes.value : null;
+        let pdfTopics = [];
+        if (Array.isArray(resp?.data?.topics)) pdfTopics = resp.data.topics;
+        else if (Array.isArray(resp?.topics)) pdfTopics = resp.topics;
+        else if (Array.isArray(resp)) pdfTopics = resp;
+        const videos = videoRes.status === "fulfilled" ? videoRes.value : [];
+
+        // One card per topic: PDF topics get their video attached, and
+        // topics that only have a video still get a card.
+        const byId = new Map(pdfTopics.map((t) => [t.id, { ...t, hasPdf: true, video: null }]));
+        videos.forEach((v) => {
+          const existing = byId.get(v.topicId);
+          if (existing) existing.video = v;
+          else if (v.topic) byId.set(v.topicId, { id: v.topicId, name: v.topic.name, hasPdf: false, video: v });
+        });
+        const list = [...byId.values()];
+
         setTopics(list);
-        if (!list.length) setError("No study materials found for this chapter.");
+        if (!list.length) {
+          const bothFailed = pdfRes.status === "rejected" && videoRes.status === "rejected"
+            && pdfRes.reason?.response?.status !== 404;
+          setError(bothFailed ? "Unable to load topics. Please try again." : "No study materials found for this chapter.");
+        }
       } catch {
         setError("Unable to load topics. Please try again.");
       } finally {
@@ -65,6 +92,47 @@ export default function StudyTopicsPage() {
 
   const handleStart = (item) => {
     navigation.navigate("StudyMaterials", { topicId: item.id, topicName: item.name });
+  };
+
+  const isVideoLocked = (video) => video.isPremium && !isPremium;
+
+  const handleWatch = (item) => {
+    if (isVideoLocked(item.video)) {
+      setShowPremiumModal(true);
+      return;
+    }
+    setPlayingVideo(item.video);
+  };
+
+  // Practice button in the player only shows when the topic has questions
+  useEffect(() => {
+    setVideoQuestionCount(0);
+    if (!playingVideo) return;
+    let cancelled = false;
+    fetchQuestionByTopic(playingVideo.topicId)
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
+        setVideoQuestionCount(list.length);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [playingVideo]);
+
+  // Same access rule as the Practice button on the PDF screen
+  const handleVideoPractice = () => {
+    const topicId = playingVideo.topicId;
+    if (!(subscriptionStatus === "PREMIUM" || isTrialActive)) {
+      setShowPremiumModal(true);
+      return;
+    }
+    updatePracticeData({
+      topicIds: [topicId],
+      selectedQuestionTypes: [],
+      subjectId: null,
+      chapterId: null,
+    });
+    navigation.navigate("Practice");
   };
 
   if (loading) return (
@@ -118,12 +186,22 @@ export default function StudyTopicsPage() {
             <TouchableOpacity
               key={item.id}
               style={[styles.card, { backgroundColor: bg }]}
-              onPress={() => handleStart(item)}
+              onPress={() => (item.hasPdf ? handleStart(item) : handleWatch(item))}
               activeOpacity={0.85}
             >
               <Text style={[styles.cardTitle, { color: text }]}>{item.name}</Text>
-              <View style={styles.btn}>
-                <Text style={[styles.btnText, { color: bg }]}>Start Studying</Text>
+              <View style={styles.btnRow}>
+                {item.hasPdf && (
+                  <TouchableOpacity style={styles.btn} onPress={() => handleStart(item)} activeOpacity={0.8}>
+                    <Text style={[styles.btnText, { color: bg }]}>Start Studying</Text>
+                  </TouchableOpacity>
+                )}
+                {item.video && (
+                  <TouchableOpacity style={styles.videoBtn} onPress={() => handleWatch(item)} activeOpacity={0.8}>
+                    <Icon name={isVideoLocked(item.video) ? "lock-closed" : "play-circle"} size={18} color="#fff" />
+                    <Text style={styles.videoBtnText}>Watch Video</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </TouchableOpacity>
           );
@@ -131,6 +209,11 @@ export default function StudyTopicsPage() {
       </ScrollView>
 
       <PremiumModal visible={showPremiumModal} onClose={() => setShowPremiumModal(false)} />
+      <TopicVideoModal
+        video={playingVideo}
+        onClose={() => setPlayingVideo(null)}
+        onAction={videoQuestionCount > 0 ? handleVideoPractice : undefined}
+      />
     </View>
   );
 }
@@ -161,6 +244,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
   },
   cardTitle: { fontSize: FONTS.sizes.md, fontFamily: 'Poppins-Bold', marginBottom: 12 },
+  btnRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   btn: {
     backgroundColor: "#fff",
     alignSelf: "flex-start",
@@ -169,4 +253,16 @@ const styles = StyleSheet.create({
     borderRadius: LAYOUT.borderRadius.pill,
   },
   btnText: { fontFamily: 'Poppins-Bold', fontSize: FONTS.sizes.sm },
+  videoBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    borderWidth: 1.5,
+    borderColor: "#fff",
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: LAYOUT.borderRadius.pill,
+  },
+  videoBtnText: { fontFamily: 'Poppins-Bold', fontSize: FONTS.sizes.sm, color: "#fff" },
 });

@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { fetchDictionaryTermsForQuestion, fetchDictionaryTermExplanation } from "../../utils/api";
+import {
+  fetchDictionaryTermsForQuestion,
+  fetchDictionaryTermExplanation,
+  fetchDictionaryTermExplanationById,
+} from "../../utils/api";
 
 // Read-only against pre-generated content — never triggers AI generation.
 // terms comes back empty if the admin batch job hasn't reached this
@@ -13,7 +17,12 @@ import { fetchDictionaryTermsForQuestion, fetchDictionaryTermExplanation } from 
 // zero terms instead of erroring, which is exactly what made "AI
 // keywords not showing" in Test Series look like a content gap rather
 // than a wrong-endpoint bug (reported 2026-08-28).
-export const useAiDictionaryTerms = (questionId, sourceType) => {
+//
+// language: "en" (default) | "hi" — pass "hi" only when the question is
+// actually being SHOWN in Hindi (a translation exists): Hindi terms carry
+// `match`, the exact Hindi text to highlight, and the explanation comes
+// back in Hindi where translated (English otherwise).
+export const useAiDictionaryTerms = (questionId, sourceType, language = "en") => {
   const [terms, setTerms] = useState([]);
   const [selectedTerm, setSelectedTerm] = useState(null);
   const [explanation, setExplanation] = useState(null);
@@ -24,7 +33,7 @@ export const useAiDictionaryTerms = (questionId, sourceType) => {
     setTerms([]);
     if (!questionId) return undefined;
 
-    fetchDictionaryTermsForQuestion(questionId, sourceType)
+    fetchDictionaryTermsForQuestion(questionId, sourceType, language)
       .then((data) => {
         if (!cancelled) setTerms(data?.terms || []);
       })
@@ -35,15 +44,34 @@ export const useAiDictionaryTerms = (questionId, sourceType) => {
     return () => {
       cancelled = true;
     };
-  }, [questionId, sourceType]);
+  }, [questionId, sourceType, language]);
 
-  const openTerm = async (term) => {
-    setSelectedTerm(term);
+  // `key` is what a tapped highlight carries (highlightTerms.js data-term):
+  // the dictionary id for current data, or the lowercase term text for any
+  // highlight built without ids.
+  const openTerm = async (key) => {
+    const entry = terms.find((t) => String(t.id) === String(key));
+    setSelectedTerm(entry ? entry.match || entry.term : key);
     setLoadingExplanation(true);
     setExplanation(null);
     try {
-      const data = await fetchDictionaryTermExplanation(term);
+      let data;
+      if (entry) {
+        try {
+          data = await fetchDictionaryTermExplanationById(entry.id, language);
+        } catch {
+          // Older backend without the by-id route — English by term.
+          data = await fetchDictionaryTermExplanation(entry.term);
+        }
+      } else {
+        data = await fetchDictionaryTermExplanation(key);
+      }
       setExplanation(data);
+      if (data?.language && data.language !== "en" && data.englishTerm) {
+        setSelectedTerm(`${data.term} (${data.englishTerm})`);
+      } else if (data?.term) {
+        setSelectedTerm(data.term);
+      }
     } catch {
       setExplanation(null);
     } finally {

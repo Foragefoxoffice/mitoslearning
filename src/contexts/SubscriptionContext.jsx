@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform, AppState } from "react-native";
+import AppleIAPService from "../utils/AppleIAPService";
 
 import {
     startFreeTrial as startTrialAPI,
@@ -144,6 +145,24 @@ export const SubscriptionProvider = ({ children }) => {
                     priceId: platformPrice.id,
                 };
             }).filter(Boolean); // Remove null entries
+
+            // iOS: Apple charges the price set in App Store Connect, not
+            // our DB price — show Apple's so the card matches the payment
+            // sheet. Keeps the DB MRP as the struck-out price only when it
+            // is actually higher. No StoreKit data (offline etc.) → DB price.
+            if (Platform.OS === 'ios') {
+                const applePrices = await AppleIAPService.getProductPrices().catch(() => ({}));
+                transformedPlans.forEach((plan) => {
+                    const apple = applePrices[plan.id];
+                    if (!apple || !Number.isFinite(apple.price)) return;
+                    const mrp = plan.originalPrice > apple.price ? plan.originalPrice : apple.price;
+                    plan.price = plan.discountedPrice = plan.finalPrice = apple.price;
+                    plan.originalPrice = mrp;
+                    plan.offerAmount = mrp - apple.price;
+                    plan.offerPercent = mrp > apple.price ? Math.round(((mrp - apple.price) / mrp) * 100) : 0;
+                    plan.localizedPrice = apple.localizedPrice;
+                });
+            }
 
             // ✅ Separate monthly and yearly plans
             const yearlyPlans = transformedPlans.filter(plan => !plan.title.toUpperCase().includes('MONTH'));

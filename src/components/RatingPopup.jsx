@@ -7,6 +7,7 @@ import {
     StyleSheet,
     Animated,
     Dimensions,
+    Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Rate, { AndroidMarket } from 'react-native-rate';
@@ -15,6 +16,13 @@ import { COLORS, FONTS, SPACING, SHADOWS, LAYOUT } from '../constants/theme';
 import { usePractice } from '../contexts/PracticeContext';
 
 const { width } = Dimensions.get('window');
+
+// App Store ID of "Mitos Learning NEET Prep App" (bundle com.mitoslearning.app)
+const APPLE_APP_ID = '6787350159';
+const STORE_NAME = Platform.OS === 'ios' ? 'App Store' : 'Play Store';
+const STORE_URL = Platform.OS === 'ios'
+    ? `https://apps.apple.com/app/id${APPLE_APP_ID}?action=write-review`
+    : 'https://play.google.com/store/apps/details?id=com.mitoslearning';
 
 const RatingPopup = () => {
     const { showRating, setShowRating } = usePractice();
@@ -37,13 +45,13 @@ const RatingPopup = () => {
     const handleRateNow = async () => {
         try {
             const options = {
-                AppleAppID: 'YOUR_APPLE_APP_ID',
+                AppleAppID: APPLE_APP_ID,
                 GooglePackageName: 'com.mitoslearning',
                 AmazonPackageName: 'com.mitoslearning',
                 preferredAndroidMarket: AndroidMarket.Google,
                 preferInApp: false,
                 openAppStoreIfInAppFails: true,
-                fallbackPlatformURL: 'https://play.google.com/store/apps/details?id=com.mitoslearning',
+                fallbackPlatformURL: STORE_URL,
             };
 
             Rate.rate(options, (success, errorMessage) => {
@@ -124,7 +132,7 @@ const RatingPopup = () => {
                         onPress={handleRateNow}
                         activeOpacity={0.8}
                     >
-                        <Text style={styles.primaryButtonText}>Rate on Play Store</Text>
+                        <Text style={styles.primaryButtonText}>Rate on {STORE_NAME}</Text>
                         <Icon name="arrow-forward" size={20} color="#fff" />
                     </TouchableOpacity>
 

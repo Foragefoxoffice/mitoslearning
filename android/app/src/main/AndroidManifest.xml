@@ -22,7 +22,14 @@
         android:allowBackup="false"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
+        android:enableOnBackInvokedCallback="false"
         android:theme="@style/AppTheme">
+        <!-- enableOnBackInvokedCallback=false: with targetSdk 36, Android 16
+             turns on predictive back by default and stops calling
+             Activity.onBackPressed(). RN 0.76.1 routes the hardware back
+             button to JS (React Navigation / BackHandler) only through
+             onBackPressed(), so without this opt-out the system back
+             closes the app instead of going to the previous screen. -->
 
         <!-- Declare 16 KB page size support for Android 15+ -->
         <property

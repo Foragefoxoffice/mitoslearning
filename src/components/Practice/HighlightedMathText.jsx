@@ -20,7 +20,7 @@ const MJ_OPTIONS = {
       ["\\(", "\\)"],
       ["$", "$"],
     ],
-    displayMath: [["$$", "$$"]],
+    displayMath: [["$$", "$$"], ["\\[", "\\]"]],
     processEscapes: true,
   },
   TeX: {

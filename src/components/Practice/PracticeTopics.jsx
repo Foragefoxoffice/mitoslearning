@@ -11,11 +11,17 @@ import {
 } from "react-native";
 import Icon from "react-native-vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { fetchTopicsByChapterWithCounts } from "../../utils/api";
+import { fetchTopicsByChapterWithCounts, fetchTopicsWithPDF, fetchChapterTopicVideos, fetchChapterTopicProgress } from "../../utils/api";
 import { usePractice } from "../../contexts/PracticeContext";
 import { useSubscription } from "../../contexts/SubscriptionContext";
 import RunningLoader from "../RunningLoader";
 import PremiumModal from "../../components/PremiumModal";
+import TopicVideoModal from "../study/TopicVideoModal";
+
+// Below this many, a topic shows "Be the first to complete" instead of a
+// small, unconvincing number.
+const MIN_COUNT_TO_SHOW = 10;
+const formatCount = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "")}k` : String(n));
 
 export default function PracticeTopics({ navigation }) {
   const { practiceData, updatePracticeData } = usePractice();
@@ -29,6 +35,11 @@ export default function PracticeTopics({ navigation }) {
   const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [showPremiumModal, setShowPremiumModal] = useState(false);
+  const [pdfTopicIds, setPdfTopicIds] = useState(() => new Set());
+  const [videosByTopic, setVideosByTopic] = useState(() => new Map());
+  const [playingVideo, setPlayingVideo] = useState(null); // { video, topic }
+  const [completedTopicIds, setCompletedTopicIds] = useState(() => new Set());
+  const [completionCounts, setCompletionCounts] = useState({}); // topicId -> students completed
 
   /* --------------------------- FETCH TOPICS --------------------------- */
   useEffect(() => {
@@ -58,6 +69,81 @@ export default function PracticeTopics({ navigation }) {
 
     loadTopics();
   }, [chapterId]);
+
+  /* ----------------- STUDY CONTENT (video / PDF per topic) ----------------- */
+  // Loaded separately so the topic list never waits on it; a failure just
+  // means no ▶ / 📄 buttons (the PDF endpoint 404s when a chapter has none).
+  useEffect(() => {
+    if (!chapterId) return;
+    let cancelled = false;
+    fetchTopicsWithPDF(chapterId)
+      .then((resp) => {
+        const list = Array.isArray(resp?.data?.topics) ? resp.data.topics
+          : Array.isArray(resp?.topics) ? resp.topics
+          : Array.isArray(resp) ? resp : [];
+        if (!cancelled) setPdfTopicIds(new Set(list.map((t) => t.id)));
+      })
+      .catch(() => {});
+    fetchChapterTopicVideos(chapterId)
+      .then((videos) => {
+        if (!cancelled) setVideosByTopic(new Map(videos.map((v) => [v.topicId, v])));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [chapterId]);
+
+  /* -------------- COMPLETION (✅ mine + "N students completed") -------------- */
+  // Refetched on focus so finishing a practice session shows its ✅ on return.
+  useEffect(() => {
+    if (!chapterId) return;
+    let cancelled = false;
+    const load = () =>
+      fetchChapterTopicProgress(chapterId)
+        .then(({ completedTopicIds: ids, counts }) => {
+          if (cancelled) return;
+          setCompletedTopicIds(new Set(ids));
+          setCompletionCounts(counts);
+        })
+        .catch(() => {});
+    load();
+    const unsubscribe = navigation.addListener("focus", load);
+    return () => { cancelled = true; unsubscribe(); };
+  }, [chapterId, navigation]);
+
+  const isVideoLocked = (video) => video.isPremium && !isPremium;
+
+  const openVideo = (topic) => {
+    const video = videosByTopic.get(topic.id);
+    if (isVideoLocked(video)) {
+      setShowPremiumModal(true);
+      return;
+    }
+    setPlayingVideo({ video, topic });
+  };
+
+  const openPdf = (topic) => {
+    navigation.navigate("StudyMaterials", { topicId: topic.id, topicName: topic.name });
+  };
+
+  // "Practice" inside the video player → practise just that topic
+  const practiceVideoTopic = () => {
+    const { topic } = playingVideo;
+    if (topic.isPremium && isLocked) {
+      if (isTrialExpired) {
+        navigation.navigate('Subscription');
+        return;
+      }
+      setShowPremiumModal(true);
+      return;
+    }
+    updatePracticeData({
+      subjectId: practiceData.subjectId,
+      chapterId,
+      topicIds: [topic.id],
+      selectedQuestionTypes: [],
+    });
+    navigation.navigate("Practice");
+  };
 
   /* --------------------------- Helper --------------------------- */
   // ✅ User is locked if they don't have premium access
@@ -282,9 +368,30 @@ export default function PracticeTopics({ navigation }) {
                   )}
                 </View>
                 <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                  <Text style={[styles.topicName, isTopicLocked && styles.lockedText]}>
-                    {topic.name} ({topic.questionCount}Q)
-                  </Text>
+                  <View style={{ flexShrink: 1 }}>
+                    <Text style={[styles.topicName, isTopicLocked && styles.lockedText]}>
+                      {topic.name} ({topic.questionCount}Q)
+                    </Text>
+                    {(() => {
+                      const done = completedTopicIds.has(topic.id);
+                      const count = completionCounts[topic.id] || 0;
+                      return (
+                        <View style={styles.progressLine}>
+                          {done && (
+                            <View style={styles.doneBadge}>
+                              <Icon name="checkmark-circle" size={13} color="#16A34A" />
+                              <Text style={styles.doneText}>Completed</Text>
+                            </View>
+                          )}
+                          <Text style={styles.countText} numberOfLines={1}>
+                            {count >= MIN_COUNT_TO_SHOW
+                              ? `${formatCount(count)} students completed`
+                              : done ? "" : "Be the first to complete"}
+                          </Text>
+                        </View>
+                      );
+                    })()}
+                  </View>
                   {isTopicLocked && (
                     <View style={styles.premiumBadge}>
                       <Icon name="lock-closed" size={12} color="#EF4444" />
@@ -292,6 +399,34 @@ export default function PracticeTopics({ navigation }) {
                     </View>
                   )}
                 </View>
+                {(videosByTopic.has(topic.id) || pdfTopicIds.has(topic.id)) && (
+                  <View style={styles.studyBtns}>
+                    {videosByTopic.has(topic.id) && (
+                      <TouchableOpacity
+                        style={[styles.studyBtn, styles.videoBtn]}
+                        onPress={() => openVideo(topic)}
+                        hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                        accessibilityLabel={`Watch video: ${topic.name}`}
+                      >
+                        <Icon
+                          name={isVideoLocked(videosByTopic.get(topic.id)) ? "lock-closed" : "play"}
+                          size={isVideoLocked(videosByTopic.get(topic.id)) ? 13 : 15}
+                          color="#DC2626"
+                        />
+                      </TouchableOpacity>
+                    )}
+                    {pdfTopicIds.has(topic.id) && (
+                      <TouchableOpacity
+                        style={[styles.studyBtn, styles.pdfBtn]}
+                        onPress={() => openPdf(topic)}
+                        hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                        accessibilityLabel={`Open notes: ${topic.name}`}
+                      >
+                        <Icon name="document-text-outline" size={16} color="#0F766E" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
               </TouchableOpacity>
             </React.Fragment>
           );
@@ -319,6 +454,12 @@ export default function PracticeTopics({ navigation }) {
       <PremiumModal
         visible={showPremiumModal}
         onClose={() => setShowPremiumModal(false)}
+      />
+
+      <TopicVideoModal
+        video={playingVideo?.video}
+        onClose={() => setPlayingVideo(null)}
+        onAction={playingVideo ? practiceVideoTopic : undefined}
       />
     </View>
   );
@@ -395,7 +536,24 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   checkboxActive: { backgroundColor: "#2563EB", borderColor: "#2563EB" },
-  topicName: { fontSize: 14, color: "#111827" },
+  topicName: { flexShrink: 1, fontSize: 14, color: "#111827" },
+  progressLine: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 },
+  doneBadge: {
+    flexDirection: "row", alignItems: "center", gap: 3,
+    backgroundColor: "#DCFCE7", paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8,
+  },
+  doneText: { fontSize: 11, fontFamily: "Poppins-SemiBold", color: "#15803D" },
+  countText: { flexShrink: 1, fontSize: 11, color: "#6B7280" },
+  studyBtns: { flexDirection: "row", alignItems: "center", gap: 6, marginLeft: 10 },
+  studyBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  videoBtn: { backgroundColor: "#FEE2E2" },
+  pdfBtn: { backgroundColor: "#CCFBF1" },
   lockedRow: {
     opacity: 0.6,
     backgroundColor: "#F9FAFB",

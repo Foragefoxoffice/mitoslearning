@@ -67,6 +67,7 @@ export const PaymentProvider = ({ children }) => {
                 result = await verifyAppleSubscription({
                     receiptData: purchase.transactionReceipt,
                     productId: purchase.productId,
+                    transactionId: purchase.transactionId,
                 });
             } catch (e) {
                 console.error('purchaseWithApple: backend verifyAppleSubscription failed', e?.response?.status, JSON.stringify(e?.response?.data));
@@ -89,6 +90,7 @@ export const PaymentProvider = ({ children }) => {
                 await verifyAppleSubscription({
                     receiptData: purchase.transactionReceipt,
                     productId: purchase.productId,
+                    transactionId: purchase.transactionId,
                 });
             }
             await checkStatus();
