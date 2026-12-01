@@ -44,6 +44,9 @@ export default function TestSeriesTestScreen() {
   const [loading, setLoading] = useState(true);
   const [questions, setQuestions] = useState([]);
   const [testDuration, setTestDuration] = useState(0);
+  // Solution video for the result screen: from the test list's params, or
+  // from the play API (newer backend) when opened from elsewhere.
+  const [solutionVideoUrl, setSolutionVideoUrl] = useState(route.params?.videoUrl || null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const [subjects, setSubjects] = useState([]);
@@ -115,6 +118,7 @@ export default function TestSeriesTestScreen() {
 
         const data = await fetchTestSeriesPlay(testId);
         const { duration, questions: rawQs } = data;
+        if (data?.videoUrl) setSolutionVideoUrl(data.videoUrl);
 
         const formatted = rawQs.map((q, idx) => {
           const rawSub = q.subject?.name ?? 'Unknown Subject';
@@ -598,6 +602,7 @@ export default function TestSeriesTestScreen() {
           isTestSeries={true}
           testId={testId}
           testName={testName}
+          solutionVideoUrl={solutionVideoUrl}
           onShowAnswers={() => {
             setShowResults(false);
             setViewAnswersMode(true);
@@ -664,6 +669,7 @@ export default function TestSeriesTestScreen() {
 
       <ScrollView ref={scrollViewRef} contentContainerStyle={styles.content}>
         <TestQuestion
+          sourceType="test-series"
           question={current}
           userAnswers={userAnswers}
           handleAnswer={handleAnswer}

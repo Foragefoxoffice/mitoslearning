@@ -203,7 +203,17 @@ export default function FavoriteQuestionsScreen({ navigation }) {
       )}
 
       {/* LIST */}
-      <ScrollView contentContainerStyle={{ padding: 14, paddingTop: 16 }}>
+      {/* No tab bar on this screen (it's a MainStack route) — only clear the
+          system navigation bar, and only when pagination isn't already
+          sitting below the list doing that. */}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          padding: 14,
+          paddingTop: 16,
+          paddingBottom: (filteredQuestions.length > QUESTIONS_PER_PAGE ? 14 : 14 + insets.bottom),
+        }}
+      >
         {currentQuestions.map((item, index) => {
           const isExpanded = expandedId === item.questionId;
 
@@ -232,7 +242,7 @@ export default function FavoriteQuestionsScreen({ navigation }) {
 
       {/* PAGINATION */}
       {filteredQuestions.length > QUESTIONS_PER_PAGE && (
-        <View style={styles.paginationRow}>
+        <View style={[styles.paginationRow, { paddingTop: 10, paddingBottom: 12 + insets.bottom }]}>
           <TouchableOpacity
             disabled={currentPage === 1}
             onPress={() => paginate(currentPage - 1)}
@@ -251,7 +261,6 @@ export default function FavoriteQuestionsScreen({ navigation }) {
         </View>
 
       )}
-      <View style={{ height: 80 + insets.bottom }} />
     </View>
   );
 }

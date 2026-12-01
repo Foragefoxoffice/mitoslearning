@@ -230,6 +230,7 @@ export default function TestSeriesReattemptScreen() {
         showsVerticalScrollIndicator={false}
       >
         <TestQuestion
+          sourceType="test-series"
           key={currentQ.id}
           question={currentQ}
           userAnswers={userAnswers}

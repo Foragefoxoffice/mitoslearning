@@ -14,6 +14,13 @@ import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Icon from "react-native-vector-icons/Ionicons";
 import { useSubscription } from "../../contexts/SubscriptionContext";
+import TopicVideoModal from "../study/TopicVideoModal";
+
+const getYouTubeVideoId = (url) => {
+  if (!url) return null;
+  const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
+  return match ? match[1] : null;
+};
 
 const { width } = Dimensions.get("window");
 
@@ -36,6 +43,9 @@ export default function TestResults({
   testId = null,
   testName = '',
   resultsByChapter = {},
+  // Test series: the test's explanation/solution video (admin "videoUrl"),
+  // shown once the student has finished the test.
+  solutionVideoUrl = null,
 }) {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
@@ -43,6 +53,7 @@ export default function TestResults({
 
   const [showTypeResults, setShowTypeResults] = useState(false);
   const [showChapterResults, setShowChapterResults] = useState(false);
+  const [showSolutionVideo, setShowSolutionVideo] = useState(false);
 
   /* ---------------- SUBJECT AGGREGATION ---------------- */
 
@@ -201,6 +212,24 @@ export default function TestResults({
             </Text>
           </View>
         </View>
+
+        {/* Solution Video (test series, if the admin added one) */}
+        {isTestSeries && !!solutionVideoUrl && (
+          <TouchableOpacity
+            style={styles.solutionVideoCard}
+            onPress={() => setShowSolutionVideo(true)}
+            activeOpacity={0.85}
+          >
+            <View style={styles.solutionVideoIcon}>
+              <Icon name="play" size={24} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.solutionVideoTitle}>Watch Solution Video</Text>
+              <Text style={styles.solutionVideoSub}>Full explanation of this test</Text>
+            </View>
+            <Icon name="chevron-forward" size={20} color="#DC2626" />
+          </TouchableOpacity>
+        )}
 
         {/* Improvement Card */}
 
@@ -394,6 +423,17 @@ export default function TestResults({
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {isTestSeries && !!solutionVideoUrl && (
+        <TopicVideoModal
+          video={showSolutionVideo ? {
+            youtubeId: getYouTubeVideoId(solutionVideoUrl),
+            youtubeUrl: solutionVideoUrl,
+            title: testName ? `${testName} — Solution` : "Solution Video",
+          } : null}
+          onClose={() => setShowSolutionVideo(false)}
+        />
+      )}
 
       {/* ================= CHAPTER MODAL ================= */}
 
@@ -656,6 +696,29 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#9CA3AF",
   },
+
+  solutionVideoCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    elevation: 3,
+  },
+  solutionVideoIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#DC2626",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  solutionVideoTitle: { fontSize: 16, fontFamily: "Poppins-Bold", color: "#111827" },
+  solutionVideoSub: { fontSize: 12, fontFamily: "Poppins-Regular", color: "#6B7280", marginTop: 2 },
 
   improvementCard: {
     backgroundColor: "#fff",

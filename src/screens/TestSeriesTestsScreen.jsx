@@ -105,7 +105,7 @@ function InstructionsModal({ visible, test, attempted, onClose, onStart, onViewN
                     onPress={() => onWatchVideo(test.materialVideoUrl)}
                   >
                     <Icon name="play-circle" size={20} color="#DC2626" />
-                    <Text style={modal.notesText} numberOfLines={1}>Material video</Text>
+                    <Text style={modal.notesText} numberOfLines={1}>Lecture video</Text>
                     <Icon name="chevron-forward" size={18} color="#DC2626" />
                   </TouchableOpacity>
                 )}
@@ -116,7 +116,7 @@ function InstructionsModal({ visible, test, attempted, onClose, onStart, onViewN
                     onPress={() => onWatchVideo(test.videoUrl)}
                   >
                     <Icon name="logo-youtube" size={20} color="#DC2626" />
-                    <Text style={modal.notesText} numberOfLines={1}>Explanation video</Text>
+                    <Text style={modal.notesText} numberOfLines={1}>Solution video</Text>
                     <Icon name="chevron-forward" size={18} color="#DC2626" />
                   </TouchableOpacity>
                 )}
@@ -315,6 +315,7 @@ export default function TestSeriesTestsScreen() {
       testId: selectedTest.id,
       testName: selectedTest.name,
       packageTitle,
+      videoUrl: selectedTest.videoUrl || null, // solution video on the result screen
     });
   };
 

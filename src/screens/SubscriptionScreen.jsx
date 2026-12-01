@@ -35,10 +35,12 @@ function SegmentBannerCarousel({ banners }) {
     const [activeIndex, setActiveIndex] = useState(0);
     const ref = useRef(null);
     const valid = banners.filter(b => b?.imageUrl);
-    if (!valid.length) return null;
     const onScroll = useCallback((e) => {
         setActiveIndex(Math.round(e.nativeEvent.contentOffset.x / SUB_BANNER_W));
     }, []);
+    // After all hooks — returning before useCallback crashed the screen
+    // ("Rendered more hooks…") when banners arrived after the first render.
+    if (!valid.length) return null;
     return (
         <View style={subBannerStyles.wrapper}>
             <ScrollView
@@ -218,6 +220,27 @@ const SubscriptionScreen = ({ navigation, route }) => {
     const [comparisonFeatures, setComparisonFeatures] = useState(FALLBACK_COMPARISON_FEATURES);
     const [segmentBanners, setSegmentBanners] = useState([]);
     const scrollViewRef = useRef(null);
+    // iOS can't present a Modal (or the StoreKit sheet) while another Modal
+    // is still animating out — it silently never appears. A fixed delay
+    // raced the slide-out and lost on slower devices, so the monthly plan
+    // button did nothing. Instead, queue the next step and run it from the
+    // closing Modal's onDismiss (fires once it's fully gone), with a long
+    // fallback in case onDismiss doesn't fire.
+    const afterDismissRef = useRef(null);
+    const runAfterDismiss = useCallback((fn) => {
+        let done = false;
+        const run = () => {
+            if (done) return;
+            done = true;
+            afterDismissRef.current = null;
+            fn();
+        };
+        afterDismissRef.current = run;
+        setTimeout(run, 1000);
+    }, []);
+    const flushAfterDismiss = useCallback(() => {
+        afterDismissRef.current?.();
+    }, []);
     const insets = useSafeAreaInsets(); // ✅ Get safe area insets for system navigation
     const { height: windowHeight } = useWindowDimensions(); // ✅ For sheet scroll height
 
@@ -432,11 +455,9 @@ const SubscriptionScreen = ({ navigation, route }) => {
         if (!effectiveMonthlyPlan) return;
         setShowMonthlyPopup(false);
         if (Platform.OS === 'ios') {
-            // iOS won't reliably present a second native Modal while the
-            // first is still mid-dismiss-animation — wait for the slide-out
-            // to finish before opening the policy confirm modal, otherwise
-            // it silently never appears and the purchase never starts.
-            setTimeout(() => confirmPoliciesThenPurchase(effectiveMonthlyPlan), 350);
+            // Open the policy confirm only once this popup has fully closed.
+            const plan = effectiveMonthlyPlan;
+            runAfterDismiss(() => confirmPoliciesThenPurchase(plan));
             return;
         }
         navigation.navigate('TestSeriesUpsell', { plan: effectiveMonthlyPlan });
@@ -651,6 +672,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
                     visible={showPolicyConfirm}
                     transparent
                     animationType="fade"
+                    onDismiss={flushAfterDismiss}
                     onRequestClose={() => setShowPolicyConfirm(false)}
                 >
                     <View style={styles.modalOverlay}>
@@ -683,11 +705,11 @@ const SubscriptionScreen = ({ navigation, route }) => {
                                 <TouchableOpacity
                                     style={styles.policyModalContinueBtn}
                                     onPress={() => {
+                                        // Present the StoreKit sheet only once this modal has
+                                        // fully closed — same iOS modal-overlap issue as above.
+                                        const plan = pendingPurchasePlan;
+                                        runAfterDismiss(() => purchaseNow(plan));
                                         setShowPolicyConfirm(false);
-                                        // Let this modal finish dismissing before presenting
-                                        // the native StoreKit sheet — same iOS modal-overlap
-                                        // issue as the monthly-popup handoff above.
-                                        setTimeout(() => purchaseNow(pendingPurchasePlan), 350);
                                     }}
                                 >
                                     <Text style={styles.policyModalContinueText}>Continue</Text>
@@ -702,6 +724,7 @@ const SubscriptionScreen = ({ navigation, route }) => {
                     visible={showMonthlyPopup}
                     transparent
                     animationType="slide"
+                    onDismiss={flushAfterDismiss}
                     onRequestClose={() => {
                         setShowMonthlyPopup(false);
                         navigation.goBack();

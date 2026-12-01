@@ -18,10 +18,6 @@ import RunningLoader from "../RunningLoader";
 import PremiumModal from "../../components/PremiumModal";
 import TopicVideoModal from "../study/TopicVideoModal";
 
-// Below this many, a topic shows "Be the first to complete" instead of a
-// small, unconvincing number.
-const MIN_COUNT_TO_SHOW = 10;
-const formatCount = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "")}k` : String(n));
 
 export default function PracticeTopics({ navigation }) {
   const { practiceData, updatePracticeData } = usePractice();
@@ -39,7 +35,6 @@ export default function PracticeTopics({ navigation }) {
   const [videosByTopic, setVideosByTopic] = useState(() => new Map());
   const [playingVideo, setPlayingVideo] = useState(null); // { video, topic }
   const [completedTopicIds, setCompletedTopicIds] = useState(() => new Set());
-  const [completionCounts, setCompletionCounts] = useState({}); // topicId -> students completed
 
   /* --------------------------- FETCH TOPICS --------------------------- */
   useEffect(() => {
@@ -92,17 +87,16 @@ export default function PracticeTopics({ navigation }) {
     return () => { cancelled = true; };
   }, [chapterId]);
 
-  /* -------------- COMPLETION (✅ mine + "N students completed") -------------- */
+  /* -------------- COMPLETION (✅ mine) -------------- */
   // Refetched on focus so finishing a practice session shows its ✅ on return.
   useEffect(() => {
     if (!chapterId) return;
     let cancelled = false;
     const load = () =>
       fetchChapterTopicProgress(chapterId)
-        .then(({ completedTopicIds: ids, counts }) => {
+        .then(({ completedTopicIds: ids }) => {
           if (cancelled) return;
           setCompletedTopicIds(new Set(ids));
-          setCompletionCounts(counts);
         })
         .catch(() => {});
     load();
@@ -372,25 +366,14 @@ export default function PracticeTopics({ navigation }) {
                     <Text style={[styles.topicName, isTopicLocked && styles.lockedText]}>
                       {topic.name} ({topic.questionCount}Q)
                     </Text>
-                    {(() => {
-                      const done = completedTopicIds.has(topic.id);
-                      const count = completionCounts[topic.id] || 0;
-                      return (
-                        <View style={styles.progressLine}>
-                          {done && (
-                            <View style={styles.doneBadge}>
-                              <Icon name="checkmark-circle" size={13} color="#16A34A" />
-                              <Text style={styles.doneText}>Completed</Text>
-                            </View>
-                          )}
-                          <Text style={styles.countText} numberOfLines={1}>
-                            {count >= MIN_COUNT_TO_SHOW
-                              ? `${formatCount(count)} students completed`
-                              : done ? "" : "Be the first to complete"}
-                          </Text>
+                    {completedTopicIds.has(topic.id) && (
+                      <View style={styles.progressLine}>
+                        <View style={styles.doneBadge}>
+                          <Icon name="checkmark-circle" size={13} color="#16A34A" />
+                          <Text style={styles.doneText}>Completed</Text>
                         </View>
-                      );
-                    })()}
+                      </View>
+                    )}
                   </View>
                   {isTopicLocked && (
                     <View style={styles.premiumBadge}>
@@ -543,7 +526,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#DCFCE7", paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8,
   },
   doneText: { fontSize: 11, fontFamily: "Poppins-SemiBold", color: "#15803D" },
-  countText: { flexShrink: 1, fontSize: 11, color: "#6B7280" },
   studyBtns: { flexDirection: "row", alignItems: "center", gap: 6, marginLeft: 10 },
   studyBtn: {
     width: 34,

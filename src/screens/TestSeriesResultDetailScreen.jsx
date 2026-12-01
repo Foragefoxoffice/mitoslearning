@@ -29,6 +29,17 @@ export default function TestSeriesResultDetailScreen() {
   const { testId, testName, tab: initialTab = 'analytics' } = route.params;
 
   const [activeTab, setActiveTab] = useState(initialTab);
+  // Current question per tab, owned here (not inside AnswersTab) and mirrored
+  // into route params, so coming back from Ask AI / any pushed screen keeps
+  // the student on the same question even if the tab content re-mounts.
+  const [qIndexByTab, setQIndexByTab] = useState(route.params?.qIndexByTab ?? {});
+  const setQIndexFor = (tabKey) => (idx) => {
+    setQIndexByTab((prev) => {
+      const next = { ...prev, [tabKey]: idx };
+      navigation.setParams({ qIndexByTab: next });
+      return next;
+    });
+  };
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -127,8 +138,14 @@ export default function TestSeriesResultDetailScreen() {
 
       {/* Content */}
       {activeTab === 'analytics' && <AnalyticsTab result={result} />}
-      {activeTab === 'answers'   && <AnswersTab   result={result} filterWrong={false} />}
-      {activeTab === 'errors'    && <AnswersTab   result={result} filterWrong={true} testId={testId} />}
+      {activeTab === 'answers'   && (
+        <AnswersTab result={result} filterWrong={false}
+          currentIndex={qIndexByTab.answers ?? 0} setCurrentIndex={setQIndexFor('answers')} />
+      )}
+      {activeTab === 'errors'    && (
+        <AnswersTab result={result} filterWrong={true} testId={testId}
+          currentIndex={qIndexByTab.errors ?? 0} setCurrentIndex={setQIndexFor('errors')} />
+      )}
     </View>
   );
 }
@@ -236,19 +253,42 @@ function StatBox({ icon, color, label, value }) {
 }
 
 /* ─── View Answers / Error Book tab ───────────────────────────────────────── */
-function AnswersTab({ result, filterWrong, testId }) {
+function AnswersTab({ result, filterWrong, testId, currentIndex, setCurrentIndex }) {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { questions = [] } = result;
-  const [currentIndex, setCurrentIndex] = useState(0);
   const navRef = useRef(null);
   const [localAnswers, setLocalAnswers] = useState(result.userAnswers ?? {});
 
-  // Refresh local answers from result when it changes (after reattempt navigates back)
+  // Refresh local answers when the ATTEMPT changes (after a reattempt
+  // navigates back). The parent re-fetches on every focus — e.g. coming back
+  // from Ask AI — which gives a new `result` object with identical content;
+  // keying on content (not object identity) keeps the student on the
+  // question they were viewing instead of jumping back to Q1.
+  // Only a genuinely different attempt (answers changed) goes back to Q1 —
+  // NOT the first run after a (re)mount, which would undo the kept position.
+  const attemptKey = `${result.attemptedAt ?? result.date ?? ''}|${JSON.stringify(result.userAnswers ?? {})}`;
+  const lastAttemptKeyRef = useRef(attemptKey);
   useEffect(() => {
     setLocalAnswers(result.userAnswers ?? {});
-    setCurrentIndex(0);
-  }, [result]);
+    if (lastAttemptKeyRef.current !== attemptKey) {
+      lastAttemptKeyRef.current = attemptKey;
+      setCurrentIndex(0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on attempt content on purpose
+  }, [attemptKey]);
+
+  // Bring the number strip back to the kept question after a re-mount.
+  useEffect(() => {
+    if (currentIndex > 0) {
+      const t = setTimeout(() => {
+        try { navRef.current?.scrollToIndex({ index: currentIndex, animated: false, viewPosition: 0.5 }); } catch { /* not laid out yet */ }
+      }, 300);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only
+  }, []);
 
   const filtered = filterWrong
     ? questions.filter(q => localAnswers[q.id] && localAnswers[q.id] !== q.correctOption)
@@ -341,6 +381,7 @@ function AnswersTab({ result, filterWrong, testId }) {
         showsVerticalScrollIndicator={false}
       >
         <TestQuestion
+          sourceType="test-series"
           key={currentQ.id}
           question={currentQ}
           userAnswers={localAnswers}

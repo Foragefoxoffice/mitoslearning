@@ -36,6 +36,12 @@ export default memo(function TestQuestion({
   onToggleLanguage = null,
   translation = null,
   translationLoading = false,
+  // "test-series" for Test Series questions, undefined for practice/mock.
+  // Test series and practice questions live in separate tables with their
+  // own id sequences — without this, Ask AI looked up the PRACTICE question
+  // with the same numeric id and answered a completely different question
+  // (e.g. card shows a Mycoplasma question, AI explains SHM).
+  sourceType,
 }) {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [hintImageViewerVisible, setHintImageViewerVisible] = useState(false);
@@ -64,6 +70,7 @@ export default memo(function TestQuestion({
       questionId: question.id,
       question,
       hasAnswered: viewAnswersMode || userSelected !== undefined,
+      sourceType,
       initialPrompt: typeof initialPrompt === "string" ? initialPrompt : undefined,
     });
   };

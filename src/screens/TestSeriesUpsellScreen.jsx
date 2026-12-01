@@ -180,8 +180,11 @@ export default function TestSeriesUpsellScreen({ navigation, route }) {
   const isCombined = bundleSelected || selected.size > 0;
   const testSeriesAddOn = bundleSelected ? (bundle?.price ?? 0) : totalPrice;
   const basePlanPrice = Number(plan?.finalPrice) || Number(plan?.price) || 0;
-  const couponDiscount = couponData?.discountAmount ?? 0;
-  const totalPayAmount = basePlanPrice + testSeriesAddOn - couponDiscount;
+  // Coupon applies to the whole order (premium + selected test series).
+  // iOS never shows test series, so there it's just the plan price.
+  const couponBaseAmount = showTestSeries ? basePlanPrice + testSeriesAddOn : basePlanPrice;
+  const couponDiscount = Math.min(couponData?.discountAmount ?? 0, couponBaseAmount);
+  const totalPayAmount = couponBaseAmount - couponDiscount;
 
   const handleApplyCoupon = async () => {
     const trimmed = couponCode.trim().toUpperCase();
@@ -190,7 +193,7 @@ export default function TestSeriesUpsellScreen({ navigation, route }) {
     setCouponData(null);
     setCouponLoading(true);
     try {
-      const result = await validateCoupon(trimmed, plan.code, plan.finalPrice ?? plan.price);
+      const result = await validateCoupon(trimmed, plan.code, couponBaseAmount);
       setCouponData(result);
     } catch (e) {
       setCouponError(e?.response?.data?.message || 'Invalid coupon code');
@@ -198,6 +201,24 @@ export default function TestSeriesUpsellScreen({ navigation, route }) {
       setCouponLoading(false);
     }
   };
+
+  // Selection changed after a coupon was applied → recompute the discount
+  // against the new total (percentage coupons scale with the order).
+  useEffect(() => {
+    if (!couponData?.code || !plan?.code) return;
+    if (Number(couponData.originalAmount) === couponBaseAmount) return;
+    let cancelled = false;
+    setCouponLoading(true);
+    validateCoupon(couponData.code, plan.code, couponBaseAmount)
+      .then(result => { if (!cancelled) setCouponData(result); })
+      .catch(e => {
+        if (cancelled) return;
+        setCouponData(null);
+        setCouponError(e?.response?.data?.message || 'Coupon no longer valid');
+      })
+      .finally(() => { if (!cancelled) setCouponLoading(false); });
+    return () => { cancelled = true; };
+  }, [couponBaseAmount, couponData?.code, couponData?.originalAmount, plan?.code]);
 
   const openRazorpay = async () => {
     if (!plan) return;

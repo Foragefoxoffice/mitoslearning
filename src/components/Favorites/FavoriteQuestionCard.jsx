@@ -1,11 +1,12 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, Image, StyleSheet } from "react-native";
+import { View, Text, TouchableOpacity, Image, StyleSheet, Platform, ActivityIndicator } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import Icon from "react-native-vector-icons/Ionicons";
 import { IMAGE_BASE_URL } from "../../config";
 import HighlightedMathText from "../Practice/HighlightedMathText";
 import TermExplanationModal from "../Practice/TermExplanationModal";
 import { useAiDictionaryTerms } from "../Practice/useAiDictionaryTerms";
+import { useQuestionTranslation } from "../Practice/useQuestionTranslation";
 import PremiumModal from "../PremiumModal";
 import { useSubscription } from "../../contexts/SubscriptionContext";
 
@@ -36,9 +37,19 @@ export default function FavoriteQuestionCard({ item, displayIndex, isExpanded, o
   // relies on for sendChatMessage — the dictionary lookup needs it too,
   // since a favorited Test Series question can share a numeric id with
   // an unrelated practice question.
+  const sourceType = item._source === "ts" ? "test-series" : undefined;
+  // Hindi translation, per card (English default). Same field-by-field
+  // fallback to English as Practice/Test.
+  const { language, setLanguage, translation, loading: translationLoading } =
+    useQuestionTranslation(item.questionId, sourceType);
+  const showTranslated = language === "hi" && !!translation;
+  const tr = (field) => (showTranslated ? (translation[field] ?? q[field]) : q[field]);
+  // Hindi keywords (with their Hindi `match` text) only when the question
+  // is actually shown in Hindi.
   const { terms, selectedTerm, explanation, loadingExplanation, openTerm, closeTerm } = useAiDictionaryTerms(
     item.questionId,
-    item._source === "ts" ? "test-series" : undefined
+    sourceType,
+    showTranslated ? "hi" : "en"
   );
   const { isPremium } = useSubscription();
   const [showPremiumModal, setShowPremiumModal] = useState(false);
@@ -84,6 +95,17 @@ export default function FavoriteQuestionCard({ item, displayIndex, isExpanded, o
       <View style={styles.cardHeader}>
         <Text style={styles.cardIndex}>#{displayIndex}</Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          {/* Hidden on iOS, same as Practice/Test — not shipped there yet. */}
+          {Platform.OS !== "ios" && (
+            <TouchableOpacity
+              onPress={() => setLanguage(language === "hi" ? "en" : "hi")}
+              activeOpacity={0.7}
+              style={styles.langToggle}
+            >
+              <Text style={styles.langToggleText}>{language === "hi" ? "हिं" : "EN"}</Text>
+              {translationLoading && <ActivityIndicator size="small" color="#693f86" style={{ marginLeft: 4 }} />}
+            </TouchableOpacity>
+          )}
           <TouchableOpacity onPress={handleAskAi}>
             <Icon name="sparkles-outline" size={20} color="#693f86" />
           </TouchableOpacity>
@@ -93,14 +115,16 @@ export default function FavoriteQuestionCard({ item, displayIndex, isExpanded, o
         </View>
       </View>
 
-      <TouchableOpacity onPress={onToggleExpand}>
-        <HighlightedMathText
-          html={cleanHTML(q.question)}
-          terms={terms}
-          onTermPress={handleTermPress}
-          style={styles.questionText}
-        />
-      </TouchableOpacity>
+      {/* Not wrapped in a tap-to-expand Touchable: tapping a keyword inside
+          the WebView also fired that onPress and collapsed the card. The
+          "Show options" button below handles expand/collapse. */}
+      <HighlightedMathText
+        key={`q_${item.questionId}_${showTranslated}`}
+        html={cleanHTML(tr("question"))}
+        terms={terms}
+        onTermPress={handleTermPress}
+        style={styles.questionText}
+      />
 
       {q.image && (
         <TouchableOpacity style={{ marginTop: 8 }} onPress={() => onImagePress(`${IMAGE_BASE_URL}/${q.image}`)}>
@@ -118,7 +142,8 @@ export default function FavoriteQuestionCard({ item, displayIndex, isExpanded, o
                     <Text style={styles.circleText}>{opt === q.correctOption ? "✔" : opt}</Text>
                   </View>
                   <HighlightedMathText
-                    html={cleanHTML(q[`option${opt}`])}
+                    key={`o${opt}_${item.questionId}_${showTranslated}`}
+                    html={cleanHTML(tr(`option${opt}`))}
                     terms={terms}
                     onTermPress={handleTermPress}
                     style={styles.optionText}
@@ -130,7 +155,7 @@ export default function FavoriteQuestionCard({ item, displayIndex, isExpanded, o
           {q.hint && (
             <View style={[styles.hintBox, { backgroundColor: "#fff7cc", borderLeftColor: "#f1c40f" }]}>
               <Text style={styles.hintTitle}>Solution</Text>
-              <HighlightedMathText html={cleanHTML(q.hint, "#6c4e00")} terms={terms} onTermPress={handleTermPress} style={styles.hintText} />
+              <HighlightedMathText key={`h_${item.questionId}_${showTranslated}`} html={cleanHTML(tr("hint"), "#6c4e00")} terms={terms} onTermPress={handleTermPress} style={styles.hintText} />
             </View>
           )}
         </View>
@@ -212,6 +237,12 @@ const styles = StyleSheet.create({
   },
   hintTitle: { fontSize: 16, fontFamily: "Poppins-Bold", marginBottom: 6, color: "#000000" },
   hintText: { fontSize: 14, color: "#6c4e00" },
+  langToggle: {
+    flexDirection: "row", alignItems: "center",
+    paddingVertical: 3, paddingHorizontal: 10, borderRadius: 14,
+    borderWidth: 1, borderColor: "#693f86",
+  },
+  langToggleText: { fontFamily: "Poppins-Bold", fontSize: 12, color: "#693f86" },
   expandBtn: {
     alignItems: "flex-end",
     marginTop: 10,

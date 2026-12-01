@@ -9,11 +9,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   fetchChaptersBySubjectWithCounts,
   fetchChaptersBySubject,
+  fetchSubjectChapterCounts,
 } from "../../utils/api";
 import { getSubjectTheme, getChapterImage } from "../../utils/imageMap";
 import RunningLoader from "../../components/RunningLoader";
 import { usePractice } from "../../contexts/PracticeContext";
-import { COLORS, FONTS, SPACING, LAYOUT, SHADOWS } from "../../constants/theme";
+import { COLORS, FONTS, SPACING, LAYOUT, SHADOWS, TAB_BAR_HEIGHT } from "../../constants/theme";
 
 const randomDark = () => {
   const r = Math.floor(Math.random() * 70 + 30);
@@ -26,6 +27,8 @@ const contrast = (rgb) => {
   return 0.299 * r + 0.587 * g + 0.114 * b > 128 ? "#000" : "#fff";
 };
 
+const formatCount = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "")}k` : String(n));
+
 export default function PracticeChaptersPage() {
   const navigation = useNavigation();
   const route = useRoute();
@@ -36,6 +39,7 @@ export default function PracticeChaptersPage() {
   const [chapters, setChapters] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [studentCounts, setStudentCounts] = useState({}); // chapterId -> students completed
   const colorCache = useRef({});
   const theme = getSubjectTheme(subjectName);
 
@@ -66,6 +70,15 @@ export default function PracticeChaptersPage() {
       }
     };
     load();
+  }, [subjectId]);
+
+  // 👍 counts are a nice-to-have — never block or fail the chapter list on them.
+  useEffect(() => {
+    let cancelled = false;
+    fetchSubjectChapterCounts(subjectId)
+      .then((counts) => { if (!cancelled) setStudentCounts(counts); })
+      .catch(() => {});
+    return () => { cancelled = true; };
   }, [subjectId]);
 
   if (loading) return (
@@ -106,7 +119,7 @@ export default function PracticeChaptersPage() {
         <Text style={styles.headerTitle}>{subjectName}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 20 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.infoBox}>
           <View style={styles.infoIcon}>
             <Text style={{ color: "#fff", fontFamily: 'Poppins-Bold' }}>i</Text>
@@ -129,6 +142,14 @@ export default function PracticeChaptersPage() {
                     {ch.topicCount > 0 && ch.questionCount > 0 ? " • " : ""}
                     {ch.questionCount > 0 ? `${ch.questionCount} Questions` : ""}
                   </Text>
+                )}
+                {studentCounts[ch.id] > 0 && (
+                  <View style={styles.likeRow}>
+                    <Icon name="thumbs-up" size={14} color={ch.contrastColor} />
+                    <Text style={[styles.likeText, { color: ch.contrastColor }]}>
+                      {formatCount(studentCounts[ch.id])}
+                    </Text>
+                  </View>
                 )}
               </View>
               <Image source={ch.chapterImage} style={styles.cardImg} resizeMode="contain" />
@@ -171,6 +192,8 @@ const styles = StyleSheet.create({
   backBtn: { marginRight: 12, padding: 2 },
   headerTitle: { fontSize: FONTS.sizes.lg, fontFamily: 'Poppins-Bold', color: "#1F2937", flex: 1 },
   scroll: { padding: SPACING.md },
+  likeRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 4, opacity: 0.9 },
+  likeText: { fontSize: 13, fontFamily: "Poppins-SemiBold" },
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20 },
   errorText: { color: "red", fontSize: 16 },
   infoBox: {

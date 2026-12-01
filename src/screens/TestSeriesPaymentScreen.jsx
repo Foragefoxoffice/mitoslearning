@@ -13,6 +13,7 @@ import {
   verifyTestSeriesPayment,
   createBundleOrder,
   verifyBundlePayment,
+  validateCoupon,
 } from '../utils/api';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { IMAGE_BASE_URL } from '../config';
@@ -60,6 +61,37 @@ export default function TestSeriesPaymentScreen() {
     ? Math.round(((selectedMrp - selectedPrice) / selectedMrp) * 100)
     : null;
 
+  // Test-series-only coupon (normal/premium coupons are rejected by the API)
+  const [couponCode, setCouponCode] = useState('');
+  const [couponData, setCouponData] = useState(null);
+  const [couponError, setCouponError] = useState('');
+  const [couponLoading, setCouponLoading] = useState(false);
+  const couponDiscount = Math.min(couponData?.discountAmount ?? 0, selectedPrice || 0);
+  const payAmount = (selectedPrice || 0) - couponDiscount;
+
+  const handleApplyCoupon = async () => {
+    const trimmed = couponCode.trim().toUpperCase();
+    if (!trimmed || !selectedPrice) return;
+    setCouponError('');
+    setCouponData(null);
+    setCouponLoading(true);
+    try {
+      const result = await validateCoupon(trimmed, null, selectedPrice, 'TEST_SERIES');
+      setCouponData(result);
+    } catch (e) {
+      setCouponError(e?.response?.data?.message || 'Invalid coupon code');
+    } finally {
+      setCouponLoading(false);
+    }
+  };
+
+  const removeCoupon = () => { setCouponData(null); setCouponCode(''); setCouponError(''); };
+
+  const selectPurchaseType = (t) => {
+    if (t !== purchaseType) removeCoupon(); // price changes → coupon must be re-applied
+    setPurchaseType(t);
+  };
+
   const [step, setStep] = useState('confirm'); // 'confirm' | 'address' | 'paying' | 'verifying' | 'success'
   const [orderData, setOrderData] = useState(null);
   const [error, setError] = useState(null);
@@ -96,8 +128,8 @@ export default function TestSeriesPaymentScreen() {
       setStep('paying');
       setError(null);
       const data = isBundle
-        ? await createBundleOrder(purchaseType)
-        : await createTestSeriesOrder(packageId, purchaseType);
+        ? await createBundleOrder(purchaseType, couponData?.code)
+        : await createTestSeriesOrder(packageId, purchaseType, couponData?.code);
       setOrderData(data);
     } catch (err) {
       const msg = err?.response?.data?.message || 'Failed to create order. Please try again.';
@@ -400,7 +432,7 @@ export default function TestSeriesPaymentScreen() {
 
           <TouchableOpacity style={styles.payBtn} onPress={() => handleStartPayment()} activeOpacity={0.85}>
             <Icon name="card" size={20} color="#fff" />
-            <Text style={styles.payBtnText}>Unlock ₹{selectedPrice}</Text>
+            <Text style={styles.payBtnText}>Unlock ₹{payAmount}</Text>
           </TouchableOpacity>
 
           <View style={styles.secureRow}>
@@ -447,7 +479,7 @@ export default function TestSeriesPaymentScreen() {
               {!isPurchased && (
                 <TouchableOpacity
                   style={[styles.typeOption, purchaseType === 'ETEST' && styles.typeOptionSelected]}
-                  onPress={() => setPurchaseType('ETEST')}
+                  onPress={() => selectPurchaseType('ETEST')}
                   activeOpacity={0.8}
                 >
                   <View style={styles.typeOptionHeader}>
@@ -472,7 +504,7 @@ export default function TestSeriesPaymentScreen() {
               {!isPhysicalPurchased && (
                 <TouchableOpacity
                   style={[styles.typeOption, styles.typeOptionPhysical, purchaseType === 'PHYSICAL' && styles.typeOptionPhysicalSelected]}
-                  onPress={() => setPurchaseType('PHYSICAL')}
+                  onPress={() => selectPurchaseType('PHYSICAL')}
                   activeOpacity={0.8}
                 >
                   <View style={styles.typeOptionHeader}>
@@ -522,10 +554,51 @@ export default function TestSeriesPaymentScreen() {
 
       {/* Fixed bottom pay button */}
       <View style={[styles.fixedBottom, { paddingBottom: insets.bottom + 12 }]}>
-        <TouchableOpacity style={styles.payBtn} onPress={handleProceed} activeOpacity={0.85}>
+        {/* Coupon (test-series coupons only) */}
+        <View style={styles.couponRow}>
+          <TextInput
+            style={styles.couponInput}
+            placeholder="Have a test series coupon?"
+            placeholderTextColor="#9CA3AF"
+            autoCapitalize="characters"
+            value={couponCode}
+            onChangeText={(t) => {
+              setCouponCode(t);
+              if (couponData) setCouponData(null);
+              if (couponError) setCouponError('');
+            }}
+            editable={!couponData}
+          />
+          {couponData ? (
+            <TouchableOpacity style={[styles.couponBtn, { backgroundColor: '#EF4444' }]} onPress={removeCoupon}>
+              <Text style={styles.couponBtnText}>Remove</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={[styles.couponBtn, (!couponCode.trim() || couponLoading) && { opacity: 0.5 }]}
+              onPress={handleApplyCoupon}
+              disabled={couponLoading || !couponCode.trim()}
+            >
+              {couponLoading
+                ? <ActivityIndicator size="small" color="#fff" />
+                : <Text style={styles.couponBtnText}>Apply</Text>}
+            </TouchableOpacity>
+          )}
+        </View>
+        {couponError ? <Text style={styles.couponError}>{couponError}</Text> : null}
+        {couponData ? (
+          <View style={styles.couponSuccess}>
+            <Icon name="checkmark-circle" size={14} color="#16A34A" />
+            <Text style={styles.couponSuccessText}>
+              {couponData.code} — Save ₹{couponDiscount}
+            </Text>
+          </View>
+        ) : null}
+
+        <TouchableOpacity style={[styles.payBtn, { marginTop: 8 }]} onPress={handleProceed} activeOpacity={0.85}>
           <Icon name={purchaseType === 'PHYSICAL' ? 'cube' : 'card'} size={20} color="#fff" />
           <Text style={styles.payBtnText}>
-            {purchaseType === 'PHYSICAL' ? `Proceed · ₹${selectedPrice}` : `Unlock all tests for ₹${selectedPrice}`}
+            {purchaseType === 'PHYSICAL' ? `Proceed · ₹${payAmount}` : `Unlock all tests for ₹${payAmount}`}
           </Text>
         </TouchableOpacity>
         <View style={styles.secureRow}>
@@ -743,6 +816,34 @@ const styles = StyleSheet.create({
   payBtnText: { fontSize: 17, fontFamily: 'Poppins-ExtraBold', color: '#fff', flexShrink: 1, textAlign: 'center' },
   secureRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12 },
   secureText: { fontSize: 12, color: '#9CA3AF' },
+
+  couponRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  couponInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 14,
+    fontFamily: 'Poppins-SemiBold',
+    color: '#111',
+    backgroundColor: '#F9FAFB',
+    letterSpacing: 1,
+  },
+  couponBtn: {
+    backgroundColor: PRIMARY,
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 72,
+  },
+  couponBtnText: { color: '#fff', fontSize: 13, fontFamily: 'Poppins-Bold' },
+  couponError: { color: '#EF4444', fontSize: 12, fontFamily: 'Poppins-SemiBold', marginBottom: 4 },
+  couponSuccess: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  couponSuccessText: { color: '#16A34A', fontSize: 12, fontFamily: 'Poppins-SemiBold', flex: 1 },
 
   webViewHeader: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff',

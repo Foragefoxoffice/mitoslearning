@@ -318,6 +318,11 @@ API.interceptors.response.use(
 
     if (config.__isRetry) return Promise.reject(error);
 
+    // Deleted account's phone/email (403 ACCOUNT_DELETED from login/OTP
+    // endpoints) isn't an expired session — pass it straight to the screen
+    // so the student sees the real message, not a refresh error.
+    if (response.data?.code === "ACCOUNT_DELETED") return Promise.reject(error);
+
     // 500 server errors: let individual screens handle them inline, don't hijack navigation
 
     if (response.status === 401 || response.status === 403) {
@@ -768,6 +773,12 @@ export const fetchChapterTopicProgress = async (chapterId) => {
   return { completedTopicIds: data?.completedTopicIds || [], counts: data?.counts || {} };
 };
 
+// { [chapterId]: students who completed a topic in that chapter }
+export const fetchSubjectChapterCounts = async (subjectId) => {
+  const { data } = await API.get(`/topic-progress/subject/${subjectId}`);
+  return data?.counts || {};
+};
+
 /** =======================
  *  FREE MATERIALS
  *  ======================= */
@@ -980,8 +991,9 @@ export const getAppSettings = async () => {
   return data;
 };
 
-export const validateCoupon = async (code, planCode, planPrice) => {
-  const { data } = await API.post("/coupons/validate", { code, plan: planCode, planPrice });
+// scope: 'PREMIUM' (default) or 'TEST_SERIES' (test-series-only coupons).
+export const validateCoupon = async (code, planCode, planPrice, scope = 'PREMIUM') => {
+  const { data } = await API.post("/coupons/validate", { code, plan: planCode, planPrice, scope });
   return data;
 };
 
@@ -1125,8 +1137,8 @@ export const fetchTestSeriesPlay = async (testId) => {
   return data;
 };
 
-export const createTestSeriesOrder = async (packageId, purchaseType = 'ETEST') => {
-  const { data } = await API.post('/test-series/payment/create-order', { packageId, purchaseType });
+export const createTestSeriesOrder = async (packageId, purchaseType = 'ETEST', coupon) => {
+  const { data } = await API.post('/test-series/payment/create-order', { packageId, purchaseType, ...(coupon ? { coupon } : {}) });
   return data;
 };
 
@@ -1145,8 +1157,8 @@ export const fetchBundlePrice = async () => {
   return data;
 };
 
-export const createBundleOrder = async (purchaseType = 'ETEST') => {
-  const { data } = await API.post('/test-series/bundle/payment/create-order', { purchaseType });
+export const createBundleOrder = async (purchaseType = 'ETEST', coupon) => {
+  const { data } = await API.post('/test-series/bundle/payment/create-order', { purchaseType, ...(coupon ? { coupon } : {}) });
   return data;
 };
 

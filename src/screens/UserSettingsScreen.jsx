@@ -358,7 +358,15 @@ export default function UserSettingsScreen() {
       // come back as a 404. From the user's point of view the account is
       // gone either way, so treat 404 as success and fall through to
       // cleanup instead of showing an error.
-      if (error.response?.status !== 404) {
+      // Same story when the account was already deleted (e.g. an earlier tap
+      // succeeded server-side): DELETE gets 401 (session rotated on delete),
+      // the interceptor refreshes, and refresh answers 403 "Account has been
+      // deleted" (authController.refreshTokenHandler). Also already gone.
+      const alreadyDeleted =
+        error.response?.status === 404 ||
+        (error.response?.status === 403 &&
+          error.response?.data?.message === "Account has been deleted");
+      if (!alreadyDeleted) {
         console.error("Delete account error:", error);
         setDeletingAccount(false);
         Alert.alert(
@@ -369,7 +377,7 @@ export default function UserSettingsScreen() {
       }
     }
 
-    // Account is confirmed gone server-side (200 or 404) — clean up local
+    // Account is confirmed gone server-side (200, 404 or refresh-403) — clean up local
     // state and navigate away unconditionally from here. A failure in this
     // cleanup step is NOT a delete failure and must never be reported as one.
     try {
@@ -408,7 +416,7 @@ export default function UserSettingsScreen() {
 
     Alert.alert(
       "Delete Account",
-      `This will permanently delete your account and personal data. This cannot be undone.${subscriptionWarning}`,
+      `This will permanently delete your account and personal data. This phone number and email can't be used to create a new account. This cannot be undone.${subscriptionWarning}`,
       [
         { text: "Cancel", style: "cancel" },
         { text: "Delete", style: "destructive", onPress: handleDeleteAccount },
@@ -811,7 +819,7 @@ export default function UserSettingsScreen() {
               <Text style={styles.deleteAccountText}>🚫 Delete Account</Text>
             )}
           </Pressable>
-          <Hint text="Permanently deletes your account and personal data. This cannot be undone." />
+          <Hint text="Permanently deletes your account. This phone number and email can't be used again." />
         </View>
       </View>
       <View style={{ height: 80 }} />

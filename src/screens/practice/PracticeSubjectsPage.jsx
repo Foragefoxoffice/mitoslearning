@@ -8,7 +8,7 @@ import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fetchSubjects, fetchChapter } from "../../utils/api";
 import RunningLoader from "../../components/RunningLoader";
-import { COLORS, FONTS, SPACING, LAYOUT, SHADOWS } from "../../constants/theme";
+import { COLORS, FONTS, SPACING, LAYOUT, SHADOWS, TAB_BAR_HEIGHT } from "../../constants/theme";
 
 const SUBJECT_STYLES = {
   "11th Biology":   { image: require("../../assets/practice/11th-biology.png"),  bgColor: "#32CD32", btn: "#1E7A1E" },
@@ -93,7 +93,7 @@ export default function PracticeSubjectsPage() {
   return (
     <View style={styles.screen}>
 
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 20 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.infoBox}>
           <View style={styles.infoIcon}>
             <Text style={{ color: "#fff", fontFamily: 'Poppins-Bold' }}>i</Text>

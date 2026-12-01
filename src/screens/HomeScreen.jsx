@@ -21,6 +21,9 @@ import { useSubscription } from "../contexts/SubscriptionContext";
 import PremiumModal from "../components/PremiumModal";
 import { fetchChatQuota, fetchTodaysDailyChallenge } from "../utils/api";
 
+// Rendered before the Ask Mitos AI card (in FEATURES order).
+const TOP_FEATURE_IDS = ["practice", "test", "errorbook", "prevtests"];
+
 const FEATURES = [
   { id: "markbooster",  title: "Mark Booster",    subtitle: "AI-Powered Weak Analysis", iconName: "rocket",        iconBg: ["#ede9fe","#ddd6fe"], iconColor: "#7C3AED", accentColor: "#7C3AED", screen: "UserAnalytics" },
   { id: "practice",     title: "Practice",       subtitle: "Your Personal AI Tutor",   iconName: "flash",         iconBg: ["#d1fae5","#6ee7b7"], iconColor: "#059669", accentColor: "#059669", screen: "PracticeHome" },
@@ -193,6 +196,14 @@ export default function HomeScreen({ route, navigation }) {
 
           {/* Feature Grid — 2 columns */}
           <View style={styles.grid}>
+            {/* Practice + Test lead the grid — the core daily actions. */}
+            {FEATURES.filter((f) => TOP_FEATURE_IDS.includes(f.id)).map((item) => (
+              <FeatureCard
+                key={item.id}
+                item={item}
+                onPress={() => navigation.navigate(item.screen)}
+              />
+            ))}
             {chatQuota && (
               <FeatureCard
                 item={{
@@ -237,7 +248,7 @@ export default function HomeScreen({ route, navigation }) {
                 onPress={() => (isRegistered ? setShowTrialModal(true) : navigation.navigate("Subscription"))}
               />
             )}
-            {FEATURES.map((item) => (
+            {FEATURES.filter((f) => !TOP_FEATURE_IDS.includes(f.id)).map((item) => (
               <FeatureCard
                 key={item.id}
                 item={item}
